@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["API_URL", "APP_ORIGIN"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    }
+  },
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "API_URL",
+    "APP_ORIGIN",
+    "API_PORT",
+    "SESSION_SECRET",
+    "QDRANT_URL",
+    "QDRANT_API_KEY",
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD",
+    "NODE_ENV"
+  ]
+}

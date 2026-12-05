@@ -1,0 +1,19 @@
+# 织流 AI
+
+目标：可私有化部署的 AI 应用与工作流平台。
+
+当前状态：第一期基础功能和接口验证通过，浏览器视觉验收待完成。应用编辑、执行与知识库按后续阶段开发；实际验证结果见第一期记录。
+
+- [当前版本架构](docs/architecture.md)
+- [当前版本 API 基线](docs/api-design.md)
+- [备选方案分析与分支计划](docs/alternatives/legacy-project.md)
+- [原始补充截图](docs/references/legacy-project/manifest.json)
+
+当前版采用 Web、API、Worker 三个入口，PostgreSQL 保存业务与任务数据，Qdrant 保存向量索引。原资料中的 LangChain/LangGraph 集中式引擎方案作为后续独立分支的备选设计。
+
+## 开发记录
+
+- [第一期 工程与数据基础](docs/phases/01-foundation.md)
+- [在线开发总览](https://chatgpt.com/space/page_5c58ed5b8f148191a1ea059d368ee4dd)
+
+启动步骤和账号读取方式见第一期记录。环境变量和本地管理员口令仅保存在被 Git 忽略的 `.env` 中。
