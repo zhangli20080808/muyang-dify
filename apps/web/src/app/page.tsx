@@ -23,6 +23,9 @@ export default function Page() {
   const [email, setEmail] = useState('admin@zhiliu.local'),
     [password, setPassword] = useState('')
   const [tab, setTab] = useState('overview')
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [name, setName] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   async function refresh() {
     setHealthError('')
     try {
@@ -51,16 +54,23 @@ export default function Page() {
   }, [me])
   async function login(e: FormEvent) {
     e.preventDefault()
-    setBusy(true)
     setError('')
+    if (mode === 'register' && password !== confirmation) {
+      setError('两次输入的密码不一致')
+      return
+    }
+    setBusy(true)
     try {
       setMe(
-        await request<Me>('/auth/login', {
+        await request<Me>(mode === 'register' ? '/auth/register' : '/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify(
+            mode === 'register' ? { name, email, password } : { email, password },
+          ),
         }),
       )
       setPassword('')
+      setConfirmation('')
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -99,9 +109,27 @@ export default function Page() {
         </section>
         <section className="login-form">
           <form onSubmit={login}>
-            <span className="eyebrow">欢迎回来</span>
-            <h2>登录工作空间</h2>
-            <p>使用本地初始化的管理员账号登录。</p>
+            <span className="eyebrow">{mode === 'login' ? '欢迎回来' : '开始使用织流 AI'}</span>
+            <h2>{mode === 'login' ? '登录工作空间' : '创建账号'}</h2>
+            <p>
+              {mode === 'login'
+                ? '登录后继续构建你的 AI 应用。'
+                : '注册后将自动创建你的个人工作空间。'}
+            </p>
+            {mode === 'register' && (
+              <>
+                <label htmlFor="name">昵称</label>
+                <input
+                  id="name"
+                  autoComplete="nickname"
+                  minLength={2}
+                  maxLength={40}
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </>
+            )}
             <label htmlFor="email">邮箱</label>
             <input
               id="email"
@@ -115,18 +143,59 @@ export default function Page() {
             <input
               id="password"
               type="password"
-              autoComplete="current-password"
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              minLength={mode === 'register' ? 12 : 1}
+              maxLength={mode === 'register' ? 128 : 256}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+            {mode === 'register' && (
+              <>
+                <small className="password-help">密码长度为 12–128 个字符。</small>
+                <label htmlFor="confirmation">确认密码</label>
+                <input
+                  id="confirmation"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                />
+              </>
+            )}
             {error && (
               <p role="alert" className="error">
                 {error}
               </p>
             )}
-            <button disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
-            <small>管理员口令保存在本机 .env 文件中。</small>
+            <button disabled={busy}>
+              {busy
+                ? mode === 'register'
+                  ? '正在创建…'
+                  : '正在登录…'
+                : mode === 'register'
+                  ? '创建账号并登录'
+                  : '登录'}
+            </button>
+            <div className="auth-footer">
+              {mode === 'login' ? '还没有账号？' : '已有账号？'}
+              <button
+                className="auth-switch"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setMode(mode === 'login' ? 'register' : 'login')
+                  setPassword('')
+                  setConfirmation('')
+                  setError('')
+                }}
+              >
+                {mode === 'login' ? '创建账号' : '返回登录'}
+              </button>
+            </div>
           </form>
         </section>
       </main>
@@ -181,7 +250,7 @@ export default function Page() {
                 <span className="eyebrow">从这里开始</span>
                 <h2>基础已经连接，接下来构建应用。</h2>
                 <p>
-                  当前支持真实登录、会话管理和工作空间权限校验。
+                  当前支持注册、登录、会话管理和工作空间权限校验。
                   <br />
                   应用管理与工作流编辑器将在第二期接入。
                 </p>

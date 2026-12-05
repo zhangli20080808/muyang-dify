@@ -16,16 +16,17 @@ W 下文代表 `/api/v1/workspaces/{workspaceId}`。
 
 ## 身份与工作空间
 
-| 方法         | 路径                | 用途           |
-| ------------ | ------------------- | -------------- |
-| POST         | /api/v1/auth/login  | 登录           |
-| POST         | /api/v1/auth/logout | 注销当前会话   |
-| GET          | /api/v1/auth/me     | 当前身份       |
-| GET/POST     | /api/v1/workspaces  | 列表、创建     |
-| GET          | W/members           | 成员列表       |
-| PATCH/DELETE | W/members/{userId}  | 修改角色、移除 |
+| 方法         | 路径                  | 用途                             |
+| ------------ | --------------------- | -------------------------------- |
+| POST         | /api/v1/auth/register | 注册并自动登录，创建个人工作空间 |
+| POST         | /api/v1/auth/login    | 登录                             |
+| POST         | /api/v1/auth/logout   | 注销当前会话                     |
+| GET          | /api/v1/auth/me       | 当前身份                         |
+| GET/POST     | /api/v1/workspaces    | 列表、创建                       |
+| GET          | W/members             | 成员列表                         |
+| PATCH/DELETE | W/members/{userId}    | 修改角色、移除                   |
 
-角色 owner/admin/editor/viewer；初始化管理员走本地初始化脚本。首版不含开放注册、邮件邀请。
+角色 owner/admin/editor/viewer；初始化管理员走本地初始化脚本。现已包含邮箱密码注册；注册自动创建个人工作空间和会话。邮箱验证、邮件邀请和密码找回尚未实现。
 
 ## 应用、草稿和发布
 

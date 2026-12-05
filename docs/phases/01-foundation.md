@@ -20,15 +20,16 @@ Worker 本期只运行独立心跳，尚无工作流任务和持久化任务队�
 
 ## 接口
 
-| 方法 | 路径                    | 状态                         |
-| ---- | ----------------------- | ---------------------------- |
-| GET  | /api/v1/health/live     | 存活 200                     |
-| GET  | /api/v1/health/ready    | 全就绪 200，否则 503         |
-| POST | /api/v1/auth/login      | 登录 200，错误 401，限速 429 |
-| GET  | /api/v1/auth/me         | 身份、CSRF Token；匿名 401   |
-| POST | /api/v1/auth/logout     | 注销 204；CSRF 不合法 403    |
-| GET  | /api/v1/workspaces      | 当前用户的空间               |
-| GET  | /api/v1/workspaces/{id} | 空间详情；非成员 404         |
+| 方法 | 路径                    | 状态                                             |
+| ---- | ----------------------- | ------------------------------------------------ |
+| GET  | /api/v1/health/live     | 存活 200                                         |
+| GET  | /api/v1/health/ready    | 全就绪 200，否则 503                             |
+| POST | /api/v1/auth/register   | 成功 201，重复邮箱 409，参数不合法 400，限速 429 |
+| POST | /api/v1/auth/login      | 登录 200，错误 401，限速 429                     |
+| GET  | /api/v1/auth/me         | 身份、CSRF Token；匿名 401                       |
+| POST | /api/v1/auth/logout     | 注销 204；CSRF 不合法 403                        |
+| GET  | /api/v1/workspaces      | 当前用户的空间                                   |
+| GET  | /api/v1/workspaces/{id} | 空间详情；非成员 404                             |
 
 响应：成功 {data,requestId}；错误 {error:{code,message},requestId}。密码、令牌、数据库连接字符串均不进入日志或页面。
 
@@ -78,3 +79,18 @@ pnpm dev
 ## 本期边界
 
 不包含应用创建、流程画布、模型调用、文档入库、发布与对外运行。工作台会如实显示开发期状态，不提供假运行结果。
+
+## 注册闭环补充
+
+用户新增要求已实现：注册 → 自动登录 → 独立个人工作空间 → 注销 → 再次登录。
+
+- 请求：`POST /api/v1/auth/register`，JSON 字段 name、email、password。
+- 昵称去首尾空白，2–40 字；邮箱去空白并转小写；密码 12–128 个字符。
+- 页面提供确认密码、登录/注册切换、提交中状态、重复邮箱与校验错误提示。
+- 用户、owner 成员、个人空间与会话同事务创建；失败回滚；注册不加入管理员空间。
+- 注册使用独立 IP 限速桶，每分钟最多 10 次；保持 Origin、HttpOnly Cookie、会话摘要与 CSRF 策略。
+- 通过 `pnpm test:registration` 验证输入、重复邮箱、并发回滚、自动登录、空间隔离、退出与再次登录；测试账号和空间清理完成。
+- 通过前端同源代理的注册及会话校验；原有登录集成检查、类型检查与构建通过。
+- 暂无邮箱验证和密码找回；浏览器自动化连接超时，页面视觉与实际点击验收仍待完成。
+
+本机管理员凭证保存在根目录 `.env` 的 ADMIN_EMAIL / ADMIN_PASSWORD，与数据库密码不同；不写入在线页面。

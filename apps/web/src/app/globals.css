@@ -373,3 +373,20 @@ section > h2,
     font-size: 1.7rem;
   }
 }
+
+.auth-footer {
+  text-align: center;
+  font-size: 0.875rem;
+  color: #687387;
+}
+.login-form .auth-switch {
+  width: auto;
+  margin: 0 0 0 6px;
+  padding: 6px;
+  background: transparent;
+  color: #1456ff;
+}
+.login-form .password-help {
+  text-align: left;
+  margin-top: 8px;
+}

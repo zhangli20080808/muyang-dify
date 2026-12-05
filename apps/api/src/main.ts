@@ -66,6 +66,15 @@ function setCookie(res: Response, token: string, clear = false) {
     `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${clear ? 0 : 28800}${secure ? '; Secure' : ''}`,
   )
 }
+function rateLimit(req: Request, action: string, maximum: number) {
+  const key = `${action}:${req.ip ?? 'unknown'}`
+  const now = Date.now()
+  const previous = attempts.get(key)
+  const record = previous && previous.until > now ? previous : { count: 0, until: now + 60000 }
+  if (record.count >= maximum) fail(429, 'RATE_LIMITED', '尝试次数过多，请稍后重试')
+  attempts.set(key, { count: record.count + 1, until: record.until })
+  return key
+}
 @Catch()
 class Errors implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
@@ -82,31 +91,29 @@ class Errors implements ExceptionFilter {
     const detail = error instanceof HttpException ? error.getResponse() : null
     const body =
       typeof detail === 'object' && detail ? (detail as { code?: string; message?: string }) : {}
-    res
-      .status(status)
-      .json({
-        error: {
-          code:
-            body.code ??
-            (status === 404
-              ? 'NOT_FOUND'
-              : status === 400
-                ? 'INVALID_JSON'
-                : status === 413
-                  ? 'PAYLOAD_TOO_LARGE'
-                  : 'INTERNAL_ERROR'),
-          message: body.code
-            ? body.message
-            : status === 404
-              ? '资源不存在'
-              : status === 400
-                ? '请求 JSON 格式无效'
-                : status === 413
-                  ? '请求内容过大'
-                  : '服务暂时不可用',
-        },
-        requestId: (req as Request & { requestId: string }).requestId,
-      })
+    res.status(status).json({
+      error: {
+        code:
+          body.code ??
+          (status === 404
+            ? 'NOT_FOUND'
+            : status === 400
+              ? 'INVALID_JSON'
+              : status === 413
+                ? 'PAYLOAD_TOO_LARGE'
+                : 'INTERNAL_ERROR'),
+        message: body.code
+          ? body.message
+          : status === 404
+            ? '资源不存在'
+            : status === 400
+              ? '请求 JSON 格式无效'
+              : status === 413
+                ? '请求内容过大'
+                : '服务暂时不可用',
+      },
+      requestId: (req as Request & { requestId: string }).requestId,
+    })
     if (status === 500)
       console.error('Request failed', {
         requestId: (req as Request & { requestId: string }).requestId,
@@ -148,15 +155,7 @@ class FoundationController {
     @Body() body: unknown,
   ) {
     checkOrigin(req)
-    const ip = req.ip ?? 'unknown',
-      now = Date.now()
-    let record = attempts.get(ip)
-    if (record && record.until <= now) {
-      attempts.delete(ip)
-      record = undefined
-    }
-    if (record && record.count >= 10) fail(429, 'RATE_LIMITED', '尝试次数过多，请稍后重试')
-    attempts.set(ip, { count: (record?.count ?? 0) + 1, until: record?.until ?? now + 60000 })
+    const attemptKey = rateLimit(req, 'login', 10)
     const parsed = z
       .object({ email: z.string().trim().email().max(254), password: z.string().min(1).max(256) })
       .strict()
@@ -178,9 +177,63 @@ class FoundationController {
         },
       })
     })
-    attempts.delete(ip)
+    attempts.delete(attemptKey)
     setCookie(res, token)
     res.status(HttpStatus.OK)
+    return envelope(req, {
+      user: { id: user.id, email: user.email, name: user.name },
+      csrfToken: csrfToken(token, env.SESSION_SECRET),
+    })
+  }
+  @Post('auth/register') async register(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: unknown,
+  ) {
+    checkOrigin(req)
+    rateLimit(req, 'register', 10)
+    const parsed = z
+      .object({
+        name: z.string().trim().min(2).max(40),
+        email: z.string().trim().email().max(254),
+        password: z.string().min(12).max(128),
+      })
+      .strict()
+      .safeParse(body)
+    if (!parsed.success)
+      fail(400, 'INVALID_INPUT', '昵称需 2–40 字，邮箱需有效，密码需 12–128 个字符')
+    const { name, password } = parsed.data
+    const email = parsed.data.email.toLowerCase()
+    const passwordHash = await hashPassword(password)
+    const token = newToken()
+    let user
+    try {
+      user = await db.$transaction(async (tx) => {
+        const created = await tx.user.create({ data: { email, name, passwordHash } })
+        await tx.workspace.create({
+          data: {
+            name: `${name}的工作空间`,
+            members: { create: { userId: created.id, role: 'owner' } },
+          },
+        })
+        const previous = readToken(req)
+        if (previous) await tx.session.deleteMany({ where: { tokenHash: tokenHash(previous) } })
+        await tx.session.create({
+          data: {
+            tokenHash: tokenHash(token),
+            userId: created.id,
+            expiresAt: new Date(Date.now() + 28800000),
+          },
+        })
+        return created
+      })
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002')
+        fail(409, 'EMAIL_ALREADY_REGISTERED', '该邮箱已注册，请直接登录')
+      throw error
+    }
+    setCookie(res, token)
+    res.status(201)
     return envelope(req, {
       user: { id: user.id, email: user.email, name: user.name },
       csrfToken: csrfToken(token, env.SESSION_SECRET),

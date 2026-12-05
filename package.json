@@ -19,7 +19,8 @@
     "db:seed": "dotenv -e .env -- pnpm --filter @zhiliu/database seed",
     "test:persistence": "dotenv -e .env -- tsx tests/integration/persistence.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:registration": "dotenv -e .env -- tsx tests/integration/registration.ts"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
