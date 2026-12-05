@@ -100,3 +100,7 @@ pnpm dev
 新增 `/development`：左侧栏目、右侧内容；数据库和 API 支持搜索，表支持展开字段，命令可复制。工作台导航在新标签打开。数据库/API 目录由 schema 与控制器源码生成，根目录 dev/build 前自动刷新。当前为 5 个模型、8 个接口；只呈现结构和说明，不公开本机密钥或业务数据。
 
 首次、日常启动、停止、端口与故障排查已合并到网页“本地启动”。已通过类型检查、构建、HTTP 访问、目录来源和无密钥检查；浏览器视觉和点击验收尚未完成。
+
+## 后续变更：模块化与 JWT
+
+提交 `0d3c6a7` 将 API 拆分为 auth、workspaces、health 业务模块以及 common、infrastructure 公共层，并保留原 Session 行为作为基线。随后认证切换为 NestJS `@nestjs/jwt` + Bearer，替换本文早期记录的 Cookie/CSRF 方案。当前接口与调试约定以 `docs/api-design.md` 和 `apps/api/README.md` 为准；旧验收记录仅描述当时版本。

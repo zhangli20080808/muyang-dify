@@ -1,9 +1,9 @@
 import { Controller, Get, Inject, Param, Req, UseGuards } from '@nestjs/common'
-import { SessionGuard, type AuthenticatedRequest } from '../auth/guards/session.guard'
+import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard'
 import { envelope } from '../common/http/envelope'
 import { WorkspacesService } from './workspaces.service'
 @Controller('api/v1')
-@UseGuards(SessionGuard)
+@UseGuards(JwtAuthGuard)
 export class WorkspacesController {
   constructor(@Inject(WorkspacesService) private readonly workspaces: WorkspacesService) {}
   @Get('workspaces') async list(@Req() req: AuthenticatedRequest) {

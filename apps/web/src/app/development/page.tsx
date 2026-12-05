@@ -291,8 +291,8 @@ export default function Development() {
         {active === 'api' && (
           <>
             <div className={styles.notice}>
-              只列当前控制器中已经实现的端点。控制台使用 HttpOnly Cookie
-              会话；当前尚未实现对外应用调用 API。
+              只列当前控制器中已经实现的端点。控制台使用 Bearer JWT 认证；当前尚未实现对外应用调用
+              API。
             </div>
             <input
               className={styles.search}
@@ -474,10 +474,10 @@ export default function Development() {
                 <tbody>
                   {[
                     ['apps/web', '页面、登录注册、工作台、开发记录', '已实现基础页面'],
-                    ['apps/api', '统一业务接口、会话与权限检查', '已实现 8 个端点'],
+                    ['apps/api', '统一业务接口、JWT 认证与权限检查', '已实现 8 个端点'],
                     ['apps/worker', '独立后台处理进程', '本期只有心跳'],
                     ['packages/database', '唯一数据库模型、迁移和初始化', '已实现'],
-                    ['packages/security', '密码摘要、会话摘要、CSRF', '已实现'],
+                    ['packages/security', '密码摘要、令牌随机值与摘要', '已实现'],
                     ['packages/config', '服务端环境变量校验', '已实现'],
                     ['packages/contracts', '前后端共享类型', '已实现基础类型'],
                   ].map((x) => (
@@ -497,8 +497,8 @@ export default function Development() {
               }
             />
             <p>
-              数据库使用独立持久化卷。前端不能直接访问数据库或服务器密钥；会话 Cookie 为
-              HttpOnly，数据库只存会话摘要。
+              数据库使用独立持久化卷。前端不能直接访问数据库或签名密钥；请求通过 Authorization 携带
+              JWT，数据库只存令牌摘要，注销后立即撤销。
             </p>
             <h2>后续扩展</h2>
             <p>

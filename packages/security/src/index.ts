@@ -1,10 +1,4 @@
-import {
-  scrypt as scryptCallback,
-  randomBytes,
-  createHash,
-  createHmac,
-  timingSafeEqual,
-} from 'node:crypto'
+import { scrypt as scryptCallback, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 const scrypt = promisify(scryptCallback)
 export async function hashPassword(password: string) {
@@ -22,10 +16,3 @@ export async function verifyPassword(password: string, encoded: string) {
 }
 export const newToken = () => randomBytes(32).toString('base64url')
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
-export const csrfToken = (token: string, secret: string) =>
-  createHmac('sha256', secret).update(token).digest('base64url')
-export function safeEqual(a: string, b: string) {
-  const x = Buffer.from(a),
-    y = Buffer.from(b)
-  return x.length === y.length && timingSafeEqual(x, y)
-}

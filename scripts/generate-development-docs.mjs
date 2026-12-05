@@ -8,7 +8,7 @@ const controller = controllerFiles
   .join('\n')
 const descriptions = {
   User: ['用户账号', '保存邮箱、昵称和密码摘要；不保存明文密码。'],
-  Session: ['登录会话', '保存登录令牌摘要和过期时间，注销时删除会话。'],
+  Session: ['登录会话', '保存 JWT 摘要和过期时间，注销时删除记录以撤销令牌。'],
   Workspace: ['工作空间', '隔离不同用户与团队的资源。注册时创建个人空间。'],
   WorkspaceMember: ['空间成员', '连接用户与工作空间，记录 owner 等角色。'],
   WorkerHeartbeat: ['后台进程心跳', '用于判断 Worker 是否存活；本期不包含工作流任务。'],
@@ -55,27 +55,27 @@ const endpoints = {
   ],
   'auth/login': [
     '登录',
-    'Origin 校验',
+    '无需登录；IP 限速',
     '{ email, password }',
-    '200：用户和 CSRF 令牌；401：账号或密码错误；429：限速',
+    '200：用户、accessToken、tokenType 和 expiresIn；401：账号或密码错误；429：限速',
   ],
   'auth/register': [
     '注册并自动登录',
-    'Origin 校验',
+    '无需登录；IP 限速',
     '{ name, email, password }',
-    '201：用户和 CSRF 令牌；400：参数错误；409：邮箱重复；429：限速',
+    '201：用户、accessToken、tokenType 和 expiresIn；400：参数错误；409：邮箱重复；429：限速',
   ],
-  'auth/me': ['当前身份', '会话 Cookie', '无', '200：用户和 CSRF 令牌；401：未登录'],
-  'auth/logout': [
-    '退出登录',
-    '会话 Cookie + Origin + X-CSRF-Token',
+  'auth/me': [
+    '当前身份',
+    'Bearer JWT',
     '无',
-    '204：注销成功；403：CSRF 校验失败',
+    '200：用户、accessToken、tokenType 和 expiresIn；401：未登录',
   ],
-  workspaces: ['当前用户的空间列表', '会话 Cookie', '无', '200：[{ id, name, role }]'],
+  'auth/logout': ['退出登录', 'Bearer JWT', '无', '204：注销成功，令牌立即失效；401：未登录'],
+  workspaces: ['当前用户的空间列表', 'Bearer JWT', '无', '200：[{ id, name, role }]'],
   'workspaces/:id': [
     '工作空间详情',
-    '会话 Cookie + 成员权限',
+    'Bearer JWT + 成员权限',
     '路径参数 id',
     '200：空间详情；404：资源不存在或无权访问',
   ],

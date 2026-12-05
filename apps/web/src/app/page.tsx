@@ -1,17 +1,8 @@
 'use client'
 import { useEffect, useState, type FormEvent } from 'react'
-import type { CurrentUser, WorkspaceSummary, HealthStatus } from '@zhiliu/contracts'
-type Me = { user: CurrentUser; csrfToken: string }
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch('/api/v1' + path, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
-  if (res.status === 204) return undefined as T
-  const json = await res.json()
-  if (!res.ok) throw new Error(json.error?.message ?? '请求失败')
-  return json.data
-}
+import type { CurrentUser, WorkspaceSummary, HealthStatus, AuthResult } from '@zhiliu/contracts'
+import { request, saveAccessToken, clearAccessToken } from '../lib/api'
+type Me = { user: CurrentUser }
 export default function Page() {
   const [me, setMe] = useState<Me | null>(null),
     [loading, setLoading] = useState(true),
@@ -61,14 +52,17 @@ export default function Page() {
     }
     setBusy(true)
     try {
-      setMe(
-        await request<Me>(mode === 'register' ? '/auth/register' : '/auth/login', {
+      const result = await request<AuthResult>(
+        mode === 'register' ? '/auth/register' : '/auth/login',
+        {
           method: 'POST',
           body: JSON.stringify(
             mode === 'register' ? { name, email, password } : { email, password },
           ),
-        }),
+        },
       )
+      saveAccessToken(result.accessToken)
+      setMe({ user: result.user })
       setPassword('')
       setConfirmation('')
     } catch (e) {
@@ -80,7 +74,8 @@ export default function Page() {
   async function logout() {
     setBusy(true)
     try {
-      await request('/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': me!.csrfToken } })
+      await request('/auth/logout', { method: 'POST' })
+      clearAccessToken()
       setMe(null)
       setSpaces([])
     } catch (e) {

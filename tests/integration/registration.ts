@@ -4,7 +4,6 @@ import { PrismaClient } from '../../packages/database/src/index'
 import { tokenHash } from '../../packages/security/src/index'
 const db = new PrismaClient()
 const base = process.env.API_URL ?? 'http://127.0.0.1:4301'
-const origin = process.env.APP_ORIGIN!
 const suffix = randomUUID()
 const email = `registration-${suffix}@example.test`
 const raceEmail = `race-${suffix}@example.test`
@@ -14,18 +13,12 @@ async function call(path: string, options: RequestInit = {}) {
   const response = await fetch(base + '/api/v1' + path, options)
   return { response, body: response.status === 204 ? null : await response.json() }
 }
-const headers = { 'Content-Type': 'application/json', Origin: origin }
+const headers = { 'Content-Type': 'application/json' }
 const register = (body: unknown) =>
   call('/auth/register', { method: 'POST', headers, body: JSON.stringify(body) })
 async function main() {
   try {
-    let r = await call('/auth/register', {
-      method: 'POST',
-      headers: { ...headers, Origin: 'https://invalid.example' },
-      body: JSON.stringify({ name, email, password }),
-    })
-    assert.equal(r.response.status, 403)
-    r = await register({ name, email, password: 'short' })
+    let r = await register({ name, email, password: 'short' })
     assert.equal(r.response.status, 400)
     r = await register({ name, email: 'bad-email', password })
     assert.equal(r.response.status, 400)
@@ -34,8 +27,8 @@ async function main() {
     assert.equal(r.response.status, 201)
     assert.equal(r.body.data.user.email, email)
     assert.equal(r.body.data.user.passwordHash, undefined)
-    const cookie = r.response.headers.get('set-cookie')!.split(';')[0]
-    const csrf = r.body.data.csrfToken
+    const token = r.body.data.accessToken
+    assert.equal(r.response.headers.get('set-cookie'), null)
     const user = await db.user.findUniqueOrThrow({
       where: { email },
       include: { memberships: { include: { workspace: true } } },
@@ -45,26 +38,28 @@ async function main() {
     assert.equal(user.memberships[0].role, 'owner')
     assert.equal(user.memberships[0].workspace.name, name + '的工作空间')
     assert.notEqual(user.memberships[0].workspaceId, 'workspace_default')
-    const raw = cookie.split('=')[1]
+    const raw = token
     assert.equal(
       await db.session.count({ where: { userId: user.id, tokenHash: tokenHash(raw) } }),
       1,
     )
-    r = await call('/auth/me', { headers: { Cookie: cookie } })
+    r = await call('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
     assert.equal(r.response.status, 200)
-    r = await call('/workspaces', { headers: { Cookie: cookie } })
+    r = await call('/workspaces', { headers: { Authorization: `Bearer ${token}` } })
     assert.equal(r.body.data.length, 1)
-    r = await call('/workspaces/workspace_default', { headers: { Cookie: cookie } })
+    r = await call('/workspaces/workspace_default', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
     assert.equal(r.response.status, 404)
     r = await register({ name, email, password })
     assert.equal(r.response.status, 409)
     assert.equal(await db.workspaceMember.count({ where: { userId: user.id } }), 1)
     r = await call('/auth/logout', {
       method: 'POST',
-      headers: { ...headers, Cookie: cookie, 'X-CSRF-Token': csrf },
+      headers: { ...headers, Authorization: `Bearer ${token}` },
     })
     assert.equal(r.response.status, 204)
-    r = await call('/auth/me', { headers: { Cookie: cookie } })
+    r = await call('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
     assert.equal(r.response.status, 401)
     r = await call('/auth/login', {
       method: 'POST',
@@ -72,8 +67,8 @@ async function main() {
       body: JSON.stringify({ email, password }),
     })
     assert.equal(r.response.status, 200)
-    const loginCookie = r.response.headers.get('set-cookie')!.split(';')[0]
-    r = await call('/auth/me', { headers: { Cookie: loginCookie } })
+    const loginToken = r.body.data.accessToken
+    r = await call('/auth/me', { headers: { Authorization: `Bearer ${loginToken}` } })
     assert.equal(r.body.data.user.id, user.id)
     const concurrent = await Promise.all([
       register({ name, email: raceEmail, password }),

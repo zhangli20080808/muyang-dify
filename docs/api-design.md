@@ -4,7 +4,7 @@
 
 ## 通用规则
 
-控制台 `/api/v1` 使用 HttpOnly 会话 Cookie 和 CSRF 防护；开放 `/open/v1` 使用绑定应用的 Bearer API Key。全部资源在服务端校验工作空间归属，前端传入 workspaceId 不构成授权。
+控制台 `/api/v1` 使用 NestJS `@nestjs/jwt` 签发的 Bearer JWT；开放 `/open/v1` 使用绑定应用的 Bearer API Key。全部资源在服务端校验工作空间归属，前端传入 workspaceId 不构成授权。
 
 W 下文代表 `/api/v1/workspaces/{workspaceId}`。
 
@@ -20,13 +20,13 @@ W 下文代表 `/api/v1/workspaces/{workspaceId}`。
 | ------------ | --------------------- | -------------------------------- |
 | POST         | /api/v1/auth/register | 注册并自动登录，创建个人工作空间 |
 | POST         | /api/v1/auth/login    | 登录                             |
-| POST         | /api/v1/auth/logout   | 注销当前会话                     |
+| POST         | /api/v1/auth/logout   | 撤销当前 JWT                     |
 | GET          | /api/v1/auth/me       | 当前身份                         |
 | GET/POST     | /api/v1/workspaces    | 列表、创建                       |
 | GET          | W/members             | 成员列表                         |
 | PATCH/DELETE | W/members/{userId}    | 修改角色、移除                   |
 
-角色 owner/admin/editor/viewer；初始化管理员走本地初始化脚本。现已包含邮箱密码注册；注册自动创建个人工作空间和会话。邮箱验证、邮件邀请和密码找回尚未实现。
+角色 owner/admin/editor/viewer；初始化管理员走本地初始化脚本。现已包含邮箱密码注册；注册自动创建个人工作空间并签发 JWT。邮箱验证、邮件邀请和密码找回尚未实现。
 
 ## 应用、草稿和发布
 
@@ -110,3 +110,9 @@ search 请求 `{query,topK,scoreThreshold?}`；返回 chunkId、documentId、con
 contracts 是唯一请求/响应模型来源；实现时生成 OpenAPI 和 api-client，CI 检查漂移。上述 Markdown 是设计说明，尚非生成的 OpenAPI。
 
 接口验收至少覆盖：跨空间资源、角色不足、重复提交、旧草稿覆盖、并发发布、Key 撤销、非法文件、入库失败、索引切换、取消竞态、SSE 断线补读与过期。
+
+## JWT 调试约定
+
+登录与注册成功响应的 data 包含 user、accessToken、tokenType（Bearer）和 expiresIn（28800 秒）。所有受保护接口携带 `Authorization: Bearer <accessToken>`；不再接受旧 Cookie 或自定义 token 请求头，也不需要 Origin/CSRF。`GET /api/v1/auth/me` 无请求体，返回当前 user。
+
+JWT 使用独立 JWT_SECRET、HS256、issuer=zhiliu-api、audience=zhiliu-client；验证签名和有效期后检查数据库令牌摘要记录。保留数据库撤销状态以保证 POST /api/v1/auth/logout 后立即失效。有效期 8 小时，目前不提供刷新令牌，过期重新登录。前端存储于当前标签页 sessionStorage。旧 Session 实现基线为提交 0d3c6a7。
