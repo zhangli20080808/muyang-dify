@@ -11,7 +11,24 @@
 
 当前版采用 Web、API、Worker 三个入口，PostgreSQL 保存业务与任务数据，Qdrant 保存向量索引。原资料中的 LangChain/LangGraph 集中式引擎方案作为后续独立分支的备选设计。
 
-## 开发记录
+## 本地启动与开发记录
+
+项目运行后打开 [开发记录网页](http://localhost:4300/development)。左侧提供数据库与表、API 接口、本地启动、架构和开发过程导航；工作台入口也可在新标签打开该页面。
+
+```sh
+# 首次启动，在项目根目录执行
+pnpm install --frozen-lockfile
+pnpm setup:env
+pnpm infra:up
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+已初始化后日常执行 `pnpm infra:up`、`pnpm dev` 即可。源码生成的数据库/API 目录会在根目录 dev/build 前刷新，也可运行 `pnpm docs:generate`。网页不展示 .env 中的口令。
+
+### 按期记录
 
 - [第一期 工程与数据基础](docs/phases/01-foundation.md)
 - [在线开发总览](https://chatgpt.com/space/page_5c58ed5b8f148191a1ea059d368ee4dd)

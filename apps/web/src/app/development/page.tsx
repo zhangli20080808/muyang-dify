@@ -1,0 +1,571 @@
+'use client'
+import { useEffect, useState } from 'react'
+import records from '../../generated/development.json'
+import styles from './records.module.css'
+const sections = [
+  ['overview', '项目总览'],
+  ['database', '数据库与表'],
+  ['api', 'API 接口'],
+  ['startup', '本地启动'],
+  ['architecture', '架构设计'],
+  ['progress', '开发过程'],
+] as const
+const fieldNotes: Record<string, string> = {
+  id: '主键',
+  email: '登录邮箱，统一转为小写',
+  name: '显示名称',
+  passwordHash: 'scrypt 密码摘要',
+  createdAt: '创建时间',
+  tokenHash: '会话令牌的 SHA-256 摘要',
+  userId: '关联 User.id',
+  workspaceId: '关联 Workspace.id',
+  expiresAt: '会话过期时间',
+  role: '空间角色，注册用户为个人空间 owner',
+  updatedAt: '最近一次心跳时间',
+  startedAt: 'Worker 首次启动时间',
+  user: '关联用户',
+  workspace: '关联空间',
+  sessions: '关联会话',
+  memberships: '关联成员记录',
+  members: '关联成员记录',
+}
+const firstStart = `# 在项目根目录执行（有 apps、packages、package.json 的目录）
+pnpm install --frozen-lockfile
+pnpm setup:env
+pnpm infra:up
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev`
+const dailyStart = `# 已完成首次初始化后，日常只需这两步
+pnpm infra:up
+pnpm dev`
+function Code({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false),
+    [failed, setFailed] = useState(false)
+  return (
+    <div className={styles.code}>
+      <button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text)
+            setCopied(true)
+            setFailed(false)
+            setTimeout(() => setCopied(false), 1800)
+          } catch {
+            setFailed(true)
+          }
+        }}
+      >
+        {failed ? '请手动选择复制' : copied ? '已复制' : '复制'}
+      </button>
+      <pre>{text}</pre>
+    </div>
+  )
+}
+export default function Development() {
+  const [active, setActive] = useState('overview'),
+    [search, setSearch] = useState(''),
+    [expanded, setExpanded] = useState('User')
+  useEffect(() => {
+    const sync = () => {
+      const id = location.hash.slice(1)
+      if (sections.some((s) => s[0] === id)) setActive(id)
+    }
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  const select = (id: string) => {
+    setActive(id)
+    setSearch('')
+    history.replaceState(null, '', '#' + id)
+  }
+  const tableList = records.tables.filter((t) =>
+    (t.name + t.title + t.description).toLowerCase().includes(search.toLowerCase()),
+  )
+  const apis = records.apis.filter((a) =>
+    (a.method + a.path + a.title).toLowerCase().includes(search.toLowerCase()),
+  )
+  return (
+    <div className={styles.layout}>
+      <aside className={styles.sidebar}>
+        <a href="/" className={styles.brand}>
+          织流 AI <span>开发记录</span>
+        </a>
+        <p className={styles.caption}>项目交接与实现档案</p>
+        <nav aria-label="开发文档导航">
+          {sections.map(([id, label]) => (
+            <button
+              key={id}
+              aria-current={active === id ? 'page' : undefined}
+              onClick={() => select(id)}
+              className={active === id ? styles.active : ''}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className={styles.sidebarBottom}>
+          <span>当前版本 · 第一期</span>
+          <a href="/">返回工作台</a>
+        </div>
+      </aside>
+      <main className={styles.main}>
+        <header className={styles.header}>
+          <div>
+            <div className={styles.breadcrumb}>
+              项目文档 / {sections.find((x) => x[0] === active)?.[1]}
+            </div>
+            <h1>{sections.find((x) => x[0] === active)?.[1]}</h1>
+            <p>从架构、数据到接口，查看当前版本的真实实现。</p>
+          </div>
+          <span className={styles.badge}>持续更新</span>
+        </header>
+        {active === 'overview' && (
+          <>
+            <div className={styles.notice}>
+              <strong>当前已实现：注册与登录、个人空间、权限隔离、服务健康检查。</strong>
+              <p>应用编辑、流程执行和知识库入库尚未实现。以下页面将实际实现与后续计划分开呈现。</p>
+            </div>
+            <div className={styles.summary}>
+              <button onClick={() => select('database')}>
+                <span>已实现业务表</span>
+                <strong>{records.tables.length}</strong>
+                <small>查看字段、主键与关联</small>
+              </button>
+              <button onClick={() => select('api')}>
+                <span>已实现 API</span>
+                <strong>{records.apis.length}</strong>
+                <small>查看请求、认证与返回值</small>
+              </button>
+              <button onClick={() => select('startup')}>
+                <span>本地启动</span>
+                <strong>2 步</strong>
+                <small>首次初始化后日常启动</small>
+              </button>
+            </div>
+            <h2>先了解这三个部分</h2>
+            <div className={styles.rows}>
+              <div>
+                <strong>PostgreSQL</strong>
+                <p>关系型业务库 zhiliu，保存账号、会话、工作空间和 Worker 心跳。</p>
+              </div>
+              <div>
+                <strong>Qdrant</strong>
+                <p>
+                  向量数据库，服务已接通。目前没有创建业务 Collection；后续知识库阶段才会写入向量。
+                </p>
+              </div>
+              <div>
+                <strong>原始文件存储</strong>
+                <p>属于知识库阶段的规划，当前尚未实现文档上传及文件管理。</p>
+              </div>
+            </div>
+            <h2>阅读顺序</h2>
+            <p>
+              第一次接手项目，先阅读“本地启动”，再看“数据库与表”和“API
+              接口”；需要理解模块职责时查看“架构设计”。
+            </p>
+          </>
+        )}
+        {active === 'database' && (
+          <>
+            <div className={styles.notice}>
+              这里列的是当前 Prisma 模型对应的业务表，不包含 PostgreSQL 系统表。字段目录来自{' '}
+              <code>{records.schemaSource}</code>，不是实时读取数据库中的业务数据。
+            </div>
+            <h2>连接与存储分工</h2>
+            <div className={styles.tableWrap}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>服务</th>
+                    <th>地址</th>
+                    <th>用途</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>PostgreSQL / zhiliu</td>
+                    <td>
+                      <code>127.0.0.1:55432</code>
+                    </td>
+                    <td>
+                      用户 zhiliu；默认 schema 为 public；密码查看本机 .env 中 POSTGRES_PASSWORD
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Qdrant</td>
+                    <td>
+                      <a href="http://127.0.0.1:56333/dashboard" target="_blank" rel="noreferrer">
+                        打开控制台
+                      </a>
+                    </td>
+                    <td>API Key 查看 .env 中 QDRANT_API_KEY。不是通过 PostgreSQL 驱动连接。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <Code text="jdbc:postgresql://127.0.0.1:55432/zhiliu" />
+            <h2>业务表与字段</h2>
+            <input
+              className={styles.search}
+              aria-label="搜索数据库表"
+              placeholder="搜索表名或用途，例如 User、会话"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {tableList.map((t) => (
+              <section key={t.name} className={styles.entity}>
+                <button
+                  className={styles.entityHeading}
+                  onClick={() => setExpanded(expanded === t.name ? '' : t.name)}
+                  aria-expanded={expanded === t.name}
+                >
+                  <span>
+                    <code>{t.name}</code>
+                    <strong>{t.title}</strong>
+                  </span>
+                  <span>{expanded === t.name ? '收起字段' : '查看字段'}</span>
+                </button>
+                <p>{t.description}</p>
+                {expanded === t.name && (
+                  <>
+                    <div className={styles.tableWrap}>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>字段</th>
+                            <th>类型</th>
+                            <th>说明</th>
+                            <th>约束 / 关联</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {t.fields.map((f) => (
+                            <tr key={f.name}>
+                              <td>
+                                <code>{f.name}</code>
+                              </td>
+                              <td>
+                                {f.type}
+                                {f.relation ? ' · 关联属性' : ''}
+                              </td>
+                              <td>{fieldNotes[f.name] ?? '—'}</td>
+                              <td>
+                                <code>{f.attributes || '—'}</code>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {t.constraints.length > 0 && (
+                      <p>
+                        表级约束：<code>{t.constraints.join('；')}</code>
+                      </p>
+                    )}
+                  </>
+                )}
+              </section>
+            ))}
+            {!tableList.length && <p role="status">没有匹配的业务表。</p>}
+            <p>
+              关联属性由 ORM 提供，例如 sessions 和 memberships，不是数据库中实际存储的列。
+              <code>_prisma_migrations</code> 是迁移工具维护的表，不属于业务模型。
+            </p>
+            <h2>主要关联</h2>
+            <Code
+              text={
+                'User.id ← Session.userId\nUser.id ← WorkspaceMember.userId\nWorkspace.id ← WorkspaceMember.workspaceId\nWorkerHeartbeat 独立记录后台进程心跳'
+              }
+            />
+            <h2>后续计划，尚未建表</h2>
+            <p>
+              应用、工作流草稿与版本、发布记录、执行与节点日志、知识库、文档、分段、模型连接和 API
+              Key。具体设计保留在仓库 docs/architecture.md 中。
+            </p>
+          </>
+        )}
+        {active === 'api' && (
+          <>
+            <div className={styles.notice}>
+              只列当前控制器中已经实现的端点。控制台使用 HttpOnly Cookie
+              会话；当前尚未实现对外应用调用 API。
+            </div>
+            <input
+              className={styles.search}
+              aria-label="搜索 API"
+              placeholder="搜索路径、方法或用途"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {apis.map((a) => (
+              <section className={styles.entity} key={a.method + a.path}>
+                <div className={styles.apiTitle}>
+                  <span className={a.method === 'GET' ? styles.get : styles.post}>{a.method}</span>
+                  <code>{a.path}</code>
+                </div>
+                <h3>{a.title}</h3>
+                <dl>
+                  <dt>认证与校验</dt>
+                  <dd>{a.auth}</dd>
+                  <dt>请求内容</dt>
+                  <dd>
+                    <code>{a.request}</code>
+                  </dd>
+                  <dt>返回值</dt>
+                  <dd>{a.response}</dd>
+                </dl>
+              </section>
+            ))}
+            {!apis.length && <p role="status">没有匹配的接口。</p>}
+            <h2>统一响应</h2>
+            <Code
+              text={
+                '// 成功\n{ "data": { "...": "业务内容" }, "requestId": "请求标识" }\n\n// 失败\n{ "error": { "code": "错误码", "message": "错误说明" }, "requestId": "请求标识" }'
+              }
+            />
+            <p>
+              注册昵称为 2–40 字，密码为 12–128
+              个字符；邮箱统一去空白、转小写。注册会同时创建账号、个人空间与会话，失败时整体回滚。退出登录成功为
+              204，无响应体。
+            </p>
+            <p>
+              源码：<code>{records.apiSource}</code>。该目录用于阅读，不提供带真实凭证的在线试调用。
+            </p>
+          </>
+        )}
+        {active === 'startup' && (
+          <>
+            <h2>环境准备</h2>
+            <p>
+              需要 Node.js 22.12.0 或更高的兼容版本、pnpm 10.0.0、已启动的 Docker Desktop 和 Docker
+              Compose。先确认：
+            </p>
+            <Code text={'node --version\npnpm --version\ndocker info\ndocker compose version'} />
+            <h2>首次启动</h2>
+            <p>
+              先进入项目根目录。初始化会生成本机专属的随机口令，不要把 .env.example 的 REPLACE
+              当成密码。
+            </p>
+            <p>如果尚未安装 pnpm，在安装 Node.js 后执行：</p>
+            <Code text="npm install --global pnpm@10.0.0" />
+            <Code text={firstStart} />
+            <div className={styles.rows}>
+              <div>
+                <strong>setup:env</strong>
+                <p>生成本机 .env。文件已存在时保留原内容，不会更新密码。</p>
+              </div>
+              <div>
+                <strong>infra:up / db:generate / db:migrate</strong>
+                <p>启动数据库容器、生成数据库客户端、应用已提交的迁移。首次拉取镜像需要网络。</p>
+              </div>
+              <div>
+                <strong>db:seed / dev</strong>
+                <p>
+                  创建管理员和默认空间，然后同时启动 Web、API、Worker。重复 seed
+                  不覆盖已有密码和权限。
+                </p>
+              </div>
+            </div>
+            <h2>日常开发</h2>
+            <Code text={dailyStart} />
+            <p>
+              保持 pnpm dev
+              所在终端运行。它会同时启动三个进程并输出日志。代码更新后若依赖或数据库模型变化，再执行
+              install、generate、migrate；通常不必每天重复初始化。
+            </p>
+            <h2>打开页面与登录</h2>
+            <p>
+              <a href="http://localhost:4300" target="_blank" rel="noreferrer">
+                打开本地工作台
+              </a>
+              。使用 localhost 与 APP_ORIGIN 保持一致；默认配置下不要改用 127.0.0.1 打开登录页面。
+            </p>
+            <p>
+              管理员账号、密码分别查看本机根目录 .env 的 ADMIN_EMAIL、ADMIN_PASSWORD；数据库密码是
+              POSTGRES_PASSWORD，两者不同。也可以直接使用页面的“创建账号”注册。
+            </p>
+            <h2>停止与再次启动</h2>
+            <Code
+              text={
+                '# 在运行 pnpm dev 的终端按 Ctrl+C，停止应用进程\n\n# 如需停止本项目数据库容器（保留数据卷）\npnpm infra:down\n\n# 下次恢复\npnpm infra:up\npnpm dev'
+              }
+            />
+            <p>
+              不要额外添加删除数据卷的参数。修改 .env
+              内的数据库密码不会自动修改已初始化数据库的密码，seed 也不会重置已有应用账号密码。
+            </p>
+            <h2>检查服务是否正常</h2>
+            <Code
+              text={
+                'curl http://127.0.0.1:4301/api/v1/health/ready\n\ndocker compose --env-file .env -f infra/compose.dev.yml ps'
+              }
+            />
+            <p>
+              预期返回 status 为 ready，postgres、qdrant、worker 均为 true；缺少 Worker 也会返回
+              503。
+            </p>
+            <h2>常见问题</h2>
+            <div className={styles.rows}>
+              <div>
+                <strong>DataGrip 提示密码错误</strong>
+                <p>
+                  先确认端口是 55432，用户与库名为 zhiliu；本机 5432
+                  可能属于另一个项目。密码从当前项目 .env 查看。
+                </p>
+              </div>
+              <div>
+                <strong>端口占用 / EADDRINUSE</strong>
+                <p>
+                  不要同时运行两份 pnpm dev 或
+                  start。先停止占用本项目端口的旧进程，不要关闭其他项目的服务。
+                </p>
+              </div>
+              <div>
+                <strong>登录或注册返回 403</strong>
+                <p>
+                  从 http://localhost:4300 打开页面，确认与 APP_ORIGIN 完全一致。修改 .env
+                  后重启应用。
+                </p>
+              </div>
+              <div>
+                <strong>Qdrant 镜像下载失败</strong>
+                <p>
+                  当前使用官方 GHCR 镜像 ghcr.io/qdrant/qdrant/qdrant:v1.16.2；检查到 GHCR
+                  的网络连接后再执行 infra:up。当前开发配置使用 linux/amd64，Apple Silicon
+                  通过兼容模式运行。
+                </p>
+              </div>
+              <div>
+                <strong>PrismaClient 或查询引擎找不到</strong>
+                <p>
+                  确认 install 和 db:generate 已执行，并使用本项目的 Node/pnpm
+                  版本。不要复制其他机器的 node_modules。
+                </p>
+              </div>
+            </div>
+            <h2>交付前检查</h2>
+            <Code
+              text={
+                'pnpm typecheck\npnpm test\npnpm build\n\n# 应用与数据库均运行后执行\npnpm test:integration\npnpm test:registration'
+              }
+            />
+            <p>
+              注册测试会创建并清理测试账号，连续运行可能触发每分钟 10 次的注册限速。test:persistence
+              会重启本项目 PostgreSQL，只在可以接受短暂中断时手动运行。
+            </p>
+          </>
+        )}
+        {active === 'architecture' && (
+          <>
+            <h2>Monorepo 分工</h2>
+            <div className={styles.tableWrap}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>目录</th>
+                    <th>职责</th>
+                    <th>当前状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['apps/web', '页面、登录注册、工作台、开发记录', '已实现基础页面'],
+                    ['apps/api', '统一业务接口、会话与权限检查', '已实现 8 个端点'],
+                    ['apps/worker', '独立后台处理进程', '本期只有心跳'],
+                    ['packages/database', '唯一数据库模型、迁移和初始化', '已实现'],
+                    ['packages/security', '密码摘要、会话摘要、CSRF', '已实现'],
+                    ['packages/config', '服务端环境变量校验', '已实现'],
+                    ['packages/contracts', '前后端共享类型', '已实现基础类型'],
+                  ].map((x) => (
+                    <tr key={x[0]}>
+                      {x.map((c, i) => (
+                        <td key={i}>{c}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h2>请求和数据流</h2>
+            <Code
+              text={
+                '浏览器 → Web 同源代理 → NestJS API → PostgreSQL\n                               ↘ Qdrant 连接检查\n后台 Worker → PostgreSQL 心跳记录'
+              }
+            />
+            <p>
+              数据库使用独立持久化卷。前端不能直接访问数据库或服务器密钥；会话 Cookie 为
+              HttpOnly，数据库只存会话摘要。
+            </p>
+            <h2>后续扩展</h2>
+            <p>
+              后续增加工作流协议、执行引擎、模型接入、知识库处理、Qdrant
+              检索、任务队列与版本发布。当前不将未实现的模块目录计入已完成能力。
+            </p>
+          </>
+        )}
+        {active === 'progress' && (
+          <>
+            <h2>第一期 · 工程与数据基础</h2>
+            <span className={styles.status}>功能与接口已验证 · 浏览器视觉待验</span>
+            <div className={styles.rows}>
+              <div>
+                <strong>cb44208 · 初始化</strong>
+                <p>Monorepo、PostgreSQL/Qdrant、迁移、管理员、登录、空间权限和 Worker 心跳。</p>
+              </div>
+              <div>
+                <strong>76f9a70 · 注册闭环</strong>
+                <p>
+                  注册 → 创建个人空间 → 自动登录 → 注销 → 再次登录。重复邮箱与并发回滚检查通过。
+                </p>
+              </div>
+              <div>
+                <strong>当前更新 · 开发记录网页</strong>
+                <p>
+                  左侧栏目导航，数据库字段目录、已实现接口、首次/日常启动与架构说明。数据库与接口目录由源码生成。
+                </p>
+              </div>
+            </div>
+            <h2>后续阶段</h2>
+            <ol className={styles.roadmap}>
+              <li>第二期：应用管理与工作流编辑。</li>
+              <li>第三期：流程执行、分支与调试事件。</li>
+              <li>第四期：模型调用与知识库入库检索。</li>
+              <li>第五期：发布版本与开放 API。</li>
+              <li>第六期：部署、恢复与完整验收。</li>
+            </ol>
+            <h2>更新记录的方法</h2>
+            <p>
+              每期继续保留独立在线页面和仓库记录，网页作为日常阅读入口。修改数据库模型或控制器后，根目录运行
+              pnpm dev / pnpm build 会自动刷新数据库和接口目录，也可单独执行：
+            </p>
+            <Code text="pnpm docs:generate" />
+            <p>
+              <a
+                href="https://chatgpt.com/space/page_5c58ed5b8f148191a1ea059d368ee4dd"
+                target="_blank"
+                rel="noreferrer"
+              >
+                在线项目总览
+              </a>{' '}
+              ·{' '}
+              <a
+                href="https://chatgpt.com/space/page_285b0a1f74fc81919db6c1f0b5684393"
+                target="_blank"
+                rel="noreferrer"
+              >
+                第一期在线记录
+              </a>
+            </p>
+          </>
+        )}
+        <footer className={styles.footer}>
+          代码与运行结果是最终依据 · 页面不展示本机密码、API Key 或业务数据
+        </footer>
+      </main>
+    </div>
+  )
+}

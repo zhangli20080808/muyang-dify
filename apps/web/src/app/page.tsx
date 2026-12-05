@@ -214,12 +214,9 @@ export default function Page() {
           >
             工作台
           </button>
-          <button
-            className={tab === 'development' ? 'selected' : ''}
-            onClick={() => setTab('development')}
-          >
+          <a className="development-link" href="/development" target="_blank" rel="noreferrer">
             开发记录
-          </button>
+          </a>
         </nav>
         <div className="account">
           <strong>{me.user.name}</strong>

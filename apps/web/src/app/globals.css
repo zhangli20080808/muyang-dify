@@ -390,3 +390,17 @@ section > h2,
   text-align: left;
   margin-top: 8px;
 }
+
+.development-link {
+  display: block;
+  padding: 12px 20px;
+  margin: 5px 0;
+  color: #667086;
+  text-decoration: none;
+  font-size: 1rem;
+  border-radius: 8px;
+}
+.development-link:hover {
+  background: #e7eeff;
+  color: #1456ff;
+}
