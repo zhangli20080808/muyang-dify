@@ -1,6 +1,11 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 const schema = readFileSync('packages/database/prisma/schema.prisma', 'utf8')
-const controller = readFileSync('apps/api/src/main.ts', 'utf8')
+const controllerFiles = readdirSync('apps/api/src', { recursive: true })
+  .filter((path) => path.endsWith('.controller.ts'))
+  .sort()
+const controller = controllerFiles
+  .map((path) => readFileSync('apps/api/src/' + path, 'utf8'))
+  .join('\n')
 const descriptions = {
   User: ['用户账号', '保存邮箱、昵称和密码摘要；不保存明文密码。'],
   Session: ['登录会话', '保存登录令牌摘要和过期时间，注销时删除会话。'],
@@ -87,7 +92,7 @@ const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/
 )
 const data = {
   schemaSource: 'packages/database/prisma/schema.prisma',
-  apiSource: 'apps/api/src/main.ts',
+  apiSource: 'apps/api/src/**/*.controller.ts',
   tables,
   apis,
 }
