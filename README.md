@@ -61,3 +61,5 @@ API 按 NestJS 业务模块组织，认证使用 Passport Local/JWT；登录使�
 `synchronize: false`、`migrationsRun: false`：应用启动不自动改表。基线迁移对完整旧表只登记迁移状态，空库按原 SQL 创建；部分存在的表会中止。迁移前备份，后续新增字段必须提交显式 TypeORM 迁移。此前 Prisma 构建/初始化验收说明属于历史版本，不再是当前启动要求。
 
 API/Worker 的开发监听已显式指定根 TypeScript 配置，避免 TypeORM 装饰器在子目录启动时报错；完整排查见 [开发指南](docs/development.md)。
+
+2026-12-06 提交验收补充：TypeORM 版本的类型、认证回归及二期 API 检查已重新通过。浏览器已确认窄屏无横向溢出、Cmd+S、412 本地保留及离开确认；断网、401 恢复与确认加载远端后的最终结果尚未验收。三期真实执行目前仅为方案草案，详见 docs/phases/03-workflow-execution-plan.md。

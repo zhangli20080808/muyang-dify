@@ -126,7 +126,7 @@ export default function Development() {
           <section>
             <h2>第二期 · 设计与实现记录</h2>
             <a href="/development/phase-2">在独立页面打开第二期记录</a>
-            <p>已接入工作台、六类节点编辑器与保存闭环；详细验证证据和剩余验收项见下方。</p>
+            <p>二期已本地分组提交。TypeORM 回归通过；窄屏、Cmd+S、412 本地保留和离开确认已检查。断网、401 恢复和远端加载结果待验收，见下方记录。</p>
             <Code text={records.phase2} />
           </section>
         )}

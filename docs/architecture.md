@@ -115,3 +115,5 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 前端访问 `/` 创建应用后进入 `/w/{workspaceId}/apps/{appId}/workflow`。支持自动/手动保存、校验、撤销重做、只读、失败重试及冲突保全。已在浏览器验证创建、配置、保存和刷新恢复；窄屏与异常浏览器交互待人工验收。本期不执行流程。
 
 开发运行约束：API 与 Worker 的 tsx watch 显式指定根 tsconfig，保留 experimentalDecorators；共享 TypeORM 实体使用明确的列类型，依赖注入使用显式 token，避免依赖转译器自动生成类型元数据。详见 [开发指南](development.md)。
+
+2026-12-06 提交验收补充：TypeORM 版本的类型、认证回归及二期 API 检查已重新通过。浏览器已确认窄屏无横向溢出、Cmd+S、412 本地保留及离开确认；断网、401 恢复与确认加载远端后的最终结果尚未验收。三期真实执行目前仅为方案草案，详见 docs/phases/03-workflow-execution-plan.md。
