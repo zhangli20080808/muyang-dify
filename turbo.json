@@ -20,7 +20,7 @@
     "API_URL",
     "APP_ORIGIN",
     "API_PORT",
-    "SESSION_SECRET",
+    "JWT_SECRET",
     "QDRANT_URL",
     "QDRANT_API_KEY",
     "ADMIN_EMAIL",

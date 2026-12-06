@@ -26,7 +26,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-已初始化后日常执行 `pnpm infra:up`、`pnpm dev` 即可。源码生成的数据库/API 目录会在根目录 dev/build 前刷新，也可运行 `pnpm docs:generate`。网页不展示 .env 中的口令。
+已初始化后日常执行 `pnpm dev` 即可：先停止本项目残留的 Web、API、Worker 和开发监听进程，再启动或复用数据库依赖，最后执行开发启动命令。也可以单独执行 `pnpm dev:stop` 清理开发服务。清理支持 macOS/Linux，需要 `ps` 和 `lsof`；API 端口读取 `.env` 中的 `API_PORT`（默认 4301），Web 使用 4300。若端口由其他项目占用，会中止启动并提示占用进程，不会自动终止该进程。源码生成的数据库/API 目录会在根目录 dev/build 前刷新，也可运行 `pnpm docs:generate`。网页不展示 .env 中的口令。
 
 ### 按期记录
 

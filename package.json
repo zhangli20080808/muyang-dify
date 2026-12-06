@@ -6,7 +6,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "pnpm docs:generate && dotenv -e .env -- turbo run dev",
+    "dev": "pnpm dev:stop && pnpm infra:up && pnpm docs:generate && dotenv -e .env -- turbo run dev",
     "build": "pnpm docs:generate && dotenv -e .env -- turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "tsx --test packages/security/src/*.test.ts",
@@ -23,7 +23,8 @@
     "test:registration": "dotenv -e .env -- tsx tests/integration/registration.ts",
     "docs:generate": "node scripts/generate-development-docs.mjs",
     "test:api": "dotenv -e .env -- tsx tests/integration/api-modules.ts",
-    "test:jwt": "tsx --test apps/api/src/auth/token.service.test.ts"
+    "test:jwt": "tsx --test apps/api/src/auth/token.service.test.ts",
+    "dev:stop": "dotenv -e .env -- node scripts/stop-dev.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
