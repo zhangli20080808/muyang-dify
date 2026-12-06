@@ -25,17 +25,32 @@ async function main() {
     })
     assert.equal(r.response.status, 400)
     assert.ok(r.body.requestId)
+    for (const body of [
+      {},
+      { email: 123, password: 'x' },
+      { email: 'not-email', password: 'x' },
+      { email: process.env.ADMIN_EMAIL, password: 'x', extra: true },
+    ]) {
+      r = await call('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      assert.equal(r.response.status, 400)
+      assert.equal(r.body.error.code, 'INVALID_INPUT')
+    }
     r = await call('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: origin },
       body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: 'wrong-password' }),
     })
     assert.equal(r.response.status, 401)
+    assert.equal(r.body.error.code, 'INVALID_CREDENTIALS')
     r = await call('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: origin },
       body: JSON.stringify({
-        email: process.env.ADMIN_EMAIL,
+        email: `  ${process.env.ADMIN_EMAIL!.toUpperCase()}  `,
         password: process.env.ADMIN_PASSWORD,
       }),
     })

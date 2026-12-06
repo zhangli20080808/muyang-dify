@@ -4,6 +4,7 @@ import { DATABASE, type Database } from '../infrastructure/infrastructure.module
 import { fail } from '../common/http/api-error'
 import { TokenService, ACCESS_TOKEN_TTL_SECONDS, type AuthIdentity } from './token.service'
 import { RateLimitService } from './rate-limit.service'
+import type { CurrentUser } from '@zhiliu/contracts'
 import type { LoginDto, RegisterDto } from './dto/auth.schema'
 @Injectable()
 export class AuthService {
@@ -13,10 +14,13 @@ export class AuthService {
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(RateLimitService) private readonly rateLimits: RateLimitService,
   ) {}
-  async login(body: LoginDto, previousToken: string, attemptKey: string) {
+  async validateUser(body: LoginDto): Promise<CurrentUser> {
     const user = await this.db.user.findUnique({ where: { email: body.email.toLowerCase() } })
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await this.dummyHash))
     if (!user || !ok) fail(401, 'INVALID_CREDENTIALS', '邮箱或密码错误')
+    return { id: user.id, email: user.email, name: user.name }
+  }
+  async login(user: CurrentUser, previousToken: string, attemptKey: string) {
     const issued = await this.tokens.issue(user.id)
     await this.db.$transaction(async (tx) => {
       const old = previousToken

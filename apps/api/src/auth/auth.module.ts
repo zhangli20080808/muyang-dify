@@ -1,3 +1,7 @@
+import { PassportModule } from '@nestjs/passport'
+import { LocalStrategy } from './strategies/local.strategy'
+import { JwtStrategy } from './strategies/jwt.strategy'
+import { LocalAuthGuard } from './guards/local-auth.guard'
 import { JwtModule } from '@nestjs/jwt'
 import { Module } from '@nestjs/common'
 import {
@@ -14,6 +18,7 @@ import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard'
 @Module({
   imports: [
     InfrastructureModule,
+    PassportModule.register({ session: false }),
     JwtModule.registerAsync({
       imports: [InfrastructureModule],
       inject: [API_CONFIG],
@@ -25,7 +30,16 @@ import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard'
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, TokenService, RateLimitService, JwtAuthGuard, AuthRateLimitGuard],
+  providers: [
+    AuthService,
+    TokenService,
+    RateLimitService,
+    JwtAuthGuard,
+    AuthRateLimitGuard,
+    LocalAuthGuard,
+    LocalStrategy,
+    JwtStrategy,
+  ],
   exports: [JwtAuthGuard, TokenService],
 })
 export class AuthModule {}

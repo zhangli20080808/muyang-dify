@@ -7,9 +7,9 @@ import { WorkspacesService } from './workspaces.service'
 export class WorkspacesController {
   constructor(@Inject(WorkspacesService) private readonly workspaces: WorkspacesService) {}
   @Get('workspaces') async list(@Req() req: AuthenticatedRequest) {
-    return envelope(req, await this.workspaces.list(req.auth.row.userId))
+    return envelope(req, await this.workspaces.list(req.user.row.userId))
   }
   @Get('workspaces/:id') async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    return envelope(req, await this.workspaces.findOne(req.auth.row.userId, id))
+    return envelope(req, await this.workspaces.findOne(req.user.row.userId, id))
   }
 }

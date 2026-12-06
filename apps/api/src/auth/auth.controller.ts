@@ -5,7 +5,8 @@ import { AuthService } from './auth.service'
 import { TokenService } from './token.service'
 import { JwtAuthGuard, type AuthenticatedRequest } from './guards/jwt-auth.guard'
 import { AuthRateLimitGuard, type LoginRequest } from './guards/auth-rate-limit.guard'
-import { loginSchema, registerSchema, type LoginDto, type RegisterDto } from './dto/auth.schema'
+import { LocalAuthGuard, type LocalAuthenticatedRequest } from './guards/local-auth.guard'
+import { registerSchema, type RegisterDto } from './dto/auth.schema'
 @Controller('api/v1')
 export class AuthController {
   constructor(
@@ -14,12 +15,9 @@ export class AuthController {
   ) {}
   @Post('auth/login')
   @HttpCode(200)
-  @UseGuards(AuthRateLimitGuard)
-  async login(
-    @Req() req: LoginRequest,
-    @Body(new ZodValidationPipe(loginSchema, '请填写有效邮箱和密码')) body: LoginDto,
-  ) {
-    const data = await this.auth.login(body, this.tokens.readToken(req), req.attemptKey)
+  @UseGuards(AuthRateLimitGuard, LocalAuthGuard)
+  async login(@Req() req: LocalAuthenticatedRequest) {
+    const data = await this.auth.login(req.user, this.tokens.readToken(req), req.attemptKey)
     return envelope(req, data)
   }
   @Post('auth/register')
@@ -35,7 +33,7 @@ export class AuthController {
   @Get('auth/me')
   @UseGuards(JwtAuthGuard)
   me(@Req() req: AuthenticatedRequest) {
-    const { row } = req.auth
+    const { row } = req.user
     return envelope(req, {
       user: { id: row.user.id, email: row.user.email, name: row.user.name },
     })
@@ -44,6 +42,6 @@ export class AuthController {
   @HttpCode(204)
   @UseGuards(JwtAuthGuard)
   async logout(@Req() req: AuthenticatedRequest) {
-    await this.auth.logout(req.auth)
+    await this.auth.logout(req.user)
   }
 }

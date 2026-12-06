@@ -116,3 +116,5 @@ contracts 是唯一请求/响应模型来源；实现时生成 OpenAPI 和 api-c
 登录与注册成功响应的 data 包含 user、accessToken、tokenType（Bearer）和 expiresIn（28800 秒）。所有受保护接口携带 `Authorization: Bearer <accessToken>`；不再接受旧 Cookie 或自定义 token 请求头，也不需要 Origin/CSRF。`GET /api/v1/auth/me` 无请求体，返回当前 user。
 
 JWT 使用独立 JWT_SECRET、HS256、issuer=zhiliu-api、audience=zhiliu-client；验证签名和有效期后检查数据库令牌摘要记录。保留数据库撤销状态以保证 POST /api/v1/auth/logout 后立即失效。有效期 8 小时，目前不提供刷新令牌，过期重新登录。前端存储于当前标签页 sessionStorage。旧 Session 实现基线为提交 0d3c6a7。
+
+认证实现使用 NestJS Passport Local/JWT 策略。LocalStrategy 的账号字段为 email，不使用 username；接口路径和响应格式保持不变。登录经限速和输入校验后才执行密码验证；JWT 经签名和有效期验证后继续检查数据库撤销状态。具体结构见 apps/api/README.md。

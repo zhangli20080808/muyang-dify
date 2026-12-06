@@ -34,15 +34,9 @@ export class TokenService {
     })
     return { accessToken, expiresAt: new Date(expiresAt * 1000) }
   }
-  async authenticate(req: Request) {
-    const token = this.readToken(req)
-    if (!token) fail(401, 'UNAUTHENTICATED', '请先登录')
-    let payload: AccessPayload
-    try {
-      payload = await this.jwt.verifyAsync<AccessPayload>(token)
-    } catch {
-      fail(401, 'UNAUTHENTICATED', '登录令牌无效或已过期')
-    }
+  async validateIdentity(token: string, claims: unknown) {
+    if (!claims || typeof claims !== 'object') fail(401, 'UNAUTHENTICATED', '登录令牌无效')
+    const payload = claims as Partial<AccessPayload>
     if (
       typeof payload.sub !== 'string' ||
       typeof payload.jti !== 'string' ||
@@ -51,7 +45,7 @@ export class TokenService {
     )
       fail(401, 'UNAUTHENTICATED', '登录令牌无效')
     // Keep revocation state so logout invalidates the token immediately.
-    // Legacy opaque Cookie sessions cannot pass the JWT verification above.
+    // JwtStrategy verifies the signature before calling this method.
     const row = await this.db.session.findUnique({
       where: { tokenHash: tokenHash(token) },
       include: { user: true },
@@ -61,4 +55,4 @@ export class TokenService {
     return { row }
   }
 }
-export type AuthIdentity = Awaited<ReturnType<TokenService['authenticate']>>
+export type AuthIdentity = Awaited<ReturnType<TokenService['validateIdentity']>>

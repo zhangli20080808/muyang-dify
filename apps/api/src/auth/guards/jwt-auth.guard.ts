@@ -1,13 +1,14 @@
-import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
+import { AuthGuard } from '@nestjs/passport'
 import type { Request } from 'express'
-import { TokenService, type AuthIdentity } from '../token.service'
-export type AuthenticatedRequest = Request & { auth: AuthIdentity }
+import type { AuthIdentity } from '../token.service'
+import { fail } from '../../common/http/api-error'
+export type AuthenticatedRequest = Request & { user: AuthIdentity }
 @Injectable()
-export class JwtAuthGuard implements CanActivate {
-  constructor(@Inject(TokenService) private readonly tokens: TokenService) {}
-  async canActivate(context: ExecutionContext) {
-    const req = context.switchToHttp().getRequest<AuthenticatedRequest>()
-    req.auth = await this.tokens.authenticate(req)
-    return true
+export class JwtAuthGuard extends AuthGuard('jwt') {
+  handleRequest<TUser>(error: unknown, user: TUser | false | null): TUser {
+    if (error) throw error
+    if (!user) fail(401, 'UNAUTHENTICATED', '登录令牌无效或已过期，请重新登录')
+    return user
   }
 }

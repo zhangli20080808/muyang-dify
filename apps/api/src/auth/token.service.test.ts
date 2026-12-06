@@ -1,49 +1,76 @@
 import 'reflect-metadata'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Request } from 'express'
+import { Test } from '@nestjs/testing'
+import { AppModule } from '../app.module'
 import { JwtService } from '@nestjs/jwt'
 import { tokenHash } from '@zhiliu/security'
-import type { Database } from '../infrastructure/infrastructure.module'
+import { API_CONFIG, DATABASE, type Database } from '../infrastructure/infrastructure.module'
 import { TokenService, JWT_ISSUER, JWT_AUDIENCE } from './token.service'
 
 const secret = 'test-only-signing-secret-at-least-32-characters'
-function fixture() {
+async function fixture() {
   const jwt = new JwtService({
     secret,
     signOptions: { algorithm: 'HS256', issuer: JWT_ISSUER, audience: JWT_AUDIENCE },
     verifyOptions: { algorithms: ['HS256'], issuer: JWT_ISSUER, audience: JWT_AUDIENCE },
   })
-  const records = new Map<string, { userId: string; expiresAt: Date }>()
+  const records = new Map<
+    string,
+    { userId: string; expiresAt: Date; user: { id: string; email: string; name: string } }
+  >()
   const database = {
     session: {
       findUnique: async ({ where }: { where: { tokenHash: string } }) =>
         records.get(where.tokenHash) ?? null,
     },
   } as unknown as Database
-  const tokens = new TokenService(database, jwt)
-  const request = (token: string) => ({ headers: { authorization: `Bearer ${token}` } }) as Request
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(DATABASE)
+    .useValue(database)
+    .overrideProvider(API_CONFIG)
+    .useValue({ JWT_SECRET: secret })
+    .compile()
+  const app = module.createNestApplication({ logger: false })
+  await app.listen(0, '127.0.0.1')
+  const url = await app.getUrl()
+  const tokens = module.get(TokenService)
+  const authenticate = async (token: string) => {
+    const response = await fetch(url + '/api/v1/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const body = await response.json()
+    if (!response.ok)
+      throw Object.assign(new Error(body.error.message), { status: response.status })
+    return body.data
+  }
   const allow = (token: string, userId = 'user-a', expiresAt = new Date(Date.now() + 60000)) =>
-    records.set(tokenHash(token), { userId, expiresAt })
-  return { jwt, records, tokens, request, allow }
+    records.set(tokenHash(token), {
+      userId,
+      expiresAt,
+      user: { id: userId, email: 'test@example.test', name: '测试' },
+    })
+  return { jwt, records, tokens, authenticate, allow, app }
 }
 
-test('JWT authentication requires a live token record matching the signed subject', async () => {
-  const { tokens, request, allow, records } = fixture()
+test('JWT authentication requires a live token record matching the signed subject', async (context) => {
+  const { tokens, authenticate, allow, records, app } = await fixture()
+  context.after(() => app.close())
   const { accessToken } = await tokens.issue('user-a')
-  await assert.rejects(tokens.authenticate(request(accessToken)), { status: 401 })
+  await assert.rejects(authenticate(accessToken), { status: 401 })
   allow(accessToken)
-  assert.equal((await tokens.authenticate(request(accessToken))).row.userId, 'user-a')
+  assert.equal((await authenticate(accessToken)).user.id, 'user-a')
   allow(accessToken, 'user-b')
-  await assert.rejects(tokens.authenticate(request(accessToken)), { status: 401 })
+  await assert.rejects(authenticate(accessToken), { status: 401 })
   allow(accessToken, 'user-a', new Date(Date.now() - 1000))
-  await assert.rejects(tokens.authenticate(request(accessToken)), { status: 401 })
+  await assert.rejects(authenticate(accessToken), { status: 401 })
   records.clear()
-  await assert.rejects(tokens.authenticate(request(accessToken)), { status: 401 })
+  await assert.rejects(authenticate(accessToken), { status: 401 })
 })
 
-test('JWT verification rejects expired, incomplete, wrong-key, wrong-algorithm and wrong-context tokens even when their digest exists', async () => {
-  const { jwt, tokens, request, allow } = fixture()
+test('JWT verification rejects expired, incomplete, wrong-key, wrong-algorithm and wrong-context tokens even when their digest exists', async (context) => {
+  const { jwt, authenticate, allow, app } = await fixture()
+  context.after(() => app.close())
   const now = Math.floor(Date.now() / 1000)
   const payload = { sub: 'user-a', jti: 'unique-token', iat: now, exp: now + 60 }
   const invalid = [
@@ -57,6 +84,6 @@ test('JWT verification rejects expired, incomplete, wrong-key, wrong-algorithm a
   ]
   for (const token of invalid) {
     allow(token)
-    await assert.rejects(tokens.authenticate(request(token)), { status: 401 })
+    await assert.rejects(authenticate(token), { status: 401 })
   }
 })
