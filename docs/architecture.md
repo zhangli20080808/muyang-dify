@@ -1,6 +1,12 @@
 # 当前版本架构基线
 
-日期：2026-12-05。状态：设计基线，尚未实现。
+更新：2026-12-06。第一期工程基础、注册登录、工作空间与健康检查已实现；下文工作流、知识库等仍为后续设计，不代表已经实现。
+
+## 当前已实现结构
+
+API 使用 NestJS feature modules：auth、workspaces、health；公共层提供异常过滤器、请求中间件、Zod Pipe 和配置/数据库依赖注入。Passport LocalStrategy 验证邮箱密码，JwtStrategy 验证 Bearer JWT，认证结果放在 req.user。JWT 新令牌有效期为 365 天（31536000 秒）；Session 表保存令牌摘要与失效时间，保证注销即时撤销。前端在当前标签页 sessionStorage 保存令牌，不使用 Cookie/CSRF。详细接口见 [API 设计](api-design.md)。
+
+日常 `pnpm dev` 先清理本项目旧进程，再启动或复用数据库、刷新文档目录并启动 Web/API/Worker；单独清理使用 `pnpm dev:stop`。配置中 JWT_SECRET 必须经过 Turbo globalPassThroughEnv 传递。完整步骤见 [开发指南](development.md)。
 
 ## 产品范围
 
@@ -23,7 +29,7 @@ packages/
   model-providers/     Ollama、OpenAI-compatible 模型与嵌入适配
   knowledge/           解析、切分、检索协调、引用
   vector-store/        向量存储接口及 Qdrant 适配
-  database/            唯一 Prisma schema、迁移、仓储
+  database/            唯一 TypeORM 实体、迁移、仓储
   jobs/                pg-boss 队列、任务定义和 outbox 投递
   storage/             本地文件存储及对象存储接口
   security/            凭证加密、Key 摘要、出站请求策略
@@ -47,6 +53,18 @@ docs/
 ```
 
 Web 只依赖浏览器可用的 UI、协议、契约和客户端；API/Worker 依赖业务服务。引擎通过模型、检索、事件接口工作，不直接依赖数据库、Web 框架或文件系统。包依赖必须无环。
+
+## 数据库与访问层
+
+当前使用 PostgreSQL + TypeORM 0.3，NestJS 通过 @nestjs/typeorm 的 TypeOrmModule 管理 API 连接生命周期，Repository 和 DataSource 通过依赖注入使用。Worker 单独创建和关闭连接。packages/database/src/entities.ts 是唯一实体来源；迁移、初始化和连接配置也集中在该包。数据库是 PostgreSQL，TypeORM 是访问层，Qdrant 仍负责向量存储。
+
+从 Prisma 迁移后，原表名、TEXT 主键、外键、索引及数据继续保留。新记录使用 UUID 字符串作为 TEXT 主键，既有 cuid 值不改变。事务、CAS 修订号、空间权限与 JWT 撤销契约保持不变。自动同步 synchronize 和自动运行迁移 migrationsRun 均关闭；显式运行 pnpm db:migrate。已有数据库由基线迁移接管，空数据库执行同样的建表 SQL；部分存在的旧表会中止迁移。数据库目录由实体元数据生成，不再读取 Prisma schema。
+
+### ORM 选型记录
+
+原实现使用 Prisma schema + Client；现根据项目统一采用 NestJS 模块、装饰器和 Repository 风格的要求迁移到 TypeORM。两者都可访问 PostgreSQL，选择不代表数据库发生更换，也不预设性能更优。后续变更修改 Entity 并编写 TypeORM MigrationInterface 迁移，通过 QueryRunner 执行，不能用 synchronize 自动改线上表。
+
+参考：[NestJS TypeORM](https://docs.nestjs.com/data/typeorm)。迁移操作见 [开发指南](development.md)。
 
 ## 存储职责
 
@@ -87,3 +105,13 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 完成标准包括：重启后数据保留，跨空间访问被拒绝，草稿不影响已发布版本，发布定义可追溯，分支合流正确，断流补读，取消/超时终态正确，文档失败与重建不会污染有效索引。
 
 未发布、未部署、未测试的能力不能在交付中标为完成。备选分支计划见 alternatives/legacy-project.md。
+
+## 第二期开发进度（2026-12-06）
+
+已编写 Apps/Workflows NestJS 模块、共享工作流协议、App 与 WorkflowDraft 增量迁移。新增 9 个接口，采用现有 Bearer JWT 和空间角色校验，草稿保存使用 If-Match 防止覆盖。已接入应用工作台与 XYFlow 编辑器；增量迁移已应用，接口集成检查通过。详见 [第二期记录](phases/02-apps-workflow-editor.md)。
+
+数据库启动后执行 `pnpm db:check`、`pnpm db:migrate`；协议测试 `pnpm test:workflow-schema`，临时端口 API 集成检查 `pnpm test:workflows`。不需要重新 seed，不会重置现有账号。开发记录网页新增第二期入口，表与接口由源码生成。
+
+前端访问 `/` 创建应用后进入 `/w/{workspaceId}/apps/{appId}/workflow`。支持自动/手动保存、校验、撤销重做、只读、失败重试及冲突保全。已在浏览器验证创建、配置、保存和刷新恢复；窄屏与异常浏览器交互待人工验收。本期不执行流程。
+
+开发运行约束：API 与 Worker 的 tsx watch 显式指定根 tsconfig，保留 experimentalDecorators；共享 TypeORM 实体使用明确的列类型，依赖注入使用显式 token，避免依赖转译器自动生成类型元数据。详见 [开发指南](development.md)。

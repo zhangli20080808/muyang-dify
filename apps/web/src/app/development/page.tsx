@@ -9,6 +9,7 @@ const sections = [
   ['startup', '本地启动'],
   ['architecture', '架构设计'],
   ['progress', '开发过程'],
+  ['phase2', '第二期 · 应用与工作流'],
 ] as const
 const fieldNotes: Record<string, string> = {
   id: '主键',
@@ -33,12 +34,11 @@ const firstStart = `# 在项目根目录执行（有 apps、packages、package.j
 pnpm install --frozen-lockfile
 pnpm setup:env
 pnpm infra:up
-pnpm db:generate
+pnpm db:check
 pnpm db:migrate
 pnpm db:seed
 pnpm dev`
-const dailyStart = `# 已完成首次初始化后，日常只需这两步
-pnpm infra:up
+const dailyStart = `# 已完成首次初始化后，日常只需一条命令
 pnpm dev`
 function Code({ text }: { text: string }) {
   const [copied, setCopied] = useState(false),
@@ -107,7 +107,7 @@ export default function Development() {
           ))}
         </nav>
         <div className={styles.sidebarBottom}>
-          <span>当前版本 · 第一期</span>
+          <span>第二期开发中</span>
           <a href="/">返回工作台</a>
         </div>
       </aside>
@@ -122,6 +122,14 @@ export default function Development() {
           </div>
           <span className={styles.badge}>持续更新</span>
         </header>
+        {active === 'phase2' && (
+          <section>
+            <h2>第二期 · 设计与实现记录</h2>
+            <a href="/development/phase-2">在独立页面打开第二期记录</a>
+            <p>已接入工作台、六类节点编辑器与保存闭环；详细验证证据和剩余验收项见下方。</p>
+            <Code text={records.phase2} />
+          </section>
+        )}
         {active === 'overview' && (
           <>
             <div className={styles.notice}>
@@ -149,7 +157,10 @@ export default function Development() {
             <div className={styles.rows}>
               <div>
                 <strong>PostgreSQL</strong>
-                <p>关系型业务库 zhiliu，保存账号、会话、工作空间和 Worker 心跳。</p>
+                <p>
+                  关系型数据库使用 PostgreSQL，业务库为 zhiliu。TypeORM 是 API/Worker 访问
+                  PostgreSQL 的 ORM，不是数据库；实际数据保存在 PostgreSQL 持久化卷中。
+                </p>
               </div>
               <div>
                 <strong>Qdrant</strong>
@@ -172,7 +183,7 @@ export default function Development() {
         {active === 'database' && (
           <>
             <div className={styles.notice}>
-              这里列的是当前 Prisma 模型对应的业务表，不包含 PostgreSQL 系统表。字段目录来自{' '}
+              这里列的是当前 TypeORM 实体对应的业务表，不包含 PostgreSQL 系统表。字段目录来自{' '}
               <code>{records.schemaSource}</code>，不是实时读取数据库中的业务数据。
             </div>
             <h2>连接与存储分工</h2>
@@ -273,7 +284,8 @@ export default function Development() {
             {!tableList.length && <p role="status">没有匹配的业务表。</p>}
             <p>
               关联属性由 ORM 提供，例如 sessions 和 memberships，不是数据库中实际存储的列。
-              <code>_prisma_migrations</code> 是迁移工具维护的表，不属于业务模型。
+              <code>typeorm_migrations</code> 是当前迁移记录表；旧数据库可能保留历史{' '}
+              <code>_prisma_migrations</code> 表，均不属于业务模型。
             </p>
             <h2>主要关联</h2>
             <Code
@@ -330,7 +342,10 @@ export default function Development() {
             <p>
               注册昵称为 2–40 字，密码为 12–128
               个字符；邮箱统一去空白、转小写。注册会同时创建账号、个人空间与会话，失败时整体回滚。退出登录成功为
-              204，无响应体。
+              204，无响应体。登录成功返回 accessToken、tokenType、expiresIn（31536000 秒，即 365
+              天）和 user；auth/me 只返回
+              user，不续期。旧令牌保持原有效期，需要重新登录获取一年期令牌。前端 token
+              保存在当前标签页 sessionStorage，关闭标签页后需重新登录。
             </p>
             <p>
               源码：<code>{records.apiSource}</code>。该目录用于阅读，不提供带真实凭证的在线试调用。
@@ -356,11 +371,13 @@ export default function Development() {
             <div className={styles.rows}>
               <div>
                 <strong>setup:env</strong>
-                <p>生成本机 .env。文件已存在时保留原内容，不会更新密码。</p>
+                <p>生成本机 .env；已有文件缺少 JWT_SECRET 时补充随机密钥，保留已有口令。</p>
               </div>
               <div>
-                <strong>infra:up / db:generate / db:migrate</strong>
-                <p>启动数据库容器、生成数据库客户端、应用已提交的迁移。首次拉取镜像需要网络。</p>
+                <strong>infra:up / db:check / db:migrate</strong>
+                <p>
+                  启动数据库容器、检查数据库连接和实体映射、应用已提交的迁移。首次拉取镜像需要网络。
+                </p>
               </div>
               <div>
                 <strong>db:seed / dev</strong>
@@ -374,15 +391,16 @@ export default function Development() {
             <Code text={dailyStart} />
             <p>
               保持 pnpm dev
-              所在终端运行。它会同时启动三个进程并输出日志。代码更新后若依赖或数据库模型变化，再执行
-              install、generate、migrate；通常不必每天重复初始化。
+              所在终端运行。它会先清理本项目旧进程，再启动或复用数据库依赖、刷新接口目录，最后启动
+              Web、API、Worker。代码更新后若依赖或数据库模型变化，再执行
+              install、check、migrate；通常不必每天重复初始化。
             </p>
             <h2>打开页面与登录</h2>
             <p>
               <a href="http://localhost:4300" target="_blank" rel="noreferrer">
                 打开本地工作台
               </a>
-              。使用 localhost 与 APP_ORIGIN 保持一致；默认配置下不要改用 127.0.0.1 打开登录页面。
+              。当前使用 Passport Local/JWT 认证；接口不再校验 Origin。
             </p>
             <p>
               管理员账号、密码分别查看本机根目录 .env 的 ADMIN_EMAIL、ADMIN_PASSWORD；数据库密码是
@@ -391,7 +409,7 @@ export default function Development() {
             <h2>停止与再次启动</h2>
             <Code
               text={
-                '# 在运行 pnpm dev 的终端按 Ctrl+C，停止应用进程\n\n# 如需停止本项目数据库容器（保留数据卷）\npnpm infra:down\n\n# 下次恢复\npnpm infra:up\npnpm dev'
+                '# 在运行 pnpm dev 的终端按 Ctrl+C，或另开终端执行\npnpm dev:stop\n\n# 可选：停止本项目数据库容器（保留数据卷）\npnpm infra:down\n\n# 下次恢复：自动清理旧进程并启动依赖\npnpm dev'
               }
             />
             <p>
@@ -409,6 +427,11 @@ export default function Development() {
               503。
             </p>
             <h2>常见问题</h2>
+            <p>
+              若启动停在 infra:up：现在会先检查 Docker 引擎（10 秒超时），再执行 Compose（180
+              秒超时，每 10 秒提示进度）。docker info 也卡住时，检查并重启 Docker Desktop 后重新运行
+              pnpm dev；重启会中断其他项目容器。超时不会删除数据卷，但容器可能部分启动。
+            </p>
             <div className={styles.rows}>
               <div>
                 <strong>DataGrip 提示密码错误</strong>
@@ -420,15 +443,17 @@ export default function Development() {
               <div>
                 <strong>端口占用 / EADDRINUSE</strong>
                 <p>
-                  不要同时运行两份 pnpm dev 或
-                  start。先停止占用本项目端口的旧进程，不要关闭其他项目的服务。
+                  pnpm dev 会先停止本项目的旧服务，也可单独执行 pnpm
+                  dev:stop。若其他项目占用端口，清理命令会中止并提示进程，不会自动终止它。清理脚本支持
+                  macOS/Linux，需要 ps 和 lsof。
                 </p>
               </div>
               <div>
-                <strong>登录或注册返回 403</strong>
+                <strong>登录返回 401 / JWT_SECRET 缺失</strong>
                 <p>
-                  从 http://localhost:4300 打开页面，确认与 APP_ORIGIN 完全一致。修改 .env
-                  后重启应用。
+                  先执行 pnpm setup:env 确保根目录 .env 含 JWT_SECRET，再重新运行 pnpm dev。Turbo 的
+                  globalPassThroughEnv 必须包含 JWT_SECRET。Apifox 受保护接口携带 Authorization:
+                  Bearer 加完整令牌；登录 Body 使用 email/password。
                 </p>
               </div>
               <div>
@@ -440,9 +465,13 @@ export default function Development() {
                 </p>
               </div>
               <div>
-                <strong>PrismaClient 或查询引擎找不到</strong>
+                <strong>TypeORM 连接或实体映射失败</strong>
                 <p>
-                  确认 install 和 db:generate 已执行，并使用本项目的 Node/pnpm
+                  若启动出现 Reflect.getMetadata / PrimaryColumn 错误，确认 API/Worker 的 dev 命令是
+                  tsx watch --tsconfig ../../tsconfig.json src/main.ts，并从根目录执行 pnpm dev。
+                </p>
+                <p>
+                  确认 install、infra:up 和 db:check 已执行，并使用本项目的 Node/pnpm
                   版本。不要复制其他机器的 node_modules。
                 </p>
               </div>
@@ -450,7 +479,7 @@ export default function Development() {
             <h2>交付前检查</h2>
             <Code
               text={
-                'pnpm typecheck\npnpm test\npnpm build\n\n# 应用与数据库均运行后执行\npnpm test:integration\npnpm test:registration'
+                'pnpm typecheck\npnpm test\npnpm test:jwt\npnpm build\n\n# 依赖服务运行后，在临时端口验证完整 API\npnpm test:api\n\n# 验证旧进程清理（使用临时测试进程）\nnode --test scripts/stop-dev.test.mjs scripts/infra-up.test.mjs'
               }
             />
             <p>
@@ -474,7 +503,11 @@ export default function Development() {
                 <tbody>
                   {[
                     ['apps/web', '页面、登录注册、工作台、开发记录', '已实现基础页面'],
-                    ['apps/api', '统一业务接口、JWT 认证与权限检查', '已实现 8 个端点'],
+                    [
+                      'apps/api',
+                      '统一业务接口、JWT 认证与权限检查',
+                      `${records.apis.length} 个已编写端点，二期数据库待迁移`,
+                    ],
                     ['apps/worker', '独立后台处理进程', '本期只有心跳'],
                     ['packages/database', '唯一数据库模型、迁移和初始化', '已实现'],
                     ['packages/security', '密码摘要、令牌随机值与摘要', '已实现'],

@@ -1,0 +1,124 @@
+# 本地开发与故障排查
+
+更新：2026-12-06。命令均在仓库根目录执行。
+
+## 环境与首次初始化
+
+使用 Node.js >=22.12.0、pnpm 10.0.0；macOS/Linux 需要 ps、lsof，Docker Desktop/Engine 与 Compose 需可用。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm setup:env
+pnpm infra:up
+pnpm db:check
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+setup:env 创建本机随机口令。已有 .env 缺少 JWT_SECRET 时只补充独立随机签名密钥，保留原有配置。db:seed 创建管理员和默认空间，重复执行不会重置已有密码和权限。管理员凭证使用 .env 中 ADMIN_EMAIL/ADMIN_PASSWORD，数据库使用 POSTGRES_PASSWORD；不要混用或提交 .env。
+
+## 日常启动和停止
+
+```sh
+pnpm dev
+```
+
+执行顺序：dev:stop 清理本项目旧 Web/API/Worker、监听子进程及 Turbo 后台进程 → infra:up 启动或复用数据库依赖 → docs:generate 刷新数据库/API 目录 → dotenv 加载根目录 .env → Turbo 启动 Web、API、Worker。日常无需额外运行 infra:up，也不自动重复迁移或 seed。
+
+```sh
+# 单独停止应用进程，保留数据库容器
+pnpm dev:stop
+
+# 可选：停止项目数据库容器并保留持久化数据
+pnpm infra:down
+
+# 再次启动，包括恢复数据库依赖
+pnpm dev
+```
+
+也可在启动终端按 Ctrl+C。清理只终止确认属于当前项目的进程，并保护当前命令的祖先进程；若其他项目占用应用端口，则提示进程并中止启动。不会按端口盲目终止其他项目。PostgreSQL、Qdrant 的端口冲突需检查 Compose 输出；不要误关其他容器。
+
+修改依赖后执行 install；修改数据库模型后按已提交迁移执行 check/migrate。修改 .env 后重新运行 pnpm dev，旧进程不会自动重新加载环境。
+
+## 端口和健康检查
+
+| 服务       | 默认地址/端口                          |
+| ---------- | -------------------------------------- |
+| Web        | http://localhost:4300                  |
+| API        | http://127.0.0.1:4301，API_PORT 可配置 |
+| PostgreSQL | 127.0.0.1:55432，库名/用户 zhiliu      |
+| Qdrant     | 127.0.0.1:56333                        |
+| Worker     | 无 HTTP 端口，通过数据库心跳检查       |
+
+开发记录：http://localhost:4300/development。浏览器和 Apifox 可通过 Web 的 /api/v1 代理访问 API。
+
+```sh
+curl http://127.0.0.1:4301/api/v1/health/live
+curl http://127.0.0.1:4301/api/v1/health/ready
+docker compose --env-file .env -f infra/compose.dev.yml ps
+```
+
+live 返回 200 表示 API 已启动；ready 只有 postgres、qdrant、worker 均为 true 才返回 200，否则返回 503 degraded。若修改 API_PORT，相应替换检查地址。
+
+## 认证调试
+
+1. POST http://localhost:4300/api/v1/auth/login，JSON Body 为 email、password。
+2. 从成功响应 data.accessToken 取得完整令牌。
+3. 受保护接口添加 Authorization: Bearer 加空格及完整令牌；Apifox 也可直接选择 Auth → Bearer Token 并仅填令牌。
+4. GET /api/v1/auth/me，无 Params/Body，返回 data.user，不签发新 token。
+5. POST /api/v1/auth/logout，无 Body，成功为 204 No Content，无响应体；同一令牌再次访问受保护接口返回 401。
+
+Passport Local 验证邮箱密码，JWT 策略校验签名、有效期、issuer/audience 和数据库撤销状态。新令牌有效期为 365 天（31536000 秒）；此前令牌的到期时间不会自动延长，需要重新登录获取新令牌。不需要旧 Cookie、Origin、自定义 token 请求头或 CSRF。前端 token 存在当前标签页 sessionStorage，关闭标签页后需重新登录；一年有效期不等于跨标签页/关闭浏览器永久保存登录。
+
+## 常见问题
+
+- JWT_SECRET 缺失：执行 pnpm setup:env，确认根目录 .env 有该变量，turbo.json 的 globalPassThroughEnv 也包含 JWT_SECRET；重新运行 pnpm dev。仅在 .env 添加变量而未允许 Turbo 透传，会导致 API/Worker 收不到配置。
+- 401：检查 Bearer 格式、令牌是否已注销或过期；登录使用 email/password，错误码 INVALID_CREDENTIALS 表示账号密码不匹配。
+- EADDRINUSE：pnpm dev 会自动清理本项目旧进程；若仍提示其他进程占用，核对归属后手动处理。
+- DataGrip 密码错误：确认使用本项目 55432 端口。修改 .env 不会改变已经初始化的数据库密码；seed 也不重置应用账号密码。
+- Qdrant 拉取失败：检查到 ghcr.io 的网络；项目开发镜像使用 linux/amd64，在 Apple Silicon 兼容运行。
+- TypeORM 连接或实体映射失败：执行 install、db:check，不复制其他机器的 node_modules。
+
+## 验证与文档
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm test:jwt
+pnpm build
+
+# 依赖服务启动后，在临时端口验证实际 API/数据库链路
+pnpm test:api
+
+# 临时测试进程，不影响正在运行的开发服务
+node --test scripts/stop-dev.test.mjs scripts/infra-up.test.mjs
+
+pnpm docs:generate
+```
+
+JWT 测试使用 Nest TestingModule 验证 Passport 的真实 HTTP 鉴权链路；API 集成测试创建并清理专属账号和空间。test:integration/test:registration 可单独针对已启动 API 执行；test:persistence 会重启 PostgreSQL，仅在允许短暂中断时手动运行。
+
+启动、认证和接口改动必须同步更新本指南、README、API 说明、相关阶段记录和开发网页；规则见 [项目约定](../AGENTS.md)。
+
+## 第二期开发进度（2026-12-06）
+
+已编写 Apps/Workflows NestJS 模块、共享工作流协议、App 与 WorkflowDraft 增量迁移。新增 9 个接口，采用现有 Bearer JWT 和空间角色校验，草稿保存使用 If-Match 防止覆盖。已接入应用工作台与 XYFlow 编辑器；增量迁移已应用，接口集成检查通过。详见 [第二期记录](phases/02-apps-workflow-editor.md)。
+
+数据库启动后执行 `pnpm db:check`、`pnpm db:migrate`；协议测试 `pnpm test:workflow-schema`，临时端口 API 集成检查 `pnpm test:workflows`。不需要重新 seed，不会重置现有账号。开发记录网页新增第二期入口，表与接口由源码生成。
+
+启动依赖时 `pnpm infra:up` 会先检查 Docker 引擎（10 秒超时），再执行 Compose up -d（最多等待 180 秒，每 10 秒提示进度）。截图若停在 infra:up，先检查 Docker Desktop 和 `docker info`；引擎无响应需重启 Docker Desktop 后再次执行 `pnpm dev`，重启会暂时中断其他项目容器。Compose 超时只终止等待命令，容器可能部分启动，不删除容器或数据卷。命令完成不代表全部依赖健康，继续通过 health/ready 检查。
+
+前端访问 `/` 创建应用后进入 `/w/{workspaceId}/apps/{appId}/workflow`。支持自动/手动保存、校验、撤销重做、只读、失败重试及冲突保全。已在浏览器验证创建、配置、保存和刷新恢复；窄屏与异常浏览器交互待人工验收。本期不执行流程。
+
+## TypeORM 迁移补充（2026-12-06）
+
+数据库访问层已从 Prisma 改为 TypeORM，实际数据库仍为 PostgreSQL。实体来源为 packages/database/src/entities.ts，迁移为 packages/database/src/migrations；NestJS 使用 TypeOrmModule 管理连接，Worker 独立管理连接。现有数据和主键保持不变；新记录使用 UUID 字符串，不要求重建数据库或重新初始化管理员。
+
+更新后执行 `pnpm install --frozen-lockfile`、`pnpm infra:up`、`pnpm db:check`、`pnpm db:migrate`，然后 `pnpm dev`。不需要生成 Prisma Client；旧 `pnpm db:generate` 保留为 db:check 的兼容别名，仅检查连接及元数据。初次安装仍需 `pnpm db:seed`，重复执行保留账号密码及角色。旧库的 \_prisma_migrations 只作历史记录，TypeORM 使用 typeorm_migrations。
+
+`synchronize: false`、`migrationsRun: false`：应用启动不自动改表。基线迁移对完整旧表只登记迁移状态，空库按原 SQL 创建；部分存在的表会中止。迁移前备份，后续新增字段必须提交显式 TypeORM 迁移。此前 Prisma 构建/初始化验收说明属于历史版本，不再是当前启动要求。
+
+## 开发装饰器配置
+
+API 和 Worker 的开发脚本固定使用 `tsx watch --tsconfig ../../tsconfig.json src/main.ts`，让共享实体按根配置的 experimentalDecorators 编译。不要省略配置路径，也不要把 watch 放在 --tsconfig 参数后，否则可能按新版装饰器编译或把 watch 当作文件，导致启动失败。验证启动必须实际执行根目录 pnpm dev，同时检查 Web、API 和 Worker，不能只以根目录集成测试或生产构建替代。

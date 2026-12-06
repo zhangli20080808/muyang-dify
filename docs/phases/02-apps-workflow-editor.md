@@ -1,0 +1,192 @@
+# 第二期：应用管理与工作流编辑
+
+状态：已实现前端编辑保存闭环，部分异常及响应式场景待人工验收。记录日期：2026-12-06。
+
+## 需求与验收
+
+登录 → 创建工作流应用 → 六类节点编辑与连线 → 参数配置 → 校验 → 保存 → 刷新恢复。
+本期不执行流程、不调用真实模型、不发送 HTTP 请求、不发布版本。保留 Passport JWT 认证。
+
+## 架构与目录
+
+- packages/workflow-schema：共享 Zod 协议、初始模板、上游变量和完整性校验。
+- apps/api/src/apps：Controller 路由、Service 空间权限与应用事务、DTO 参数校验。
+- apps/api/src/workflows：草稿读取、If-Match 并发保存、流程校验。
+- WorkspacesService 复用成员查询；owner/admin/editor 可写、viewer 只读、非成员 404。
+- 后续前端使用 XYFlow，路由 /w/{workspaceId}/apps/{appId}/workflow。
+
+## 数据库
+
+新增 App：id、workspaceId、name、description、type、createdById、createdAt、updatedAt、archivedAt。
+新增 WorkflowDraft：id、appId（唯一）、schemaVersion、definition（JSONB）、revision（初始 1）、updatedById、updatedAt。
+App 关联 Workspace 和创建者，WorkflowDraft 关联 App 和更新者。
+App 索引为 workspaceId + archivedAt + updatedAt + id。按更新时间和 ID 降序分页。
+迁移目录：20261206000100_apps_workflow，只增加表、索引及外键，无重置或删除现有数据。
+归档保留草稿，禁止保存；恢复重新出现在正常列表。
+
+## 协议
+
+schemaVersion=1。definition 仅含 nodes 和 edges，不保存画布组件内部状态。
+节点共同字段：id、label、position、kind、config。
+六种 kind：start / llm / http / condition / knowledge / end。
+输入定义位于 start.config.inputs，输出映射位于 end.config.outputs。
+结构化变量：{ nodeId, field }；文本模板：{{start.query}}。
+完整默认 JSON 见本页下方生成示例；实际来源为 initialDefinition()。
+
+协议错误（类型、重复 ID、未知节点）返回 400；未配置完整的合法草稿允许保存。
+完整性校验覆盖端点数量、环、路径可达性、连线端点和端口、重复连线、自连、分支出口、必需配置、变量依赖和类型。
+模型和知识库实际资源仅标记 RESOURCE_UNVERIFIED，不声明已验证。
+
+## API
+
+统一前缀 W=/api/v1/workspaces/{workspaceId}，Bearer JWT。
+
+| 方法   | 路径                             | 请求与响应                                                                                    |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------- |
+| GET    | W/apps                           | search、archived=true/false、limit=1..100、cursor；{data,page:{hasMore,nextCursor},requestId} |
+| POST   | W/apps                           | {name,description?,type:"workflow"}；201，创建应用和初始草稿同事务                            |
+| GET    | W/apps/{appId}                   | 200 应用详情                                                                                  |
+| PATCH  | W/apps/{appId}                   | {name?,description?}；200 更新资料                                                            |
+| DELETE | W/apps/{appId}                   | 204 归档                                                                                      |
+| POST   | W/apps/{appId}/restore           | 200 恢复                                                                                      |
+| GET    | W/apps/{appId}/workflow/draft    | 200 {definition,schemaVersion,revision,updatedAt} 和 ETag                                     |
+| PUT    | W/apps/{appId}/workflow/draft    | {schemaVersion:1,definition}，If-Match: "1"；200 新草稿和新 ETag                              |
+| POST   | W/apps/{appId}/workflow/validate | 完整 definition；200 {valid,issues}                                                           |
+
+普通响应包在 data 中，同时包含 requestId。错误沿用统一 error 格式。
+错误：401 身份无效、403 成员只读、404 非成员或路径归属不匹配、409 已归档、428 缺少 If-Match、412 修订冲突、400 参数或协议错误。
+Apifox：先登录取 data.accessToken，配置 Bearer；创建应用后读取草稿，将响应 ETag 原样填入 PUT 的 If-Match 请求头。
+保存先锁定并确认应用未归档，再以旧 revision 条件原子递增；冲突事务回滚，不覆盖定义。
+
+## 前端状态
+
+自动保存 1 秒防抖，最多一个请求在途，排队保存最新快照；手动保存与 Cmd/Ctrl+S。
+撤销重做保留 50 次操作。Start/End 不可删除。
+失败保留本地数据；401 停止保存；412 暂停并提供下载本地 JSON、确认加载远端版本。
+离开未保存页面需提示。已实现；401 可在当前编辑页重新登录，保留本地编辑后继续保存。
+
+## 开发过程与验证
+
+- 已实现共享协议、两张表及增量迁移、Apps/Workflows 模块和 9 个接口。
+- 已接入 @xyflow/react 12.10.0 画布、六类节点配置、上游变量、连线删除、节点定位、只读模式、撤销重做和保存。
+- pnpm db:check：通过。
+- API 和协议包 typecheck：通过。
+- pnpm exec tsx --test packages/workflow-schema/src/index.test.ts：5 项通过。
+- pnpm db:migrate：失败，本机 127.0.0.1:55432 数据库不可达，迁移尚未应用。
+- API 集成检查脚本 tests/integration/workflows.ts 已编写；数据库不可达，尚未通过。
+- 测试使用随机临时 API 端口；本次遗留临时进程已关闭，未干预用户 4300/4301 服务。
+- 后续同日验证：迁移已应用；API 创建、分页、改名、归档恢复、空间隔离、viewer 只读、并发保存 200/412 均通过。浏览器已验证管理员创建示例、编辑模型标识、保存、刷新恢复。窄屏、键盘全链路、断网、401、412 浏览器交互仍需人工验收。
+
+## 后续验证命令
+
+用户启动数据库后执行 pnpm db:migrate，再执行 pnpm test:workflows。
+该测试只删除带随机测试邮箱创建的用户与测试空间，不重置数据库、不重启服务。
+
+## 默认流程完整 JSON
+
+```json
+{
+  "nodes": [
+    {
+      "id": "start",
+      "label": "开始",
+      "position": {
+        "x": 80,
+        "y": 180
+      },
+      "kind": "start",
+      "config": {
+        "inputs": [
+          {
+            "name": "query",
+            "type": "text",
+            "required": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "llm",
+      "label": "大模型",
+      "position": {
+        "x": 420,
+        "y": 180
+      },
+      "kind": "llm",
+      "config": {
+        "model": "",
+        "systemPrompt": "",
+        "userPrompt": "{{start.query}}",
+        "temperature": 0.7
+      }
+    },
+    {
+      "id": "end",
+      "label": "结束",
+      "position": {
+        "x": 760,
+        "y": 180
+      },
+      "kind": "end",
+      "config": {
+        "outputs": [
+          {
+            "name": "answer",
+            "type": "text",
+            "ref": {
+              "nodeId": "llm",
+              "field": "content"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "start",
+      "target": "llm",
+      "sourceHandle": "out",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e2",
+      "source": "llm",
+      "target": "end",
+      "sourceHandle": "out",
+      "targetHandle": "in"
+    }
+  ]
+}
+```
+
+## 前端实现补充（2026-12-06）
+
+- 工作台组件：apps/web/src/components/workbench.tsx；支持空间选择、搜索、分页、创建弹窗、修改资料、归档恢复。
+- 编辑器：apps/web/src/components/workflow/editor.tsx；独立动态路由，服务端数据校验所属空间和角色。
+- 配置面板：panel.tsx；六类节点独立表单，结构化引用选择器只展示上游声明的输出。
+- state.ts：50 次快照历史；串行保存队列仅保留最新排队快照；失败暂停，重试保留本地编辑。
+- 位置和连线使用协议转换，XYFlow 内部测量/选中状态不存入接口。
+- Cmd/Ctrl+S 保存；Cmd/Ctrl+Z 撤销；Cmd/Ctrl+Shift+Z 重做；字段内保留浏览器原生文本撤销。
+- 401：暂停自动保存，在编辑器内重新登录，继续保存时仍使用旧 ETag 检查并发。
+- 412：保留本地编辑，下载 JSON；确认后才能用远端替换。没有强制覆盖按钮。
+- 本期没有执行、发布按钮，不产生模拟输出。
+- 浏览器保留“第二期验收示例”应用；模型标识 example-model 是配置示例，不代表真实资源。
+
+### 本次验证记录
+
+`pnpm db:migrate`：成功应用新增迁移；`pnpm test:workflows`：通过。
+`pnpm exec tsx --test apps/web/src/components/workflow/state.test.ts`：3 项通过（历史上限、保存串行与最新快照、失败恢复）。
+历史上数据库不可达记录保留，仅描述第一次尝试；当前数据库已可用。
+启动方式继续使用原本指引，无需重新初始化账号或重新 seed。
+
+最终检查：`pnpm typecheck` 八个包通过；`pnpm test:jwt` 两项通过；`pnpm test:api` 登录、注册、JWT、注销撤销、空间隔离回归通过。独立二期网页为 `/development/phase-2`。
+
+## TypeORM 迁移补充（2026-12-06）
+
+数据库访问层已从 Prisma 改为 TypeORM，实际数据库仍为 PostgreSQL。实体来源为 packages/database/src/entities.ts，迁移为 packages/database/src/migrations；NestJS 使用 TypeOrmModule 管理连接，Worker 独立管理连接。现有数据和主键保持不变；新记录使用 UUID 字符串，不要求重建数据库或重新初始化管理员。
+
+更新后执行 `pnpm install --frozen-lockfile`、`pnpm infra:up`、`pnpm db:check`、`pnpm db:migrate`，然后 `pnpm dev`。不需要生成 Prisma Client；旧 `pnpm db:generate` 保留为 db:check 的兼容别名，仅检查连接及元数据。初次安装仍需 `pnpm db:seed`，重复执行保留账号密码及角色。旧库的 \_prisma_migrations 只作历史记录，TypeORM 使用 typeorm_migrations。
+
+`synchronize: false`、`migrationsRun: false`：应用启动不自动改表。基线迁移对完整旧表只登记迁移状态，空库按原 SQL 创建；部分存在的表会中止。迁移前备份，后续新增字段必须提交显式 TypeORM 迁移。此前 Prisma 构建/初始化验收说明属于历史版本，不再是当前启动要求。

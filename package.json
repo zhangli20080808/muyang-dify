@@ -12,19 +12,22 @@
     "test": "tsx --test packages/security/src/*.test.ts",
     "test:integration": "dotenv -e .env -- tsx tests/integration/foundation.ts",
     "setup:env": "node scripts/setup-env.mjs",
-    "infra:up": "docker compose --env-file .env -f infra/compose.dev.yml up -d",
+    "infra:up": "node scripts/infra-up.mjs",
     "infra:down": "docker compose --env-file .env -f infra/compose.dev.yml down",
-    "db:generate": "pnpm --filter @zhiliu/database generate",
+    "db:generate": "pnpm db:check",
     "db:migrate": "dotenv -e .env -- pnpm --filter @zhiliu/database migrate",
     "db:seed": "dotenv -e .env -- pnpm --filter @zhiliu/database seed",
     "test:persistence": "dotenv -e .env -- tsx tests/integration/persistence.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:registration": "dotenv -e .env -- tsx tests/integration/registration.ts",
-    "docs:generate": "node scripts/generate-development-docs.mjs",
+    "docs:generate": "tsx scripts/generate-development-docs.mjs",
     "test:api": "dotenv -e .env -- tsx tests/integration/api-modules.ts",
     "test:jwt": "tsx --test apps/api/src/auth/token.service.test.ts",
-    "dev:stop": "dotenv -e .env -- node scripts/stop-dev.mjs"
+    "dev:stop": "dotenv -e .env -- node scripts/stop-dev.mjs",
+    "test:workflow-schema": "tsx --test packages/workflow-schema/src/*.test.ts",
+    "test:workflows": "dotenv -e .env -- tsx tests/integration/workflows.ts",
+    "db:check": "dotenv -e .env -- pnpm --filter @zhiliu/database check"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
@@ -37,9 +40,6 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "@prisma/client",
-      "@prisma/engines",
-      "prisma",
       "esbuild",
       "sharp"
     ]

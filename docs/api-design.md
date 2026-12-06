@@ -1,6 +1,25 @@
 # 当前版本 API 设计基线
 
-状态：设计，不代表端点已实现。2026-12-05。
+更新：2026-12-06。当前已实现基础认证、工作空间读取和健康检查；应用、工作流、知识库、开放 API 等仍是设计。以下明确区分当前契约与后续规划。
+
+## 当前已实现接口
+
+| 方法 | 路径                    | 成功响应                                              |
+| ---- | ----------------------- | ----------------------------------------------------- |
+| GET  | /api/v1/health/live     | 200，data.status=alive                                |
+| GET  | /api/v1/health/ready    | 200 ready；未就绪为 503 degraded                      |
+| POST | /api/v1/auth/login      | 200，data={ user, accessToken, tokenType, expiresIn } |
+| POST | /api/v1/auth/register   | 201，同上并创建个人工作空间                           |
+| GET  | /api/v1/auth/me         | 200，data={ user }，不签发新令牌                      |
+| POST | /api/v1/auth/logout     | 204，无响应体，当前 JWT 立即失效                      |
+| GET  | /api/v1/workspaces      | 200，data 为当前用户的空间数组                        |
+| GET  | /api/v1/workspaces/{id} | 200，data 为当前用户可访问的空间；非成员 404          |
+
+除 logout 外，当前成功响应为 { data, requestId }，错误为 { error: { code, message }, requestId }；当前空间列表尚不分页。认证参数和一年有效期见文末“JWT 调试约定”。
+
+## 后续设计范围
+
+以下通用分页、ETag、幂等键、开放 API 与资源管理约定是后续规划，不代表当前基础接口已经实现。
 
 ## 通用规则
 
@@ -113,8 +132,24 @@ contracts 是唯一请求/响应模型来源；实现时生成 OpenAPI 和 api-c
 
 ## JWT 调试约定
 
-登录与注册成功响应的 data 包含 user、accessToken、tokenType（Bearer）和 expiresIn（28800 秒）。所有受保护接口携带 `Authorization: Bearer <accessToken>`；不再接受旧 Cookie 或自定义 token 请求头，也不需要 Origin/CSRF。`GET /api/v1/auth/me` 无请求体，返回当前 user。
+登录与注册成功响应的 data 包含 user、accessToken、tokenType（Bearer）和 expiresIn（31536000 秒）。所有受保护接口携带 `Authorization: Bearer <accessToken>`；不再接受旧 Cookie 或自定义 token 请求头，也不需要 Origin/CSRF。`GET /api/v1/auth/me` 无请求体，返回当前 user。
 
-JWT 使用独立 JWT_SECRET、HS256、issuer=zhiliu-api、audience=zhiliu-client；验证签名和有效期后检查数据库令牌摘要记录。保留数据库撤销状态以保证 POST /api/v1/auth/logout 后立即失效。有效期 8 小时，目前不提供刷新令牌，过期重新登录。前端存储于当前标签页 sessionStorage。旧 Session 实现基线为提交 0d3c6a7。
+JWT 使用独立 JWT_SECRET、HS256、issuer=zhiliu-api、audience=zhiliu-client；验证签名和有效期后检查数据库令牌摘要记录。保留数据库撤销状态以保证 POST /api/v1/auth/logout 后立即失效。有效期 1 年（365 天），目前不提供刷新令牌，过期重新登录。前端存储于当前标签页 sessionStorage。旧 Session 实现基线为提交 0d3c6a7。
 
 认证实现使用 NestJS Passport Local/JWT 策略。LocalStrategy 的账号字段为 email，不使用 username；接口路径和响应格式保持不变。登录经限速和输入校验后才执行密码验证；JWT 经签名和有效期验证后继续检查数据库撤销状态。具体结构见 apps/api/README.md。
+
+## 第二期开发进度（2026-12-06）
+
+已编写 Apps/Workflows NestJS 模块、共享工作流协议、App 与 WorkflowDraft 增量迁移。新增 9 个接口，采用现有 Bearer JWT 和空间角色校验，草稿保存使用 If-Match 防止覆盖。已接入应用工作台与 XYFlow 编辑器；增量迁移已应用，接口集成检查通过。详见 [第二期记录](phases/02-apps-workflow-editor.md)。
+
+数据库启动后执行 `pnpm db:check`、`pnpm db:migrate`；协议测试 `pnpm test:workflow-schema`，临时端口 API 集成检查 `pnpm test:workflows`。不需要重新 seed，不会重置现有账号。开发记录网页新增第二期入口，表与接口由源码生成。
+
+前端访问 `/` 创建应用后进入 `/w/{workspaceId}/apps/{appId}/workflow`。支持自动/手动保存、校验、撤销重做、只读、失败重试及冲突保全。已在浏览器验证创建、配置、保存和刷新恢复；窄屏与异常浏览器交互待人工验收。本期不执行流程。
+
+## TypeORM 迁移补充（2026-12-06）
+
+数据库访问层已从 Prisma 改为 TypeORM，实际数据库仍为 PostgreSQL。实体来源为 packages/database/src/entities.ts，迁移为 packages/database/src/migrations；NestJS 使用 TypeOrmModule 管理连接，Worker 独立管理连接。现有数据和主键保持不变；新记录使用 UUID 字符串，不要求重建数据库或重新初始化管理员。
+
+更新后执行 `pnpm install --frozen-lockfile`、`pnpm infra:up`、`pnpm db:check`、`pnpm db:migrate`，然后 `pnpm dev`。不需要生成 Prisma Client；旧 `pnpm db:generate` 保留为 db:check 的兼容别名，仅检查连接及元数据。初次安装仍需 `pnpm db:seed`，重复执行保留账号密码及角色。旧库的 \_prisma_migrations 只作历史记录，TypeORM 使用 typeorm_migrations。
+
+`synchronize: false`、`migrationsRun: false`：应用启动不自动改表。基线迁移对完整旧表只登记迁移状态，空库按原 SQL 创建；部分存在的表会中止。迁移前备份，后续新增字段必须提交显式 TypeORM 迁移。此前 Prisma 构建/初始化验收说明属于历史版本，不再是当前启动要求。

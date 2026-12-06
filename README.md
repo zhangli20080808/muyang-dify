@@ -4,6 +4,7 @@
 
 当前状态：第一期基础功能和接口验证通过，浏览器视觉验收待完成。应用编辑、执行与知识库按后续阶段开发；实际验证结果见第一期记录。
 
+- [本地启动与故障排查](docs/development.md)
 - [当前版本架构](docs/architecture.md)
 - [当前版本 API 基线](docs/api-design.md)
 - [备选方案分析与分支计划](docs/alternatives/legacy-project.md)
@@ -20,7 +21,7 @@
 pnpm install --frozen-lockfile
 pnpm setup:env
 pnpm infra:up
-pnpm db:generate
+pnpm db:check
 pnpm db:migrate
 pnpm db:seed
 pnpm dev
@@ -34,3 +35,29 @@ pnpm dev
 - [在线开发总览](https://chatgpt.com/space/page_5c58ed5b8f148191a1ea059d368ee4dd)
 
 启动步骤和账号读取方式见第一期记录。环境变量和本地管理员口令仅保存在被 Git 忽略的 `.env` 中。
+
+## 当前认证与文档维护
+
+API 按 NestJS 业务模块组织，认证使用 Passport Local/JWT；登录使用 email/password，后续接口使用 Bearer token。新 JWT 有效期为 365 天（31536000 秒），注销立即撤销；`auth/me` 返回 user，`auth/logout` 成功为 204，无响应体。前端使用当前标签页 sessionStorage，关闭标签页后重新登录。详见 [API 约定](apps/api/README.md) 与 [接口说明](docs/api-design.md)。
+
+任何涉及启动命令、配置、接口、认证、数据模型或操作步骤的实现变更，都必须同步更新对应文档和开发记录网页；生成内容先修改生成器，再执行 `pnpm docs:generate`。完整规则见 [AGENTS.md](AGENTS.md)。
+
+## 第二期开发进度（2026-12-06）
+
+已编写 Apps/Workflows NestJS 模块、共享工作流协议、App 与 WorkflowDraft 增量迁移。新增 9 个接口，采用现有 Bearer JWT 和空间角色校验，草稿保存使用 If-Match 防止覆盖。已接入应用工作台与 XYFlow 编辑器；增量迁移已应用，接口集成检查通过。详见 [第二期记录](docs/phases/02-apps-workflow-editor.md)。
+
+数据库启动后执行 `pnpm db:check`、`pnpm db:migrate`；协议测试 `pnpm test:workflow-schema`，临时端口 API 集成检查 `pnpm test:workflows`。不需要重新 seed，不会重置现有账号。开发记录网页新增第二期入口，表与接口由源码生成。
+
+启动依赖时 `pnpm infra:up` 会先检查 Docker 引擎（10 秒超时），再执行 Compose up -d（最多等待 180 秒，每 10 秒提示进度）。截图若停在 infra:up，先检查 Docker Desktop 和 `docker info`；引擎无响应需重启 Docker Desktop 后再次执行 `pnpm dev`，重启会暂时中断其他项目容器。Compose 超时只终止等待命令，容器可能部分启动，不删除容器或数据卷。命令完成不代表全部依赖健康，继续通过 health/ready 检查。
+
+前端访问 `/` 创建应用后进入 `/w/{workspaceId}/apps/{appId}/workflow`。支持自动/手动保存、校验、撤销重做、只读、失败重试及冲突保全。已在浏览器验证创建、配置、保存和刷新恢复；窄屏与异常浏览器交互待人工验收。本期不执行流程。
+
+## TypeORM 迁移补充（2026-12-06）
+
+数据库访问层已从 Prisma 改为 TypeORM，实际数据库仍为 PostgreSQL。实体来源为 packages/database/src/entities.ts，迁移为 packages/database/src/migrations；NestJS 使用 TypeOrmModule 管理连接，Worker 独立管理连接。现有数据和主键保持不变；新记录使用 UUID 字符串，不要求重建数据库或重新初始化管理员。
+
+更新后执行 `pnpm install --frozen-lockfile`、`pnpm infra:up`、`pnpm db:check`、`pnpm db:migrate`，然后 `pnpm dev`。不需要生成 Prisma Client；旧 `pnpm db:generate` 保留为 db:check 的兼容别名，仅检查连接及元数据。初次安装仍需 `pnpm db:seed`，重复执行保留账号密码及角色。旧库的 \_prisma_migrations 只作历史记录，TypeORM 使用 typeorm_migrations。
+
+`synchronize: false`、`migrationsRun: false`：应用启动不自动改表。基线迁移对完整旧表只登记迁移状态，空库按原 SQL 创建；部分存在的表会中止。迁移前备份，后续新增字段必须提交显式 TypeORM 迁移。此前 Prisma 构建/初始化验收说明属于历史版本，不再是当前启动要求。
+
+API/Worker 的开发监听已显式指定根 TypeScript 配置，避免 TypeORM 装饰器在子目录启动时报错；完整排查见 [开发指南](docs/development.md)。

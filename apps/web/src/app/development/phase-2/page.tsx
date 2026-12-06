@@ -1,0 +1,2 @@
+import records from '../../../generated/development.json'
+export default function PhaseTwo(){return <main style={{maxWidth:1100,margin:'0 auto',padding:32}}><a href="/development#phase2">← 返回开发记录</a><h1>第二期 · 应用管理与工作流编辑</h1><p>设计、接口与验证记录。数据库和接口完整目录可在开发记录左侧切换查看。</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.9,fontFamily:'inherit',fontSize:14}}>{records.phase2}</pre></main>}

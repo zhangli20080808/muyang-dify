@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
-const schema = readFileSync('packages/database/prisma/schema.prisma', 'utf8')
+import database from '../packages/database/src/index.ts'
+const { entities, getMetadataArgsStorage } = database
+const metadata = getMetadataArgsStorage()
 const controllerFiles = readdirSync('apps/api/src', { recursive: true })
   .filter((path) => path.endsWith('.controller.ts'))
   .sort()
@@ -7,44 +9,50 @@ const controller = controllerFiles
   .map((path) => readFileSync('apps/api/src/' + path, 'utf8'))
   .join('\n')
 const descriptions = {
+  App: ['工作流应用', '空间内应用资料与归档状态。'],
+  WorkflowDraft: ['工作流草稿', 'JSONB 流程定义与原子递增修订号，每个应用一份。'],
   User: ['用户账号', '保存邮箱、昵称和密码摘要；不保存明文密码。'],
   Session: ['登录会话', '保存 JWT 摘要和过期时间，注销时删除记录以撤销令牌。'],
   Workspace: ['工作空间', '隔离不同用户与团队的资源。注册时创建个人空间。'],
   WorkspaceMember: ['空间成员', '连接用户与工作空间，记录 owner 等角色。'],
   WorkerHeartbeat: ['后台进程心跳', '用于判断 Worker 是否存活；本期不包含工作流任务。'],
 }
-const tables = [...schema.matchAll(/model\s+(\w+)\s*\{([^}]+)\}/g)].map(([, name, body]) => ({
-  name,
-  title: descriptions[name]?.[0] ?? name,
-  description: descriptions[name]?.[1] ?? '',
-  constraints: body
-    .split('\n')
-    .map((x) => x.trim())
-    .filter((x) => x.startsWith('@@')),
-  fields: body
-    .split('\n')
-    .map((x) => x.trim())
-    .filter((x) => x && !x.startsWith('@@'))
-    .map((line) => {
-      const [, name, type, attributes = ''] = line.match(/^(\w+)\s+(\S+)\s*(.*)$/) ?? []
-      return {
-        name,
-        type,
-        attributes,
-        relation: ![
-          'String',
-          'DateTime',
-          'Int',
-          'Boolean',
-          'Json',
-          'Float',
-          'BigInt',
-          'Decimal',
-          'Bytes',
-        ].includes(type?.replace(/[?\[\]]/g, '')),
-      }
-    }),
-}))
+const tables = entities.map((target) => {
+  const name = target.name
+  return {
+    name,
+    title: descriptions[name]?.[0] ?? name,
+    description: descriptions[name]?.[1] ?? '',
+    constraints: metadata.indices
+      .filter((x) => x.target === target)
+      .map((x) => `${x.unique ? 'UNIQUE ' : ''}${x.name ?? ''}`),
+    fields: [
+      ...metadata.columns
+        .filter((x) => x.target === target)
+        .map((x) => ({
+          name: x.propertyName,
+          type: String(x.options.type),
+          attributes: [
+            x.options.primary ? 'PRIMARY KEY' : '',
+            x.options.nullable ? 'NULL' : 'NOT NULL',
+            x.options.default === undefined ? '' : `DEFAULT ${x.options.default}`,
+            x.mode === 'updateDate' ? '自动更新时间' : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          relation: false,
+        })),
+      ...metadata.relations
+        .filter((x) => x.target === target)
+        .map((x) => ({
+          name: x.propertyName,
+          type: x.relationType,
+          attributes: '关系映射',
+          relation: true,
+        })),
+    ],
+  }
+})
 const endpoints = {
   'health/live': ['存活探测', '无需登录', '无', '200：服务存活'],
   'health/ready': [
@@ -57,21 +65,16 @@ const endpoints = {
     '登录',
     '无需登录；IP 限速',
     '{ email, password }',
-    '200：用户、accessToken、tokenType 和 expiresIn；401：账号或密码错误；429：限速',
+    '200：用户和 Bearer JWT，expiresIn=31536000（365 天）；400：参数错误；401：账号或密码错误；429：限速',
   ],
   'auth/register': [
     '注册并自动登录',
     '无需登录；IP 限速',
     '{ name, email, password }',
-    '201：用户、accessToken、tokenType 和 expiresIn；400：参数错误；409：邮箱重复；429：限速',
+    '201：用户和 Bearer JWT，expiresIn=31536000（365 天）；400：参数错误；409：邮箱重复；429：限速',
   ],
-  'auth/me': [
-    '当前身份',
-    'Bearer JWT',
-    '无',
-    '200：用户、accessToken、tokenType 和 expiresIn；401：未登录',
-  ],
-  'auth/logout': ['退出登录', 'Bearer JWT', '无', '204：注销成功，令牌立即失效；401：未登录'],
+  'auth/me': ['当前身份', 'Bearer JWT', '无', '200：{ user }，不返回新令牌；401：未登录'],
+  'auth/logout': ['退出登录', 'Bearer JWT', '无', '204：无响应体，令牌立即失效；401：未登录'],
   workspaces: ['当前用户的空间列表', 'Bearer JWT', '无', '200：[{ id, name, role }]'],
   'workspaces/:id': [
     '工作空间详情',
@@ -80,6 +83,39 @@ const endpoints = {
     '200：空间详情；404：资源不存在或无权访问',
   ],
 }
+for (const [path, title, request, response] of [
+  [
+    'workspaces/:workspaceId/apps',
+    '应用列表 / 创建',
+    'GET: search, archived, limit, cursor；POST: {name,description?,type:"workflow"}',
+    'GET 200 游标列表；POST 201 应用与初始草稿',
+  ],
+  [
+    'workspaces/:workspaceId/apps/:appId',
+    '应用详情 / 修改 / 归档',
+    '路径空间和应用；PATCH: {name?,description?}',
+    'GET/PATCH 200；DELETE 204；409 已归档',
+  ],
+  ['workspaces/:workspaceId/apps/:appId/restore', '恢复应用', '无', '200 应用'],
+  [
+    'workspaces/:workspaceId/apps/:appId/workflow/draft',
+    '读取 / 保存工作流草稿',
+    'PUT: {schemaVersion:1,definition} + If-Match',
+    '200 草稿 + ETag；428 缺少条件；412 版本冲突；409 已归档',
+  ],
+  [
+    'workspaces/:workspaceId/apps/:appId/workflow/validate',
+    '校验流程',
+    'definition 完整对象',
+    '200 {valid,issues}；400 协议错误',
+  ],
+])
+  endpoints[path] = [
+    title,
+    'Bearer JWT + 空间成员权限；修改需 owner/admin/editor',
+    request,
+    response,
+  ]
 const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/g)].map(
   ([, method, path]) => ({
     method: method.toUpperCase(),
@@ -91,7 +127,8 @@ const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/
   }),
 )
 const data = {
-  schemaSource: 'packages/database/prisma/schema.prisma',
+  phase2: readFileSync('docs/phases/02-apps-workflow-editor.md', 'utf8'),
+  schemaSource: 'packages/database/src/entities.ts',
   apiSource: 'apps/api/src/**/*.controller.ts',
   tables,
   apis,

@@ -1,0 +1,23 @@
+# 项目协作约定
+
+## 实现方式
+
+API 优先使用 NestJS 的 Module、Provider、依赖注入、Guard、Pipe、Interceptor、ExceptionFilter 和生命周期钩子处理对应职责。第三方能力优先选择成熟且维护中的集成；认证采用 Passport Local/JWT；数据库采用 PostgreSQL + TypeORM，优先使用 @nestjs/typeorm、Repository 和 DataSource 事务；禁止开启 synchronize 自动改表。按业务能力拆分模块，避免把业务堆进 main.ts，也不增加没有实际用途的抽象。具体结构见 apps/api/README.md。
+
+## 文档同步
+
+对话或代码变更涉及启动、命令、配置、接口、认证、有效期、数据模型、目录结构或操作流程时，必须在同一任务内更新所有受影响的仓库说明和开发记录网页，不能只在聊天里解释或承诺稍后更新。
+
+- 启动和排查：README.md、docs/development.md、apps/web/src/app/development/page.tsx，以及相关阶段记录。
+- API、认证和架构：apps/api/README.md、docs/api-design.md、docs/architecture.md、相关阶段记录及开发记录网页。
+- 数据库/API 生成目录：修改 scripts/generate-development-docs.mjs 或其真实来源，再运行 pnpm docs:generate；不要仅手改 apps/web/src/generated/development.json。
+- 保留有价值的历史验收，但注明日期与版本，不能把旧行为写成当前操作要求。验证结论只记录实际执行结果。
+- 完成前搜索旧命令、旧变量、旧参数和旧数值，检查受影响的引用与示例；不将密钥、令牌或本机口令写入文档。
+
+## 当前文档入口
+
+README.md 为入口，docs/development.md 记录本地开发操作；apps/api/README.md 记录 API 实现约定，docs/api-design.md 区分已实现接口与后续设计，docs/phases/01-foundation.md 保留阶段与变更记录。
+
+## Context7
+
+用户询问库、框架、SDK、API、CLI 或云服务的用法、配置或调试时，先使用 Context7 的 resolve-library-id，再以完整问题调用 query-docs；优先使用对应版本和官方来源。若服务不可用，明确说明并使用官方文档核对。纯重构、业务逻辑调试、从头编写普通脚本和一般编程概念不需要额外查库文档。

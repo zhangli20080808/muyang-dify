@@ -30,9 +30,9 @@ src/
 
 项目使用 tsx/tsup，关闭了 emitDecoratorMetadata，构造函数依赖统一使用显式 `@Inject(...)`，避免运行时依赖自动推断元数据。
 
-认证接入 NestJS `@nestjs/passport`：LocalStrategy 使用 `passport-local` 验证 email/password；JwtStrategy 使用 `passport-jwt` 验证 Bearer JWT。`@nestjs/jwt` 负责签发，`JwtModule.registerAsync` 注入配置，Passport 登录 Session 关闭。签名算法固定为 HS256，验证签名、issuer、audience、有效期和必要 claims。有效期为 8 小时，过期需重新登录，当前不提供 refresh token。
+认证接入 NestJS `@nestjs/passport`：LocalStrategy 使用 `passport-local` 验证 email/password；JwtStrategy 使用 `passport-jwt` 验证 Bearer JWT。`@nestjs/jwt` 负责签发，`JwtModule.registerAsync` 注入配置，Passport 登录 Session 关闭。签名算法固定为 HS256，验证签名、issuer、audience、有效期和必要 claims。有效期为 1 年（365 天），过期需重新登录，当前不提供 refresh token。
 
-登录/注册返回 `{ user, accessToken, tokenType: 'Bearer', expiresIn: 28800 }`；`GET /auth/me` 返回 `{ user }`。受保护接口请求头为 `Authorization: Bearer <accessToken>`。不再使用 Cookie、自定义 token 请求头、Origin 或 CSRF 令牌。
+登录/注册返回 `{ user, accessToken, tokenType: 'Bearer', expiresIn: 31536000 }`；`GET /auth/me` 返回 `{ user }`。受保护接口请求头为 `Authorization: Bearer <accessToken>`。不再使用 Cookie、自定义 token 请求头、Origin 或 CSRF 令牌。
 
 `Session` 表继续保存 JWT 的 SHA-256 摘要和失效时间，服务端每次认证检查记录，注销删除记录，实现立即撤销。此实现仍有数据库认证查询，不是完全无状态 JWT；旧 Cookie 不再接受。前端将 token 保存在当前标签页的 sessionStorage，刷新页面可恢复登录，关闭标签页后结束；令牌过期需重新登录。
 
@@ -57,3 +57,27 @@ Apifox：先发送 JSON `POST http://localhost:4300/api/v1/auth/login`，从 `da
 受保护接口顺序：JwtAuthGuard → JwtStrategy 校验签名和过期时间 → TokenService 校验必要 claims、数据库摘要与撤销状态 → Passport 写入 req.user → Controller 执行业务。JwtAuthGuard 导出供其他模块复用，不再自行验证签名。
 
 `pnpm test:jwt` 使用 Nest TestingModule 启动临时 HTTP 应用，替换数据库 provider 后验证实际 Passport Guard/Strategy 链路；`pnpm test:api` 验证真实数据库下的 Local 登录、注册和权限隔离。接入前的可回退基线为提交 `7ac6734`。
+
+本地启动统一使用根目录 `pnpm dev`，自动清理本项目旧进程并启动依赖；只清理使用 `pnpm dev:stop`。首次初始化、JWT_SECRET/Turbo 透传排查和 Apifox 示例见 [开发指南](../../docs/development.md)。接口、配置或启动调整必须同步更新相关文档和开发记录网页，规则见 [项目约定](../../AGENTS.md)。新令牌有效期调整不改变已有令牌的 exp，需要重新登录；`auth/me` 不续期。
+
+## 第二期开发进度（2026-12-06）
+
+已编写 Apps/Workflows NestJS 模块、共享工作流协议、App 与 WorkflowDraft 增量迁移。新增 9 个接口，采用现有 Bearer JWT 和空间角色校验，草稿保存使用 If-Match 防止覆盖。已接入应用工作台与 XYFlow 编辑器；增量迁移已应用，接口集成检查通过。详见 [第二期记录](../../docs/phases/02-apps-workflow-editor.md)。
+
+数据库启动后执行 `pnpm db:check`、`pnpm db:migrate`；协议测试 `pnpm test:workflow-schema`，临时端口 API 集成检查 `pnpm test:workflows`。不需要重新 seed，不会重置现有账号。开发记录网页新增第二期入口，表与接口由源码生成。
+
+启动依赖时 `pnpm infra:up` 会先检查 Docker 引擎（10 秒超时），再执行 Compose up -d（最多等待 180 秒，每 10 秒提示进度）。截图若停在 infra:up，先检查 Docker Desktop 和 `docker info`；引擎无响应需重启 Docker Desktop 后再次执行 `pnpm dev`，重启会暂时中断其他项目容器。Compose 超时只终止等待命令，容器可能部分启动，不删除容器或数据卷。命令完成不代表全部依赖健康，继续通过 health/ready 检查。
+
+前端访问 `/` 创建应用后进入 `/w/{workspaceId}/apps/{appId}/workflow`。支持自动/手动保存、校验、撤销重做、只读、失败重试及冲突保全。已在浏览器验证创建、配置、保存和刷新恢复；窄屏与异常浏览器交互待人工验收。本期不执行流程。
+
+## TypeORM 迁移补充（2026-12-06）
+
+数据库访问层已从 Prisma 改为 TypeORM，实际数据库仍为 PostgreSQL。实体来源为 packages/database/src/entities.ts，迁移为 packages/database/src/migrations；NestJS 使用 TypeOrmModule 管理连接，Worker 独立管理连接。现有数据和主键保持不变；新记录使用 UUID 字符串，不要求重建数据库或重新初始化管理员。
+
+更新后执行 `pnpm install --frozen-lockfile`、`pnpm infra:up`、`pnpm db:check`、`pnpm db:migrate`，然后 `pnpm dev`。不需要生成 Prisma Client；旧 `pnpm db:generate` 保留为 db:check 的兼容别名，仅检查连接及元数据。初次安装仍需 `pnpm db:seed`，重复执行保留账号密码及角色。旧库的 \_prisma_migrations 只作历史记录，TypeORM 使用 typeorm_migrations。
+
+`synchronize: false`、`migrationsRun: false`：应用启动不自动改表。基线迁移对完整旧表只登记迁移状态，空库按原 SQL 创建；部分存在的表会中止。迁移前备份，后续新增字段必须提交显式 TypeORM 迁移。此前 Prisma 构建/初始化验收说明属于历史版本，不再是当前启动要求。
+
+## 开发装饰器配置
+
+API 和 Worker 的开发脚本固定使用 `tsx watch --tsconfig ../../tsconfig.json src/main.ts`，让共享实体按根配置的 experimentalDecorators 编译。不要省略配置路径，也不要把 watch 放在 --tsconfig 参数后，否则可能按新版装饰器编译或把 watch 当作文件，导致启动失败。验证启动必须实际执行根目录 pnpm dev，同时检查 Web、API 和 Worker，不能只以根目录集成测试或生产构建替代。
