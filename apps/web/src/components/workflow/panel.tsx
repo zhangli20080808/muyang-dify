@@ -1,0 +1,459 @@
+'use client'
+import {
+  declaredOutputs,
+  upstream,
+  type Definition,
+  type Reference,
+  type WorkflowNode,
+} from '@zhiliu/workflow-schema'
+export default function Panel({
+  node,
+  definition,
+  change,
+  readonly,
+}: {
+  node: WorkflowNode
+  definition: Definition
+  change: (node: WorkflowNode) => void
+  readonly: boolean
+}) {
+  const options = definition.nodes
+    .filter((n) => upstream(definition, node.id).has(n.id))
+    .flatMap((n) =>
+      declaredOutputs(n).map((o) => ({
+        ref: { nodeId: n.id, field: o.name },
+        label: `${n.label} · ${o.name} (${o.type})`,
+        type: o.type,
+      })),
+    )
+  function refSelect(ref: Reference | null, set: (ref: Reference | null) => void) {
+    return (
+      <select
+        aria-label="上游变量"
+        value={ref ? JSON.stringify(ref) : ''}
+        onChange={(e) => set(e.target.value ? JSON.parse(e.target.value) : null)}
+      >
+        <option value="">请选择上游变量</option>
+        {options.map((o) => (
+          <option key={JSON.stringify(o.ref)} value={JSON.stringify(o.ref)}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    )
+  }
+  function field(label: string, value: string, update: (value: string) => void, area = false) {
+    return (
+      <label>
+        {label}
+        {area ? (
+          <textarea value={value} onChange={(e) => update(e.target.value)} />
+        ) : (
+          <input value={value} onChange={(e) => update(e.target.value)} />
+        )}
+      </label>
+    )
+  }
+  return (
+    <fieldset disabled={readonly} className="node-fields">
+      <legend>节点配置</legend>
+      {field('节点名称', node.label, (label) => change({ ...node, label }))}
+      <small>ID：{node.id}</small>
+      {node.kind === 'start' && (
+        <>
+          <h3>输入字段</h3>
+          {node.config.inputs.map((input, i) => (
+            <div className="field-row" key={i}>
+              <input
+                aria-label="输入名称"
+                value={input.name}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: {
+                      inputs: node.config.inputs.map((v, j) =>
+                        j === i ? { ...v, name: e.target.value } : v,
+                      ),
+                    },
+                  })
+                }
+              />
+              <select
+                aria-label="输入类型"
+                value={input.type}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: {
+                      inputs: node.config.inputs.map((v, j) =>
+                        j === i ? { ...v, type: e.target.value as typeof v.type } : v,
+                      ),
+                    },
+                  })
+                }
+              >
+                {['text', 'number', 'boolean'].map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={input.required}
+                  onChange={(e) =>
+                    change({
+                      ...node,
+                      config: {
+                        inputs: node.config.inputs.map((v, j) =>
+                          j === i ? { ...v, required: e.target.checked } : v,
+                        ),
+                      },
+                    })
+                  }
+                />
+                必填
+              </label>
+              <button
+                className="quiet"
+                onClick={() =>
+                  change({
+                    ...node,
+                    config: { inputs: node.config.inputs.filter((_, j) => j !== i) },
+                  })
+                }
+              >
+                删除
+              </button>
+            </div>
+          ))}
+          <button
+            className="quiet"
+            onClick={() =>
+              change({
+                ...node,
+                config: {
+                  inputs: [
+                    ...node.config.inputs,
+                    {
+                      name: 'input_' + (node.config.inputs.length + 1),
+                      type: 'text',
+                      required: false,
+                    },
+                  ],
+                },
+              })
+            }
+          >
+            ＋ 输入字段
+          </button>
+        </>
+      )}
+      {node.kind === 'llm' && (
+        <>
+          {field('模型标识（资源尚未接入）', node.config.model, (model) =>
+            change({ ...node, config: { ...node.config, model } }),
+          )}
+          {field(
+            '系统提示词',
+            node.config.systemPrompt,
+            (systemPrompt) => change({ ...node, config: { ...node.config, systemPrompt } }),
+            true,
+          )}
+          {field(
+            '用户提示词',
+            node.config.userPrompt,
+            (userPrompt) => change({ ...node, config: { ...node.config, userPrompt } }),
+            true,
+          )}
+          <label>
+            Temperature：{node.config.temperature}
+            <input
+              type="range"
+              min="0"
+              max="2"
+              step="0.1"
+              value={node.config.temperature}
+              onChange={(e) =>
+                change({ ...node, config: { ...node.config, temperature: Number(e.target.value) } })
+              }
+            />
+          </label>
+        </>
+      )}
+      {node.kind === 'http' && (
+        <>
+          {field('URL（本期不发送请求）', node.config.url, (url) =>
+            change({ ...node, config: { ...node.config, url } }),
+          )}
+          <label>
+            方法
+            <select
+              value={node.config.method}
+              onChange={(e) =>
+                change({
+                  ...node,
+                  config: { ...node.config, method: e.target.value as typeof node.config.method },
+                })
+              }
+            >
+              {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <h3>请求头</h3>
+          {Object.entries(node.config.headers).map(([key, value], i) => (
+            <div className="field-row" key={i}>
+              <input
+                aria-label="请求头名称"
+                value={key}
+                onChange={(e) => {
+                  const entries = Object.entries(node.config.headers)
+                  entries[i] = [e.target.value, value]
+                  change({
+                    ...node,
+                    config: { ...node.config, headers: Object.fromEntries(entries) },
+                  })
+                }}
+              />
+              <input
+                aria-label="请求头值"
+                value={value}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: {
+                      ...node.config,
+                      headers: { ...node.config.headers, [key]: e.target.value },
+                    },
+                  })
+                }
+              />
+              <button
+                className="quiet"
+                onClick={() => {
+                  const headers = { ...node.config.headers }
+                  delete headers[key]
+                  change({ ...node, config: { ...node.config, headers } })
+                }}
+              >
+                删除
+              </button>
+            </div>
+          ))}
+          <button
+            className="quiet"
+            onClick={() =>
+              change({
+                ...node,
+                config: {
+                  ...node.config,
+                  headers: {
+                    ...node.config.headers,
+                    ['Header-' + Object.keys(node.config.headers).length]: '',
+                  },
+                },
+              })
+            }
+          >
+            ＋ 请求头
+          </button>
+          {field(
+            '请求体',
+            node.config.body,
+            (body) => change({ ...node, config: { ...node.config, body } }),
+            true,
+          )}
+          <small>请勿在流程中填写模型密钥或敏感凭据。</small>
+        </>
+      )}
+      {node.kind === 'knowledge' && (
+        <>
+          {field('知识库标识（资源尚未接入）', node.config.knowledgeBaseId, (knowledgeBaseId) =>
+            change({ ...node, config: { ...node.config, knowledgeBaseId } }),
+          )}
+          {field(
+            '查询内容',
+            node.config.query,
+            (query) => change({ ...node, config: { ...node.config, query } }),
+            true,
+          )}
+          <label>
+            Top K
+            <input
+              type="number"
+              min="1"
+              max="100"
+              value={node.config.topK}
+              onChange={(e) =>
+                change({
+                  ...node,
+                  config: {
+                    ...node.config,
+                    topK: Math.min(100, Math.max(1, Number(e.target.value))),
+                  },
+                })
+              }
+            />
+          </label>
+        </>
+      )}
+      {node.kind === 'condition' && (
+        <>
+          <label>
+            比较变量
+            {refSelect(node.config.ref, (ref) => {
+              const type = options.find((o) => JSON.stringify(o.ref) === JSON.stringify(ref))?.type
+              change({
+                ...node,
+                config: {
+                  ...node.config,
+                  ref,
+                  value: type === 'number' ? 0 : type === 'boolean' ? false : '',
+                },
+              })
+            })}
+          </label>
+          <label>
+            比较运算
+            <select
+              value={node.config.operator}
+              onChange={(e) =>
+                change({
+                  ...node,
+                  config: {
+                    ...node.config,
+                    operator: e.target.value as typeof node.config.operator,
+                  },
+                })
+              }
+            >
+              {['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains'].map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            比较值
+            {typeof node.config.value === 'boolean' ? (
+              <select
+                value={String(node.config.value)}
+                onChange={(e) =>
+                  change({ ...node, config: { ...node.config, value: e.target.value === 'true' } })
+                }
+              >
+                <option>true</option>
+                <option>false</option>
+              </select>
+            ) : (
+              <input
+                type={typeof node.config.value === 'number' ? 'number' : 'text'}
+                value={String(node.config.value)}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: {
+                      ...node.config,
+                      value:
+                        typeof node.config.value === 'number'
+                          ? Number(e.target.value)
+                          : e.target.value,
+                    },
+                  })
+                }
+              />
+            )}
+          </label>
+          <small>画布右侧分别提供 true / false 出口。</small>
+        </>
+      )}
+      {node.kind === 'end' && (
+        <>
+          <h3>最终输出映射</h3>
+          {node.config.outputs.map((output, i) => (
+            <div className="output-row" key={i}>
+              <input
+                aria-label="输出名称"
+                value={output.name}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: {
+                      outputs: node.config.outputs.map((v, j) =>
+                        j === i ? { ...v, name: e.target.value } : v,
+                      ),
+                    },
+                  })
+                }
+              />
+              <select
+                aria-label="输出类型"
+                value={output.type}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: {
+                      outputs: node.config.outputs.map((v, j) =>
+                        j === i ? { ...v, type: e.target.value as typeof v.type } : v,
+                      ),
+                    },
+                  })
+                }
+              >
+                {['text', 'number', 'boolean'].map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+              {refSelect(output.ref, (ref) =>
+                change({
+                  ...node,
+                  config: {
+                    outputs: node.config.outputs.map((v, j) => (j === i ? { ...v, ref } : v)),
+                  },
+                }),
+              )}
+              <button
+                className="quiet"
+                onClick={() =>
+                  change({
+                    ...node,
+                    config: { outputs: node.config.outputs.filter((_, j) => j !== i) },
+                  })
+                }
+              >
+                删除输出
+              </button>
+            </div>
+          ))}
+          <button
+            className="quiet"
+            onClick={() =>
+              change({
+                ...node,
+                config: {
+                  outputs: [
+                    ...node.config.outputs,
+                    { name: 'output_' + (node.config.outputs.length + 1), type: 'text', ref: null },
+                  ],
+                },
+              })
+            }
+          >
+            ＋ 输出字段
+          </button>
+        </>
+      )}
+      <h3>可用上游变量</h3>
+      {options.length ? (
+        options.map((o) => (
+          <div className="variable" key={JSON.stringify(o.ref)}>
+            <code>{`{{${o.ref.nodeId}.${o.ref.field}}}`}</code>
+            <small>{o.label}</small>
+          </div>
+        ))
+      ) : (
+        <p>连接上游节点后可查看声明的输出。</p>
+      )}
+    </fieldset>
+  )
+}

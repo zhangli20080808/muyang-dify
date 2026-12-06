@@ -7,5 +7,6 @@ import { WorkspacesService } from './workspaces.service'
   imports: [InfrastructureModule, AuthModule],
   controllers: [WorkspacesController],
   providers: [WorkspacesService],
+  exports: [WorkspacesService],
 })
 export class WorkspacesModule {}

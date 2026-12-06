@@ -1,0 +1,230 @@
+.editor-shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.editor-header {
+  padding: 14px 20px;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid #e4e9f2;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.editor-header > div {
+  margin-right: auto;
+}
+.editor-header small {
+  display: block;
+}
+.save-status {
+  font-size: 13px;
+  color: #687387;
+}
+.editor-body {
+  display: grid;
+  grid-template-columns: 180px minmax(250px, 1fr) 340px;
+  flex: 1;
+  min-height: 0;
+}
+.node-library {
+  padding: 20px 14px;
+  background: #fafbfd;
+  border-right: 1px solid #e4e9f2;
+  overflow: auto;
+}
+.node-library h3 {
+  font-size: 14px;
+}
+.node-library p {
+  font-size: 12px;
+}
+.node-library button {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  text-align: left;
+}
+.flow-canvas {
+  min-width: 0;
+  min-height: 400px;
+  background: #f8faff;
+}
+.node-inspector {
+  padding: 24px 20px;
+  overflow: auto;
+  border-left: 1px solid #e4e9f2;
+}
+.node-inspector h2 {
+  font-size: 19px;
+}
+.node-inspector h3 {
+  font-size: 14px;
+  margin-top: 25px;
+}
+.node-inspector p {
+  font-size: 14px;
+}
+.node-fields {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.node-fields legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.node-fields label {
+  display: block;
+  font-size: 13px;
+  margin: 18px 0;
+}
+.node-fields input,
+.node-fields textarea,
+.node-fields select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 13px;
+}
+.field-row,
+.output-row {
+  padding: 12px;
+  background: #f7f9fc;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.node-fields input[type='checkbox'] {
+  width: auto;
+  display: inline;
+  margin-right: 8px;
+}
+.variable {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  padding: 10px;
+  background: #f2f5fb;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.workflow-node {
+  width: 218px;
+  background: white;
+  border: 1px solid #d5deef;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #233b6510;
+  padding: 18px;
+  border-top: 4px solid #6a86ee;
+}
+.workflow-node strong,
+.workflow-node span {
+  display: block;
+  margin-top: 8px;
+}
+.workflow-node span {
+  font-size: 12px;
+  color: #7b879b;
+}
+.react-flow__node.selected .workflow-node {
+  outline: 2px solid #1456ff;
+  outline-offset: 3px;
+}
+.workflow-node.kind-start {
+  border-top-color: #23a67f;
+}
+.workflow-node.kind-end {
+  border-top-color: #e18d56;
+}
+.workflow-node.kind-condition {
+  border-top-color: #a06ad7;
+}
+.react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: #7592d8;
+}
+.editor-error {
+  padding: 10px 20px;
+  background: #fff1f0;
+  color: #ab3040;
+  font-size: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.editor-error button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.validation {
+  margin-top: 30px;
+  border-top: 1px solid #e4e9f2;
+  padding-top: 20px;
+}
+.validation button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 8px 0;
+  font-weight: normal;
+}
+.validation small {
+  display: block;
+}
+.editor-shell button:disabled {
+  cursor: not-allowed;
+}
+@media (max-width: 1000px) {
+  .editor-body {
+    grid-template-columns: 130px minmax(240px, 1fr) 280px;
+  }
+}
+@media (max-width: 750px) {
+  .editor-shell {
+    height: auto;
+    min-height: 100vh;
+  }
+  .editor-body {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .node-library {
+    width: 100%;
+    max-height: 180px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .node-library h3,
+  .node-library p,
+  .node-library hr {
+    display: none;
+  }
+  .node-library button {
+    width: auto;
+    margin: 0;
+  }
+  .flow-canvas {
+    width: 100%;
+    height: 55vh;
+  }
+  .node-inspector {
+    width: 100%;
+    max-height: none;
+  }
+  .editor-header {
+    padding: 12px;
+  }
+  .editor-header button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .editor-header > div {
+    width: 65%;
+  }
+}

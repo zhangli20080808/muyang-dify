@@ -1,0 +1,97 @@
+select,
+textarea {
+  font: inherit;
+  border: 1px solid #d6dce8;
+  border-radius: 8px;
+  padding: 10px;
+  background: white;
+  color: #172033;
+  max-width: 100%;
+}
+textarea {
+  width: 100%;
+  min-height: 100px;
+  resize: vertical;
+}
+.space-label {
+  margin: 30px 0;
+  color: #687387;
+  font-size: 12px;
+}
+.space-label select {
+  width: 100%;
+  margin-top: 8px;
+}
+.app-toolbar {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.app-toolbar input {
+  max-width: 360px;
+}
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 22px;
+}
+.app-card {
+  border: 1px solid #e2e7f0;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 3px 14px #17203304;
+}
+.app-icon {
+  display: inline-block;
+  background: #edf2ff;
+  color: #1456ff;
+  border-radius: 10px;
+  padding: 13px;
+  font-size: 14px;
+  font-weight: bold;
+  margin-right: 12px;
+}
+.app-card h2 {
+  font-size: 18px;
+  margin: 22px 0 10px;
+}
+.app-card a {
+  text-decoration: none;
+  color: #172033;
+}
+.app-card p {
+  font-size: 14px;
+  min-height: 50px;
+  overflow-wrap: anywhere;
+}
+.app-card footer,
+.app-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #17203355;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.app-dialog {
+  background: white;
+  border-radius: 16px;
+  padding: 30px;
+  width: 480px;
+  max-width: 100%;
+}
+.app-dialog label {
+  display: block;
+  margin: 18px 0;
+}
+.app-dialog input,
+.app-dialog textarea {
+  margin-top: 8px;
+}

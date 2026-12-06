@@ -5,7 +5,7 @@ import { requestContext } from './common/middleware/request-context.middleware'
 export async function createApp() {
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'], bodyParser: false })
   app.use(requestContext)
-  app.use(express.json({ limit: '16kb' }))
+  app.use(express.json({ limit: '1mb' }))
   app.enableShutdownHooks()
   return app
 }

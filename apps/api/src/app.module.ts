@@ -1,3 +1,5 @@
+import { AppsModule } from './apps/apps.module'
+import { WorkflowsModule } from './workflows/workflows.module'
 import { Module } from '@nestjs/common'
 import { APP_FILTER } from '@nestjs/core'
 import { InfrastructureModule } from './infrastructure/infrastructure.module'
@@ -6,7 +8,14 @@ import { HealthModule } from './health/health.module'
 import { WorkspacesModule } from './workspaces/workspaces.module'
 import { ApiExceptionFilter } from './common/filters/api-exception.filter'
 @Module({
-  imports: [InfrastructureModule, AuthModule, HealthModule, WorkspacesModule],
+  imports: [
+    InfrastructureModule,
+    AuthModule,
+    HealthModule,
+    WorkspacesModule,
+    AppsModule,
+    WorkflowsModule,
+  ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })
 export class AppModule {}
