@@ -6,15 +6,18 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "generate": "prisma generate",
-    "migrate": "prisma migrate deploy",
-    "seed": "tsx prisma/seed.ts"
+    "generate": "tsx src/check.ts",
+    "migrate": "tsx src/migrate.ts",
+    "seed": "tsx src/seed.ts",
+    "check": "tsx src/check.ts"
   },
   "dependencies": {
-    "@prisma/client": "6.19.0",
-    "@zhiliu/security": "workspace:*"
+    "@zhiliu/security": "workspace:*",
+    "pg": "^8.23.1",
+    "reflect-metadata": "0.2.2",
+    "typeorm": "0.3"
   },
   "devDependencies": {
-    "prisma": "6.19.0"
+    "@types/pg": "^8.23.1"
   }
 }

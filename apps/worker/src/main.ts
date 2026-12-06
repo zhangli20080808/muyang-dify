@@ -1,17 +1,15 @@
-import { db } from '@zhiliu/database'
+import { createDatabase, WorkerHeartbeat } from '@zhiliu/database'
 import { config } from '@zhiliu/config'
 import { randomUUID } from 'node:crypto'
 config()
+const db = createDatabase()
 const id = randomUUID()
 let stopping = false
 let timer: ReturnType<typeof setTimeout>
 async function tick() {
   try {
-    await db.workerHeartbeat.upsert({
-      where: { id },
-      create: { id },
-      update: { updatedAt: new Date() },
-    })
+    if (!db.isInitialized) await db.initialize()
+    await db.getRepository(WorkerHeartbeat).upsert({ id, updatedAt: new Date() }, ['id'])
   } catch {
     console.error('Worker heartbeat failed; retrying.')
   }
@@ -21,8 +19,10 @@ async function shutdown() {
   if (stopping) return
   stopping = true
   clearTimeout(timer)
-  await db.workerHeartbeat.deleteMany({ where: { id } })
-  await db.$disconnect()
+  if (db.isInitialized) {
+    await db.getRepository(WorkerHeartbeat).delete({ id })
+    await db.destroy()
+  }
   process.exit(0)
 }
 process.on('SIGTERM', () => void shutdown())

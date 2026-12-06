@@ -1,15 +1,17 @@
 import { Module } from '@nestjs/common'
-import { db } from '@zhiliu/database'
+import { TypeOrmModule } from '@nestjs/typeorm'
+import { DataSource, databaseOptions, entities } from '@zhiliu/database'
 import { config } from '@zhiliu/config'
-export const DATABASE = Symbol('DATABASE')
+export const DATABASE = DataSource
 export const API_CONFIG = Symbol('API_CONFIG')
-export type Database = typeof db
+export type Database = DataSource
 export type ApiConfig = ReturnType<typeof config>
 @Module({
-  providers: [
-    { provide: DATABASE, useValue: db },
-    { provide: API_CONFIG, useFactory: config },
+  imports: [
+    TypeOrmModule.forRootAsync({ useFactory: () => ({ ...databaseOptions(), retryAttempts: 1 }) }),
+    TypeOrmModule.forFeature(entities),
   ],
-  exports: [DATABASE, API_CONFIG],
+  providers: [{ provide: API_CONFIG, useFactory: config }],
+  exports: [TypeOrmModule, API_CONFIG],
 })
 export class InfrastructureModule {}

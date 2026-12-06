@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.1",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "tsx watch --tsconfig ../../tsconfig.json src/main.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsup",
     "start": "node dist/main.js"
@@ -11,7 +11,8 @@
   "dependencies": {
     "@zhiliu/config": "workspace:*",
     "@zhiliu/database": "workspace:*",
-    "@prisma/client": "6.19.0",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "typeorm": "0.3",
+    "pg": "^8.23.1"
   }
 }

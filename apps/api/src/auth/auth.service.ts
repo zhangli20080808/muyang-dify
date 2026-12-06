@@ -1,3 +1,4 @@
+import { User, Session, Workspace, WorkspaceMember, LessThan } from '@zhiliu/database'
 import { Inject, Injectable } from '@nestjs/common'
 import { hashPassword, tokenHash, verifyPassword } from '@zhiliu/security'
 import { DATABASE, type Database } from '../infrastructure/infrastructure.module'
@@ -15,24 +16,26 @@ export class AuthService {
     @Inject(RateLimitService) private readonly rateLimits: RateLimitService,
   ) {}
   async validateUser(body: LoginDto): Promise<CurrentUser> {
-    const user = await this.db.user.findUnique({ where: { email: body.email.toLowerCase() } })
+    const user = await this.db
+      .getRepository(User)
+      .findOne({ where: { email: body.email.toLowerCase() } })
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await this.dummyHash))
     if (!user || !ok) fail(401, 'INVALID_CREDENTIALS', '邮箱或密码错误')
     return { id: user.id, email: user.email, name: user.name }
   }
   async login(user: CurrentUser, previousToken: string, attemptKey: string) {
     const issued = await this.tokens.issue(user.id)
-    await this.db.$transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       const old = previousToken
-      if (old) await tx.session.deleteMany({ where: { tokenHash: tokenHash(old) } })
-      await tx.session.deleteMany({ where: { userId: user.id, expiresAt: { lt: new Date() } } })
-      await tx.session.create({
-        data: {
+      if (old) await tx.getRepository(Session).delete({ tokenHash: tokenHash(old) })
+      await tx.getRepository(Session).delete({ userId: user.id, expiresAt: LessThan(new Date()) })
+      await tx.getRepository(Session).save(
+        tx.create(Session, {
           tokenHash: tokenHash(issued.accessToken),
           userId: user.id,
           expiresAt: issued.expiresAt,
-        },
-      })
+        }),
+      )
     })
     this.rateLimits.reset(attemptKey)
     return {
@@ -49,28 +52,27 @@ export class AuthService {
     const passwordHash = await hashPassword(password)
     let user
     try {
-      user = await this.db.$transaction(async (tx) => {
-        const created = await tx.user.create({ data: { email, name, passwordHash } })
+      user = await this.db.transaction(async (tx) => {
+        const created = await tx.save(User, tx.create(User, { email, name, passwordHash }))
         const issued = await this.tokens.issue(created.id)
-        await tx.workspace.create({
-          data: {
-            name: `${name}的工作空间`,
-            members: { create: { userId: created.id, role: 'owner' } },
-          },
-        })
+        const space = await tx.save(Workspace, tx.create(Workspace, { name: `${name}的工作空间` }))
+        await tx.save(
+          WorkspaceMember,
+          tx.create(WorkspaceMember, { workspaceId: space.id, userId: created.id, role: 'owner' }),
+        )
         const previous = previousToken
-        if (previous) await tx.session.deleteMany({ where: { tokenHash: tokenHash(previous) } })
-        await tx.session.create({
-          data: {
+        if (previous) await tx.getRepository(Session).delete({ tokenHash: tokenHash(previous) })
+        await tx.getRepository(Session).save(
+          tx.create(Session, {
             tokenHash: tokenHash(issued.accessToken),
             userId: created.id,
             expiresAt: issued.expiresAt,
-          },
-        })
+          }),
+        )
         return { ...created, issued }
       })
     } catch (error) {
-      if ((error as { code?: string }).code === 'P2002')
+      if ((error as { driverError?: { code?: string } }).driverError?.code === '23505')
         fail(409, 'EMAIL_ALREADY_REGISTERED', '该邮箱已注册，请直接登录')
       throw error
     }
@@ -83,6 +85,6 @@ export class AuthService {
   }
 
   async logout(auth: AuthIdentity) {
-    await this.db.session.deleteMany({ where: { id: auth.row.id } })
+    await this.db.getRepository(Session).delete({ id: auth.row.id })
   }
 }

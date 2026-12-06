@@ -1,4 +1,13 @@
--- CreateTable
+import type { MigrationInterface, QueryRunner } from 'typeorm'
+export class Foundation1796500000000 implements MigrationInterface {
+  async up(runner: QueryRunner) {
+    const existing: boolean[] = []
+    for (const name of ['User', 'Session', 'Workspace', 'WorkspaceMember', 'WorkerHeartbeat'])
+      existing.push(await runner.hasTable(name))
+    if (existing.every(Boolean)) return
+    if (existing.some(Boolean))
+      throw new Error('Partial legacy schema detected; refusing to overwrite tables.')
+    await runner.query(`-- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
     "email" TEXT NOT NULL,
@@ -67,3 +76,11 @@ ALTER TABLE "WorkspaceMember" ADD CONSTRAINT "WorkspaceMember_workspaceId_fkey" 
 
 -- AddForeignKey
 ALTER TABLE "WorkspaceMember" ADD CONSTRAINT "WorkspaceMember_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+`)
+  }
+  async down() {
+    throw new Error(
+      'Baseline migration cannot be reverted automatically; restore a backup instead.',
+    )
+  }
+}

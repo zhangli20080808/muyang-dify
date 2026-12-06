@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { tokenHash } from '../../packages/security/src/index'
-import { PrismaClient } from '../../packages/database/src/index'
-const db = new PrismaClient()
+import {
+  createDatabase,
+  User,
+  Session,
+  Workspace,
+  WorkspaceMember,
+  In,
+} from '../../packages/database/src/index'
+const db = createDatabase()
 const base = process.env.API_URL ?? 'http://127.0.0.1:4301'
 const origin = process.env.APP_ORIGIN!
 async function call(path: string, options: RequestInit = {}) {
@@ -11,8 +18,11 @@ async function call(path: string, options: RequestInit = {}) {
   return { response, body }
 }
 async function main() {
+  await db.initialize()
   const suffix = randomUUID()
-  const foreign = await db.workspace.create({ data: { name: 'Integration fixture ' + suffix } })
+  const foreign = await db
+    .getRepository(Workspace)
+    .save(db.getRepository(Workspace).create({ name: 'Integration fixture ' + suffix }))
   try {
     let r = await call('/auth/me')
     assert.equal(r.response.status, 401)
@@ -57,15 +67,21 @@ async function main() {
     assert.equal(r.response.status, 200)
     const token = r.body.data.accessToken
     assert.equal(r.body.data.tokenType, 'Bearer')
-    assert.equal(r.body.data.expiresIn, 28800)
+    assert.equal(r.body.data.expiresIn, 31536000)
     assert.equal(r.body.data.csrfToken, undefined)
     assert.equal(r.response.headers.get('set-cookie'), null)
     assert.equal(token.split('.').length, 3)
-    assert.equal(await db.session.count({ where: { tokenHash: token } }), 0)
-    assert.equal(await db.session.count({ where: { tokenHash: tokenHash(token) } }), 1)
+    assert.equal(await db.getRepository(Session).count({ where: { tokenHash: token } }), 0)
+    assert.equal(
+      await db.getRepository(Session).count({ where: { tokenHash: tokenHash(token) } }),
+      1,
+    )
     const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
     // Neither the legacy Cookie nor a custom token header authenticates requests.
-    for (const headers of [{ Cookie: `zhiliu_session=${token}` }, { token }]) {
+    for (const headers of [{ Cookie: `zhiliu_session=${token}` }, { token }] as Record<
+      string,
+      string
+    >[]) {
       const rejected = await call('/auth/me', { headers })
       assert.equal(rejected.response.status, 401)
     }
@@ -103,8 +119,8 @@ async function main() {
       'PASS: anonymous access, invalid credentials, login, JWT Bearer, legacy cookie rejection, tampering, workspace isolation, logout and readiness.',
     )
   } finally {
-    await db.workspace.delete({ where: { id: foreign.id } })
-    await db.$disconnect()
+    await db.getRepository(Workspace).delete({ id: foreign.id })
+    if (db.isInitialized) await db.destroy()
   }
 }
 main().catch((error: Error) => {

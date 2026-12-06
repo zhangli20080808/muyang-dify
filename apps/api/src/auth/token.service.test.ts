@@ -19,11 +19,14 @@ async function fixture() {
     string,
     { userId: string; expiresAt: Date; user: { id: string; email: string; name: string } }
   >()
+  process.env.DATABASE_URL ||= 'postgresql://test:test@127.0.0.1/test'
   const database = {
-    session: {
-      findUnique: async ({ where }: { where: { tokenHash: string } }) =>
+    options: { type: 'postgres' },
+    entityMetadatas: [],
+    getRepository: () => ({
+      findOne: async ({ where }: { where: { tokenHash: string } }) =>
         records.get(where.tokenHash) ?? null,
-    },
+    }),
   } as unknown as Database
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(DATABASE)

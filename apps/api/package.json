@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.1",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "tsx watch --tsconfig ../../tsconfig.json src/main.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsup",
     "start": "node dist/main.js"
@@ -14,18 +14,21 @@
     "@nestjs/jwt": "^11",
     "@nestjs/passport": "^12.0.2",
     "@nestjs/platform-express": "11.2.12",
-    "@prisma/client": "6.19.0",
+    "@nestjs/typeorm": "11",
     "@zhiliu/config": "workspace:*",
     "@zhiliu/contracts": "workspace:*",
     "@zhiliu/database": "workspace:*",
     "@zhiliu/security": "workspace:*",
+    "@zhiliu/workflow-schema": "workspace:*",
     "express": "5.1.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.1",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "typeorm": "0.3",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@nestjs/testing": "11.2.12",

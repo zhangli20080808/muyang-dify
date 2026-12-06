@@ -4,6 +4,7 @@ export default defineConfig({
   format: ['cjs'],
   target: 'node22',
   clean: true,
+  external: ['typeorm', 'pg'],
   noExternal: [/^@zhiliu\//],
   sourcemap: true,
 })

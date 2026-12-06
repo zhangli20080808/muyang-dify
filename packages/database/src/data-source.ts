@@ -1,0 +1,23 @@
+import 'reflect-metadata'
+import { DataSource, type DataSourceOptions } from 'typeorm'
+import { entities } from './entities'
+import { Foundation1796500000000 } from './migrations/Foundation1796500000000'
+import { Applications1796500000001 } from './migrations/Applications1796500000001'
+
+export function databaseOptions(url = process.env.DATABASE_URL): DataSourceOptions {
+  if (!url) throw new Error('DATABASE_URL is required')
+  return {
+    type: 'postgres',
+    url,
+    entities,
+    migrations: [Foundation1796500000000, Applications1796500000001],
+    migrationsTableName: 'typeorm_migrations',
+    synchronize: false,
+    migrationsRun: false,
+    logging: false,
+    extra: { connectionTimeoutMillis: 5000 },
+  }
+}
+export function createDatabase(url?: string) {
+  return new DataSource(databaseOptions(url))
+}

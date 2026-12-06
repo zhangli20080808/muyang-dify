@@ -1,10 +1,12 @@
+import { Session } from '@zhiliu/database'
 import { Inject, Injectable } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import type { Request } from 'express'
 import { newToken, tokenHash } from '@zhiliu/security'
 import { DATABASE, type Database } from '../infrastructure/infrastructure.module'
 import { fail } from '../common/http/api-error'
-export const ACCESS_TOKEN_TTL_SECONDS = 28800
+// One year is defined as 365 days.
+export const ACCESS_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60
 export const JWT_ISSUER = 'zhiliu-api'
 export const JWT_AUDIENCE = 'zhiliu-client'
 interface AccessPayload {
@@ -46,9 +48,9 @@ export class TokenService {
       fail(401, 'UNAUTHENTICATED', '登录令牌无效')
     // Keep revocation state so logout invalidates the token immediately.
     // JwtStrategy verifies the signature before calling this method.
-    const row = await this.db.session.findUnique({
+    const row = await this.db.getRepository(Session).findOne({
       where: { tokenHash: tokenHash(token) },
-      include: { user: true },
+      relations: { user: true },
     })
     if (!row || row.userId !== payload.sub || row.expiresAt <= new Date())
       fail(401, 'UNAUTHENTICATED', '登录令牌已失效')

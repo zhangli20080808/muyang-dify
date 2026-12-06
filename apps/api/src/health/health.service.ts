@@ -1,3 +1,4 @@
+import { WorkerHeartbeat, MoreThanOrEqual } from '@zhiliu/database'
 import { Inject, Injectable } from '@nestjs/common'
 import {
   DATABASE,
@@ -13,15 +14,16 @@ export class HealthService {
   ) {}
   async ready() {
     const results = await Promise.allSettled([
-      this.db.$queryRaw`SELECT 1`,
+      this.db.query('SELECT 1'),
       fetch(`${this.env.QDRANT_URL}/collections`, {
         headers: { 'api-key': this.env.QDRANT_API_KEY },
         signal: AbortSignal.timeout(3000),
       }).then((r) => {
         if (!r.ok) throw new Error('Qdrant unavailable')
       }),
-      this.db.workerHeartbeat
-        .count({ where: { updatedAt: { gte: new Date(Date.now() - 20000) } } })
+      this.db
+        .getRepository(WorkerHeartbeat)
+        .count({ where: { updatedAt: MoreThanOrEqual(new Date(Date.now() - 20000)) } })
         .then((n) => {
           if (!n) throw new Error('Worker unavailable')
         }),

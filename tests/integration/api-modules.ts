@@ -1,6 +1,5 @@
 import 'reflect-metadata'
 import { spawn } from 'node:child_process'
-import { db } from '../../packages/database/src/index'
 import { createApp } from '../../apps/api/src/bootstrap'
 
 // Start a fresh Nest application so the checks exercise module wiring and DI,
@@ -24,7 +23,6 @@ async function main() {
     }
   } finally {
     await app.close()
-    await db.$disconnect()
   }
 }
 main().catch((error: Error) => {

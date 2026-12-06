@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { PrismaClient } from '../../packages/database/src/index'
+import {
+  createDatabase,
+  User,
+  Session,
+  Workspace,
+  WorkspaceMember,
+  In,
+} from '../../packages/database/src/index'
 import { tokenHash } from '../../packages/security/src/index'
-const db = new PrismaClient()
+const db = createDatabase()
 const base = process.env.API_URL ?? 'http://127.0.0.1:4301'
 const suffix = randomUUID()
 const email = `registration-${suffix}@example.test`
@@ -17,21 +24,22 @@ const headers = { 'Content-Type': 'application/json' }
 const register = (body: unknown) =>
   call('/auth/register', { method: 'POST', headers, body: JSON.stringify(body) })
 async function main() {
+  await db.initialize()
   try {
     let r = await register({ name, email, password: 'short' })
     assert.equal(r.response.status, 400)
     r = await register({ name, email: 'bad-email', password })
     assert.equal(r.response.status, 400)
-    assert.equal(await db.user.count({ where: { email } }), 0)
+    assert.equal(await db.getRepository(User).count({ where: { email } }), 0)
     r = await register({ name, email: `  ${email.toUpperCase()}  `, password })
     assert.equal(r.response.status, 201)
     assert.equal(r.body.data.user.email, email)
     assert.equal(r.body.data.user.passwordHash, undefined)
     const token = r.body.data.accessToken
     assert.equal(r.response.headers.get('set-cookie'), null)
-    const user = await db.user.findUniqueOrThrow({
+    const user = await db.getRepository(User).findOneOrFail({
       where: { email },
-      include: { memberships: { include: { workspace: true } } },
+      relations: { memberships: { workspace: true } },
     })
     assert.notEqual(user.passwordHash, password)
     assert.equal(user.memberships.length, 1)
@@ -40,7 +48,9 @@ async function main() {
     assert.notEqual(user.memberships[0].workspaceId, 'workspace_default')
     const raw = token
     assert.equal(
-      await db.session.count({ where: { userId: user.id, tokenHash: tokenHash(raw) } }),
+      await db
+        .getRepository(Session)
+        .count({ where: { userId: user.id, tokenHash: tokenHash(raw) } }),
       1,
     )
     r = await call('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
@@ -53,7 +63,7 @@ async function main() {
     assert.equal(r.response.status, 404)
     r = await register({ name, email, password })
     assert.equal(r.response.status, 409)
-    assert.equal(await db.workspaceMember.count({ where: { userId: user.id } }), 1)
+    assert.equal(await db.getRepository(WorkspaceMember).count({ where: { userId: user.id } }), 1)
     r = await call('/auth/logout', {
       method: 'POST',
       headers: { ...headers, Authorization: `Bearer ${token}` },
@@ -75,9 +85,9 @@ async function main() {
       register({ name, email: raceEmail, password }),
     ])
     assert.deepEqual(concurrent.map((x) => x.response.status).sort(), [201, 409])
-    const racer = await db.user.findUniqueOrThrow({
+    const racer = await db.getRepository(User).findOneOrFail({
       where: { email: raceEmail },
-      include: { memberships: true, sessions: true },
+      relations: { memberships: true, sessions: true },
     })
     assert.equal(racer.memberships.length, 1)
     assert.equal(racer.sessions.length, 1)
@@ -85,20 +95,20 @@ async function main() {
       'PASS: registration validation, atomic user/workspace/session creation, normalization, auto-login, isolation, duplicate email, logout/relogin, concurrent registration rollback.',
     )
   } finally {
-    const users = await db.user.findMany({
-      where: { email: { in: [email, raceEmail] } },
-      include: { memberships: { include: { workspace: true } } },
+    const users = await db.getRepository(User).find({
+      where: { email: In([email, raceEmail]) },
+      relations: { memberships: { workspace: true } },
     })
     const ids = users.flatMap((u) =>
       u.memberships
         .filter((m) => m.workspace.name === name + '的工作空间')
         .map((m) => m.workspaceId),
     )
-    await db.$transaction(async (tx) => {
-      await tx.user.deleteMany({ where: { email: { in: [email, raceEmail] } } })
-      await tx.workspace.deleteMany({ where: { id: { in: ids } } })
+    await db.transaction(async (tx) => {
+      await tx.getRepository(User).delete({ email: In([email, raceEmail]) })
+      if (ids.length) await tx.getRepository(Workspace).delete({ id: In(ids) })
     })
-    await db.$disconnect()
+    if (db.isInitialized) await db.destroy()
   }
 }
 main().catch((error: Error) => {
