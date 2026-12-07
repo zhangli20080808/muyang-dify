@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { WorkspaceSummary } from '@zhiliu/contracts'
 import { request, response } from '../lib/api'
 import './workspace.css'
+import { ThemeToggle } from './theme-toggle'
 import { Brand } from './brand'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -172,7 +173,7 @@ export default function Workbench({
       <div className="space-picker">
         <span className="sidebar-caption">工作空间</span>
         <Select value={w ?? ''} onValueChange={setSpace}>
-          <SelectTrigger aria-label="工作空间" className="mt-2 bg-white">
+          <SelectTrigger aria-label="工作空间" className="mt-2 bg-card">
             <SelectValue placeholder="选择工作空间" />
           </SelectTrigger>
           <SelectContent>
@@ -239,9 +240,12 @@ export default function Workbench({
             <ChevronRight size={13} />
             <strong>应用工作台</strong>
           </div>
-          <Badge variant="outline" className="font-normal">
-            {role === 'viewer' ? '只读成员' : '工作流工作空间'}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="font-normal">
+              {role === 'viewer' ? '只读成员' : '工作流工作空间'}
+            </Badge>
+            <ThemeToggle />
+          </div>
         </div>
         <main className="content">
           <header className="workbench-heading">

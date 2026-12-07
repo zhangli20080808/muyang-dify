@@ -160,3 +160,8 @@ Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草�
 依赖由 pnpm-lock.yaml 锁定，更新依赖后执行 pnpm install --frozen-lockfile。Tailwind CSS v4 通过 apps/web/postcss.config.mjs 接入，shadcn/ui 的 Radix 组件源码在 apps/web/src/components/ui；主题与基础样式在 globals.css，业务 CSS 按页面隔离。不要重新初始化 Next.js 工程或用全局 button/aside/header 规则覆盖所有组件。组件更新须审阅本地差异，保留中文无障碍标签及现有主题。
 
 启动仍为 pnpm dev；进入应用编辑器后在右侧“测试运行”标签执行已保存草稿，窄屏从“配置”打开抽屉。组件及实测记录见 docs/phases/03-ui-upgrade.md、网页 /development/ui-upgrade。生产构建验证应使用隔离目录，避免占用正在运行服务的 .next。
+
+
+## 浅色与深色主题（2026-12-07）
+
+主题使用 next-themes，入口位于品牌旁和工作台／编辑器顶部。默认跟随系统，偏好保存在本浏览器 zhiliu-theme，不进入数据库。样式变量见 globals.css；新增组件须使用语义颜色，避免写死白底黑字。XYFlow 随 resolvedTheme 切换，不能为了换肤重新安装草稿或重置编辑状态。升级依赖后执行 pnpm install --frozen-lockfile，启动仍为 pnpm dev。

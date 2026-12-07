@@ -136,6 +136,7 @@ export default function Development() {
             <div className={styles.notice}>
               <strong>Tailwind CSS + shadcn/ui · 统一界面与交互</strong>
               <p>登录、工作台、流程编辑和开发文档的设计与验证记录。</p>
+              <p>支持浅色、深色和跟随系统，点击品牌旁的主题按钮切换；浏览器会记住选择。</p>
             </div>
             <p>
               <a href="/development/ui-upgrade">独立页面打开 UI 升级记录 →</a>

@@ -99,3 +99,8 @@ Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草�
 前端已接入 Tailwind CSS v4 与 shadcn/ui（Radix），使用 Dify 式浅色工作台。组件源码位于 apps/web/src/components/ui；主题位于 apps/web/src/app/globals.css。拉取依赖变更后执行 pnpm install --frozen-lockfile，启动命令保持 pnpm dev。
 
 工作台、登录注册、节点编辑与测试运行、开发文档均统一升级；编辑器右侧通过“节点配置 / 测试运行”切换。UI 本轮没有新增业务接口或表。记录见 [UI 升级](docs/phases/03-ui-upgrade.md)，网页入口 /development#ui 与 /development/ui-upgrade。
+
+
+## 外观主题（2026-12-07）
+
+点击品牌旁或工作台／编辑器顶部的太阳、月亮或显示器按钮，可选择浅色、深色或跟随系统；默认跟随系统，浏览器会记住选择。详见 docs/phases/03-ui-upgrade.md。依赖更新后执行 pnpm install --frozen-lockfile，日常启动命令不变。

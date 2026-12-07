@@ -1,4 +1,6 @@
 'use client'
+import { useTheme } from 'next-themes'
+import { ThemeToggle } from '../theme-toggle'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -108,6 +110,7 @@ function FlowNode({ data, isConnectable }: NodeProps<Node<{ node: WorkflowNode }
 }
 const nodeTypes = { workflow: FlowNode }
 export default function Editor({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const { resolvedTheme } = useTheme()
   const root = `/workspaces/${workspaceId}/apps/${appId}`
   const [tab, setTab] = useState('config'),
     [mobilePanel, setMobilePanel] = useState<'library' | 'inspector' | null>(null),
@@ -660,6 +663,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
             <Play />
             <span className="toolbar-label">测试运行</span>
           </Button>
+          <ThemeToggle />
         </header>
         <div className="editor-mobile-tools">
           <Button variant="outline" size="sm" onClick={() => setMobilePanel('library')}>
@@ -732,6 +736,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
           {!narrow && library}
           <div className="flow-canvas">
             <ReactFlow
+              colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
               nodes={nodes}
               edges={definition.edges.map((e) => ({
                 ...e,

@@ -2,7 +2,7 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: white;
+  background: var(--card);
   overflow: hidden;
 }
 .editor-header {
@@ -13,7 +13,7 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   z-index: 10;
-  background: white;
+  background: var(--card);
 }
 .editor-header > div:first-of-type {
   margin-right: auto;
@@ -30,7 +30,7 @@
 .editor-header small {
   display: block;
   font-size: 10px;
-  color: #a3aaba;
+  color: var(--text-muted, #a3aaba);
 }
 .editor-header .quiet {
   font-size: 12px;
@@ -46,7 +46,7 @@
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  color: #8995a7;
+  color: var(--text-muted, #8995a7);
   margin-right: 10px;
   white-space: nowrap;
 }
@@ -54,10 +54,10 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #edb03b;
+  background: var(--surface-warning, #edb03b);
 }
 .status-dot.saved {
-  background: #32b383;
+  background: var(--surface-success, #32b383);
 }
 .editor-body {
   display: grid;
@@ -67,7 +67,7 @@
 }
 .node-library {
   padding: 24px 14px;
-  background: #fcfcfd;
+  background: var(--card, #fcfcfd);
   border-right: 1px solid var(--border);
   overflow: auto;
   height: 100%;
@@ -75,12 +75,12 @@
 .node-library h3 {
   font-size: 12px;
   font-weight: 600;
-  color: #4f5f78;
+  color: var(--text-secondary, #4f5f78);
   margin-bottom: 7px;
 }
 .node-library p {
   font-size: 11px;
-  color: #a0a8b8;
+  color: var(--text-muted, #a0a8b8);
   margin-bottom: 20px;
 }
 .node-library .quiet {
@@ -93,9 +93,9 @@
   padding: 8px 10px;
   height: auto;
   min-height: 39px;
-  border-color: #e9edf3;
+  border-color: var(--border, #e9edf3);
   font-size: 12px;
-  color: #65728a;
+  color: var(--text-secondary, #65728a);
   box-shadow: none;
 }
 .node-library .quiet:disabled {
@@ -107,7 +107,7 @@
 .flow-canvas {
   min-width: 0;
   min-height: 0;
-  background: #f7f9fc;
+  background: var(--card, #f7f9fc);
   position: relative;
 }
 .flow-canvas::before {
@@ -115,7 +115,7 @@
   position: absolute;
   left: 20px;
   top: 18px;
-  color: #b3bccb;
+  color: var(--text-muted, #b3bccb);
   font-size: 10px;
   z-index: 1;
   pointer-events: none;
@@ -124,13 +124,13 @@
   overflow: auto;
   border-left: 1px solid var(--border);
   height: 100%;
-  background: white;
+  background: var(--card);
   min-width: 0;
 }
 .inspector-tabs {
   width: 100%;
   border-radius: 0;
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
   height: 49px;
   padding: 0 12px;
@@ -145,7 +145,7 @@
   gap: 7px;
   border-radius: 0;
   font-size: 12px;
-  color: #8994a6;
+  color: var(--text-muted, #8994a6);
   box-shadow: none !important;
   border-bottom: 2px solid transparent;
   padding: 0 8px;
@@ -174,12 +174,12 @@
 }
 .node-inspector p {
   font-size: 12px;
-  color: #8b95a7;
+  color: var(--text-muted, #8b95a7);
   line-height: 1.9;
 }
 .node-inspector small {
   font-size: 10px;
-  color: #98a2b3;
+  color: var(--text-muted, #98a2b3);
   line-height: 1.7;
 }
 .inspector-empty {
@@ -195,10 +195,10 @@
   place-items: center;
   width: 55px;
   height: 55px;
-  background: #f3f6fc;
-  border: 1px solid #eaf0fa;
+  background: var(--surface-accent, #f3f6fc);
+  border: 1px solid var(--border, #eaf0fa);
   border-radius: 16px;
-  color: #9bafcd;
+  color: var(--text-muted, #9bafcd);
 }
 .inspector-empty h2 {
   font-size: 14px;
@@ -218,7 +218,7 @@
 .node-fields label {
   display: block;
   font-size: 12px;
-  color: #526079;
+  color: var(--text-secondary, #526079);
   margin: 17px 0;
 }
 .node-fields input:not([type='checkbox']):not([type='range']),
@@ -254,8 +254,8 @@
 .field-row,
 .output-row {
   padding: 12px;
-  background: #f8f9fb;
-  border: 1px solid #edf0f5;
+  background: var(--card, #f8f9fb);
+  border: 1px solid var(--border, #edf0f5);
   border-radius: 8px;
   margin: 12px 0;
 }
@@ -273,12 +273,12 @@
   flex-direction: column;
   font-size: 10px;
   padding: 10px 12px;
-  background: #f4f7fc;
-  border: 1px solid #eaf0f9;
+  background: var(--surface-accent, #f4f7fc);
+  border: 1px solid var(--border, #eaf0f9);
   border-radius: 6px;
   margin: 7px 0;
   overflow-wrap: anywhere;
-  color: #647b9d;
+  color: var(--text-secondary, #647b9d);
   gap: 4px;
 }
 .variable code {
@@ -292,33 +292,33 @@
   height: 26px;
   border-radius: 7px;
   flex-shrink: 0;
-  background: #eef2ff;
-  color: #6d71df;
+  background: var(--surface-accent, #eef2ff);
+  color: var(--text-accent, #6d71df);
 }
 .node-icon-start {
-  background: #e7f6ef;
-  color: #2ea477;
+  background: var(--surface-success, #e7f6ef);
+  color: var(--text-success, #2ea477);
 }
 .node-icon-end {
-  background: #fff0e7;
-  color: #d98b4f;
+  background: var(--surface-warning, #fff0e7);
+  color: var(--text-warning, #d98b4f);
 }
 .node-icon-condition {
-  background: #f2eafa;
-  color: #a46ed6;
+  background: var(--surface-purple, #f2eafa);
+  color: var(--text-purple, #a46ed6);
 }
 .node-icon-http {
-  background: #e8f3fe;
-  color: #4a94d4;
+  background: var(--surface-accent, #e8f3fe);
+  color: var(--text-accent, #4a94d4);
 }
 .node-icon-knowledge {
-  background: #e7f7f5;
-  color: #3d9d93;
+  background: var(--surface-success, #e7f7f5);
+  color: var(--text-success, #3d9d93);
 }
 .workflow-node {
   width: 230px;
-  background: white;
-  border: 1px solid #e1e7f0;
+  background: var(--card);
+  border: 1px solid var(--border, #e1e7f0);
   border-radius: 10px;
   box-shadow:
     0 2px 5px #1c304309,
@@ -332,22 +332,22 @@
 }
 .node-heading small {
   font-size: 10px;
-  color: #8f9bb0;
+  color: var(--text-muted, #8f9bb0);
   font-weight: 500;
 }
 .workflow-node strong {
   display: block;
   font-size: 13px;
-  color: #37465f;
+  color: var(--text-secondary, #37465f);
   margin: 12px 0 8px;
   overflow-wrap: anywhere;
 }
 .workflow-node > span {
   display: block;
   font-size: 10px;
-  color: #98a4b8;
-  background: #f8f9fc;
-  border: 1px solid #f0f3f8;
+  color: var(--text-muted, #98a4b8);
+  background: var(--card, #f8f9fc);
+  border: 1px solid var(--border, #f0f3f8);
   border-radius: 5px;
   padding: 5px 8px;
   overflow: hidden;
@@ -356,10 +356,10 @@
 }
 .workflow-node > small {
   font-size: 10px;
-  color: #a1adc1;
+  color: var(--text-muted, #a1adc1);
 }
 .react-flow__node.selected .workflow-node {
-  border-color: #6390f6;
+  border-color: var(--primary, #6390f6);
   box-shadow:
     0 0 0 3px #2d64ed12,
     0 5px 12px #1c304309;
@@ -368,11 +368,11 @@
   width: 9px;
   height: 9px;
   border: 2px solid white;
-  background: #9aaed0;
-  box-shadow: 0 0 0 1px #cdd7e8;
+  background: var(--surface-soft, #9aaed0);
+  box-shadow: 0 0 0 1px var(--surface-accent, #cdd7e8);
 }
 .editor-shell .react-flow__edge-path {
-  stroke: #a7bad8;
+  stroke: var(--edge-color, #a7bad8);
   stroke-width: 1.5;
 }
 .editor-shell .react-flow__edge.selected .react-flow__edge-path {
@@ -386,14 +386,14 @@
   overflow: hidden;
 }
 .editor-shell .react-flow__controls-button {
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
 }
 .editor-error {
   padding: 12px 20px;
-  background: #fff4f2;
-  border-bottom: 1px solid #fee0dc;
-  color: #b42318;
+  background: var(--surface-error, #fff4f2);
+  border-bottom: 1px solid var(--border, #fee0dc);
+  color: var(--text-error, #b42318);
   font-size: 12px;
   display: flex;
   gap: 12px;
@@ -429,9 +429,9 @@
   display: block;
 }
 .validation .ok {
-  color: #27936c;
+  color: var(--text-success, #27936c);
   padding: 10px;
-  background: #f0faf5;
+  background: var(--surface-success, #f0faf5);
   border-radius: 7px;
 }
 .run-heading {
@@ -443,15 +443,15 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: #edf3ff;
-  color: #4c7be8;
+  background: var(--surface-accent, #edf3ff);
+  color: var(--text-accent, #4c7be8);
   width: 34px;
   height: 34px;
 }
 .run-panel .run-description {
   font-size: 11px;
-  background: #f8f9fc;
-  border: 1px solid #edf0f5;
+  background: var(--card, #f8f9fc);
+  border: 1px solid var(--border, #edf0f5);
   border-radius: 8px;
   padding: 10px;
   margin: 20px 0 12px;
@@ -463,7 +463,7 @@
 .run-panel label {
   display: block;
   font-size: 12px;
-  color: #526079;
+  color: var(--text-secondary, #526079);
   margin: 16px 0;
 }
 .run-panel input,
@@ -486,8 +486,8 @@
   overflow-wrap: anywhere;
   font-size: 11px;
   line-height: 1.8;
-  background: #f7f9fc;
-  border: 1px solid #eaf0f7;
+  background: var(--card, #f7f9fc);
+  border: 1px solid var(--border, #eaf0f7);
   border-radius: 8px;
   padding: 12px;
   margin: 10px 0;
@@ -521,17 +521,17 @@
   font-size: 10px;
 }
 .run-status-succeeded {
-  color: #258a64;
-  background: #edf9f3;
+  color: var(--text-success, #258a64);
+  background: var(--surface-success, #edf9f3);
 }
 .run-status-failed {
-  color: #b42318;
-  background: #fff0ed;
+  color: var(--text-error, #b42318);
+  background: var(--surface-error, #fff0ed);
 }
 .run-status-running,
 .run-status-streaming {
-  color: #3369db;
-  background: #edf3ff;
+  color: var(--text-accent, #3369db);
+  background: var(--surface-accent, #edf3ff);
 }
 .editor-mobile-tools {
   display: none;
@@ -539,7 +539,7 @@
 .editor-sheet {
   width: min(90vw, 380px);
   padding: 38px 0 0;
-  background: white;
+  background: var(--card);
 }
 .editor-sheet .node-inspector,
 .editor-sheet .node-library {
@@ -602,12 +602,12 @@
     align-items: center;
     justify-content: space-between;
     padding: 9px 14px;
-    background: #fcfdff;
+    background: var(--card, #fcfdff);
     border-bottom: 1px solid var(--border);
     gap: 10px;
   }
   .editor-mobile-tools > span {
-    color: #a6afbe;
+    color: var(--text-muted, #a6afbe);
     font-size: 10px;
   }
 }
@@ -617,4 +617,21 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Native XYFlow elements share the application's resolved theme. */
+.dark .react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: #354159;
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-edge-label-background-color: var(--card);
+  --xy-edge-label-color: var(--foreground);
+}
+.dark .status-dot {
+  background: var(--text-warning);
+}
+.dark .status-dot.saved {
+  background: var(--text-success);
 }

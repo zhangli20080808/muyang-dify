@@ -1,7 +1,7 @@
 .layout {
   display: flex;
   min-height: 100vh;
-  background: #fff;
+  background: var(--card, #fff);
 }
 .sidebar {
   width: 245px;
@@ -10,15 +10,15 @@
   position: sticky;
   top: 0;
   padding: 30px 20px;
-  background: #f6f8fc;
-  border-right: 1px solid #e4e9f2;
+  background: var(--card, #f6f8fc);
+  border-right: 1px solid var(--border, #e4e9f2);
   display: flex;
   flex-direction: column;
 }
 .brand {
   font-size: 1.4rem;
   font-weight: 800;
-  color: #18263e;
+  color: var(--text-accent, #18263e);
   text-decoration: none;
 }
 .brand span {
@@ -26,7 +26,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   margin-top: 8px;
-  color: #64738b;
+  color: var(--text-secondary, #64738b);
 }
 .caption {
   font-size: 0.8rem;
@@ -40,13 +40,13 @@
 .sidebar nav button {
   text-align: left;
   background: transparent;
-  color: #5c6a7f;
+  color: var(--text-secondary, #5c6a7f);
   padding: 13px 16px;
   font-weight: 500;
 }
 .sidebar nav button.active {
-  background: #e5edff;
-  color: #1456ff;
+  background: var(--surface-accent, #e5edff);
+  color: var(--text-accent, #1456ff);
   font-weight: 650;
 }
 .sidebarBottom {
@@ -55,7 +55,7 @@
   flex-direction: column;
   gap: 14px;
   font-size: 0.82rem;
-  color: #748299;
+  color: var(--text-secondary, #748299);
   padding-top: 30px;
 }
 .sidebarBottom a {
@@ -82,15 +82,15 @@
 }
 .breadcrumb {
   font-size: 0.8rem;
-  color: #7e8aa0;
+  color: var(--text-secondary, #7e8aa0);
 }
 .badge,
 .status {
   font-size: 0.78rem;
   border-radius: 5px;
   padding: 7px 10px;
-  background: #edf3ff;
-  color: #3763b8;
+  background: var(--surface-accent, #edf3ff);
+  color: var(--text-accent, #3763b8);
   height: fit-content;
   display: inline-block;
 }
@@ -107,12 +107,12 @@
   line-height: 1.9;
 }
 .notice {
-  background: #f3f7ff;
-  border-left: 3px solid #3e71df;
+  background: var(--card, #f3f7ff);
+  border-left: 3px solid var(--primary, #3e71df);
   padding: 20px 24px;
   font-size: 0.9rem;
   line-height: 1.9;
-  color: #4e617e;
+  color: var(--text-secondary, #4e617e);
 }
 .notice p {
   margin: 8px 0 0;
@@ -124,17 +124,17 @@
   margin: 28px 0;
 }
 .summary button {
-  background: white;
-  color: #253552;
+  background: var(--card);
+  color: var(--text-accent, #253552);
   text-align: left;
-  border: 1px solid #e1e7f1;
+  border: 1px solid var(--border, #e1e7f1);
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .summary button:hover {
-  border-color: #91b0ff;
+  border-color: var(--border, #91b0ff);
 }
 .summary span {
   font-size: 0.9rem;
@@ -149,7 +149,7 @@
 }
 .rows > div {
   padding: 20px 0;
-  border-bottom: 1px solid #e4e9f2;
+  border-bottom: 1px solid var(--border, #e4e9f2);
 }
 .rows p {
   margin: 8px 0 0;
@@ -163,7 +163,7 @@
   font-size: 0.9rem;
 }
 .entity {
-  border: 1px solid #e1e7f1;
+  border: 1px solid var(--border, #e1e7f1);
   border-radius: 8px;
   padding: 22px;
   margin-bottom: 16px;
@@ -174,7 +174,7 @@
 .entityHeading {
   width: 100%;
   background: none;
-  color: #283b58;
+  color: var(--text-accent, #283b58);
   padding: 0;
   text-align: left;
   display: flex;
@@ -189,7 +189,7 @@
 }
 .entityHeading > span:last-child {
   font-size: 0.8rem;
-  color: #1456ff;
+  color: var(--text-accent, #1456ff);
   white-space: nowrap;
 }
 .entityHeading strong {
@@ -211,14 +211,14 @@
 }
 .main th {
   text-align: left;
-  background: #f5f7fb;
-  color: #64738b;
+  background: var(--surface-accent, #f5f7fb);
+  color: var(--text-secondary, #64738b);
   font-weight: 600;
 }
 .main td,
 .main th {
   padding: 14px 16px;
-  border-bottom: 1px solid #e6ebf2;
+  border-bottom: 1px solid var(--border, #e6ebf2);
   line-height: 1.7;
   vertical-align: top;
 }
@@ -227,8 +227,8 @@
 }
 .code {
   position: relative;
-  background: #f5f7fb;
-  border: 1px solid #e3e8f1;
+  background: var(--surface-accent, #f5f7fb);
+  border: 1px solid var(--border, #e3e8f1);
   border-radius: 8px;
   margin: 20px 0;
 }
@@ -238,16 +238,16 @@
   overflow: auto;
   font-size: 0.84rem;
   line-height: 1.9;
-  color: #30445e;
+  color: var(--text-secondary, #30445e);
   white-space: pre;
 }
 .code button {
   position: absolute;
   right: 10px;
   top: 10px;
-  background: #fff;
-  color: #53677f;
-  border: 1px solid #dce3ee;
+  background: var(--card, #fff);
+  color: var(--text-secondary, #53677f);
+  border: 1px solid var(--border, #dce3ee);
   padding: 5px 9px;
   font-size: 0.75rem;
 }
@@ -268,12 +268,12 @@
   border-radius: 4px;
 }
 .get {
-  background: #e9f2ff;
-  color: #2468c0;
+  background: var(--surface-accent, #e9f2ff);
+  color: var(--text-accent, #2468c0);
 }
 .post {
-  background: #e6f5ed;
-  color: #25804e;
+  background: var(--surface-success, #e6f5ed);
+  color: var(--text-success, #25804e);
 }
 .entity dl {
   display: grid;
@@ -284,7 +284,7 @@
   margin-bottom: 0;
 }
 .entity dt {
-  color: #758198;
+  color: var(--text-secondary, #758198);
 }
 .entity dd {
   margin: 0;
@@ -292,15 +292,15 @@
 }
 .roadmap {
   padding-left: 22px;
-  color: #64738b;
+  color: var(--text-secondary, #64738b);
   line-height: 2.5;
   font-size: 0.9rem;
 }
 .footer {
-  border-top: 1px solid #e7ecf3;
+  border-top: 1px solid var(--border, #e7ecf3);
   margin-top: 55px;
   padding-top: 24px;
-  color: #8994a7;
+  color: var(--text-muted, #8994a7);
   font-size: 0.78rem;
 }
 @media (max-width: 850px) {
@@ -358,17 +358,17 @@
 }
 /* UI upgrade: scoped documentation styles; no global element overrides. */
 .layout {
-  background: #f8f9fb;
+  background: var(--card, #f8f9fb);
 }
 .sidebar {
   width: 232px;
   padding: 26px 18px;
-  background: #f5f6f8;
+  background: var(--surface-soft, #f5f6f8);
   border-color: var(--border);
 }
 .caption {
   font-size: 10px;
-  color: #a1a9b8;
+  color: var(--text-muted, #a1a9b8);
   letter-spacing: 0.08em;
   margin: 28px 8px 14px;
 }
@@ -385,8 +385,8 @@
   border-radius: 7px;
 }
 .sidebar nav button.active {
-  background: #e7edfc;
-  color: #2d64ed;
+  background: var(--surface-accent, #e7edfc);
+  color: var(--text-accent, #2d64ed);
   font-weight: 500;
 }
 .sidebarBottom {
@@ -397,7 +397,7 @@
   gap: 10px;
 }
 .sidebarBottom a {
-  color: #6486ce;
+  color: var(--text-accent, #6486ce);
 }
 .main {
   padding: 32px 38px;
@@ -416,7 +416,7 @@
 .header p {
   font-size: 12px;
   margin: 0;
-  color: #98a1b2;
+  color: var(--text-muted, #98a1b2);
 }
 .breadcrumb {
   font-size: 10px;
@@ -429,7 +429,7 @@
 }
 .main p {
   font-size: 13px;
-  color: #7a879b;
+  color: var(--text-secondary, #7a879b);
 }
 .main a {
   color: var(--primary);
@@ -437,16 +437,16 @@
 .badge,
 .status {
   font-size: 10px;
-  border: 1px solid #dce7fe;
-  background: #edf3ff;
+  border: 1px solid var(--border, #dce7fe);
+  background: var(--surface-accent, #edf3ff);
   padding: 4px 10px;
   border-radius: 20px;
   white-space: nowrap;
 }
 .notice {
-  border: 1px solid #dfe8fa;
-  border-left: 3px solid #5b85e5;
-  background: #f1f6ff;
+  border: 1px solid var(--border, #dfe8fa);
+  border-left: 3px solid var(--primary, #5b85e5);
+  background: var(--surface-accent, #f1f6ff);
   border-radius: 8px;
   padding: 18px 22px;
   font-size: 12px;
@@ -464,21 +464,21 @@
   box-shadow: 0 1px 3px #00000003;
 }
 .summary button:hover {
-  background: white;
+  background: var(--card);
   box-shadow: 0 4px 15px #00000005;
 }
 .summary span {
   font-size: 12px;
-  color: #7a879d;
+  color: var(--text-secondary, #7a879d);
 }
 .summary strong {
   font-size: 28px;
   font-weight: 600;
-  color: #334d78;
+  color: var(--text-accent, #334d78);
 }
 .summary small {
   font-size: 11px;
-  color: #a0a9b9;
+  color: var(--text-muted, #a0a9b9);
 }
 .rows > div {
   padding: 18px 0;
@@ -487,7 +487,7 @@
   font-size: 13px;
 }
 .entity {
-  background: white;
+  background: var(--card);
   padding: 20px;
   border-radius: 10px;
   box-shadow: 0 1px 3px #00000003;
@@ -524,12 +524,12 @@
   font-size: 11px;
 }
 .code {
-  background: #f7f9fc;
-  border-color: #e6ecf5;
+  background: var(--card, #f7f9fc);
+  border-color: var(--border, #e6ecf5);
 }
 .code pre {
   font-size: 12px;
-  color: #62758f;
+  color: var(--text-secondary, #62758f);
   line-height: 1.9;
 }
 .code button {
