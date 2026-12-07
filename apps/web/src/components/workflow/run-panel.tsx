@@ -1,0 +1,269 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import type { Definition } from '@zhiliu/workflow-schema'
+import { request, readEventStream } from '../../lib/api'
+type Run = {
+  id: string
+  revision: number
+  status: string
+  errorCode: string | null
+  output: Record<string, unknown> | null
+  nodes?: {
+    nodeId: string
+    status: string
+    errorCode?: string
+    output?: Record<string, unknown>
+    usage?: Record<string, unknown>
+  }[]
+}
+const names: Record<string, string> = {
+  queued: '排队中',
+  running: '运行中',
+  succeeded: '成功',
+  failed: '失败',
+  cancelled: '已取消',
+  skipped: '已跳过',
+  streaming: '生成中',
+}
+export default function RunPanel({
+  workspaceId,
+  appId,
+  definition,
+  revision,
+  saved,
+  write,
+}: {
+  workspaceId: string
+  appId: string
+  definition: Definition
+  revision: number
+  saved: boolean
+  write: boolean
+}) {
+  const root = `/workspaces/${workspaceId}/apps/${appId}/runs`
+  const [models, setModels] = useState<{ configured: boolean; models: string[] } | null>(null),
+    [inputs, setInputs] = useState<Record<string, string | number | boolean>>({}),
+    [runs, setRuns] = useState<Run[]>([]),
+    [selected, setSelected] = useState(''),
+    [run, setRun] = useState<Run | null>(null),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [reconnect, setReconnect] = useState(0)
+  const sequence = useRef(0),
+    terminal = useRef(false)
+  const fields = definition.nodes.find((n) => n.kind === 'start')?.config.inputs ?? []
+  async function refresh() {
+    try {
+      setRuns(await request<Run[]>(root))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  useEffect(() => {
+    void request<{ configured: boolean; models: string[] }>(`/workspaces/${workspaceId}/models`)
+      .then(setModels)
+      .catch((e) => setError(e.message))
+    void refresh()
+  }, [root, workspaceId])
+  useEffect(() => {
+    if (!selected) return
+    const controller = new AbortController()
+    terminal.current = false
+    setError('')
+    async function listen() {
+      try {
+        const detail = await request<Run>(root + '/' + selected)
+        if (controller.signal.aborted) return
+        setRun(detail)
+        if (!['queued', 'running'].includes(detail.status)) return
+        await readEventStream(
+          root + '/' + selected + '/events?after=' + sequence.current,
+          controller.signal,
+          (type, data, id) => {
+            if (id) sequence.current = id
+            if (type === 'auth_error') throw new Error('登录失效，请重新登录后刷新运行记录')
+            if (type === 'error') throw new Error('事件连接中断，可重新连接查看结果')
+            if (type === 'node') {
+              setRun((old) =>
+                old
+                  ? {
+                      ...old,
+                      status: 'running',
+                      nodes: [
+                        ...(old.nodes ?? []).filter((n) => n.nodeId !== data.nodeId),
+                        data as unknown as NonNullable<Run['nodes']>[number],
+                      ],
+                    }
+                  : old,
+              )
+            }
+            if (type === 'complete') {
+              terminal.current = true
+              void request<Run>(root + '/' + selected)
+                .then(setRun)
+                .catch((e) => setError(e.message))
+              void refresh()
+            }
+          },
+        )
+        if (!terminal.current && !controller.signal.aborted)
+          throw new Error('事件连接已关闭，请重新连接')
+      } catch (e) {
+        if (!controller.signal.aborted) setError((e as Error).message)
+      }
+    }
+    void listen()
+    return () => controller.abort()
+  }, [root, selected, reconnect])
+  async function start() {
+    if (!saved || !write) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await request<Run>(root, {
+        method: 'POST',
+        body: JSON.stringify({
+          revision,
+          inputs: Object.fromEntries(
+            Object.entries(inputs).filter(([key]) => fields.some((f) => f.name === key)),
+          ),
+        }),
+      })
+      sequence.current = 0
+      setRun(result)
+      setSelected(result.id)
+      await refresh()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <details className="run-panel">
+      <summary>测试运行与调试记录</summary>
+      <p>运行已保存的流程快照，最多等待三分钟；首次支持开始、大模型、条件和结束节点。</p>
+      {models && !models.configured && (
+        <p className="error">
+          尚未配置服务端 MODEL_API_KEY，无法调用真实模型。请配置后重启 API 与 Worker。
+        </p>
+      )}
+      {models && (
+        <small>允许的模型：{models.models.join('、')}。在大模型节点填写其中一个标识。</small>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void start()
+        }}
+      >
+        {fields.map((field) => (
+          <label key={field.name}>
+            {field.name}
+            {field.required ? ' *' : ''}
+            {field.type === 'boolean' ? (
+              <select
+                value={String(inputs[field.name] ?? '')}
+                required={field.required}
+                onChange={(e) => setInputs({ ...inputs, [field.name]: e.target.value === 'true' })}
+              >
+                <option value="">请选择</option>
+                <option value="true">true</option>
+                <option value="false">false</option>
+              </select>
+            ) : (
+              <input
+                required={field.required}
+                type={field.type === 'number' ? 'number' : 'text'}
+                step={field.type === 'number' ? 'any' : undefined}
+                maxLength={20000}
+                value={String(inputs[field.name] ?? '')}
+                onChange={(e) => {
+                  const next = { ...inputs }
+                  if (e.target.value === '') delete next[field.name]
+                  else
+                    next[field.name] =
+                      field.type === 'number' ? Number(e.target.value) : e.target.value
+                  setInputs(next)
+                }}
+              />
+            )}
+          </label>
+        ))}
+        <button disabled={!write || !saved || busy || models?.configured !== true}>
+          {busy ? '创建任务…' : '运行已保存流程'}
+        </button>
+        {!saved && <small>请先完成保存，再创建运行快照。</small>}
+      </form>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="run-actions">
+        <button className="quiet" onClick={refresh}>
+          刷新记录
+        </button>
+        {selected && (
+          <button className="quiet" onClick={() => setReconnect((v) => v + 1)}>
+            重新连接
+          </button>
+        )}
+        {run && ['queued', 'running'].includes(run.status) && write && (
+          <button
+            className="quiet"
+            onClick={async () => {
+              try {
+                setRun(await request<Run>(root + '/' + run.id + '/cancel', { method: 'POST' }))
+              } catch (e) {
+                setError((e as Error).message)
+              }
+            }}
+          >
+            取消运行
+          </button>
+        )}
+      </div>
+      <label>
+        最近 20 次运行
+        <select
+          value={selected}
+          onChange={(e) => {
+            sequence.current = 0
+            setSelected(e.target.value)
+          }}
+        >
+          <option value="">选择记录</option>
+          {runs.map((r) => (
+            <option key={r.id} value={r.id}>
+              {names[r.status] ?? r.status} · r{r.revision} · {r.id.slice(0, 8)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {run && (
+        <div>
+          <p>
+            状态：{names[run.status] ?? run.status}
+            {run.errorCode ? ' · ' + run.errorCode : ''}
+          </p>
+          {run.nodes?.map((n) => (
+            <div className="run-node" key={n.nodeId}>
+              <strong>{definition.nodes.find((x) => x.id === n.nodeId)?.label ?? n.nodeId}</strong>
+              <span> {names[n.status] ?? n.status}</span>
+              {n.errorCode && <p className="error">{n.errorCode}</p>}
+              {n.output && <pre>{JSON.stringify(n.output, null, 2)}</pre>}
+              {n.usage && <small>Token：{JSON.stringify(n.usage)}</small>}
+            </div>
+          ))}
+          {run.output && (
+            <>
+              <h3>最终输出</h3>
+              <pre>{JSON.stringify(run.output, null, 2)}</pre>
+            </>
+          )}
+        </div>
+      )}
+    </details>
+  )
+}

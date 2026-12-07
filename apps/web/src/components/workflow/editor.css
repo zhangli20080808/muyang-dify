@@ -228,3 +228,5 @@
     width: 65%;
   }
 }
+
+.run-panel{margin-top:28px;border-top:1px solid #e4e9f2;padding-top:20px}.run-panel summary{cursor:pointer;font-weight:600}.run-panel label{display:block;font-size:13px;margin:12px 0}.run-panel input,.run-panel select{display:block;width:100%;margin:8px 0}.run-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#f5f7fc;padding:10px;max-height:300px;overflow:auto}.run-panel small{display:block}.run-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.run-node{border-bottom:1px solid #e4e9f2;padding:12px 0;font-size:13px}

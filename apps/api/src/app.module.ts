@@ -1,3 +1,4 @@
+import { RunsModule } from './runs/runs.module'
 import { AppsModule } from './apps/apps.module'
 import { WorkflowsModule } from './workflows/workflows.module'
 import { Module } from '@nestjs/common'
@@ -15,6 +16,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter'
     WorkspacesModule,
     AppsModule,
     WorkflowsModule,
+    RunsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })

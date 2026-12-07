@@ -1,4 +1,5 @@
 'use client'
+import RunPanel from './run-panel'
 import { useEffect, useRef, useState } from 'react'
 import {
   ReactFlow,
@@ -324,7 +325,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
         </button>
         <div>
           <strong>{app?.name}</strong>
-          <small>工作流 / 草稿 · 本期支持编辑与保存</small>
+          <small>工作流 / 草稿 · 编辑、保存与测试运行</small>
         </div>
         <span role="status" className="save-status">
           {write ? status : app?.archivedAt ? '已归档 · 只读' : '只读'}
@@ -592,9 +593,17 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
             <>
               <h2>配置你的工作流</h2>
               <p>选择画布上的节点，设置参数和变量。拖动端口连接节点。</p>
-              <p>模型调用、运行调试和发布将在后续阶段接入。</p>
+              <p>展开下方测试运行面板可执行已保存流程。发布功能尚未接入。</p>
             </>
           )}
+          <RunPanel
+            workspaceId={workspaceId}
+            appId={appId}
+            definition={definition}
+            revision={Number(etag.current.replaceAll('"', ''))}
+            saved={status === '已保存'}
+            write={write}
+          />
           {issues && (
             <section className="validation">
               <h3>校验结果</h3>

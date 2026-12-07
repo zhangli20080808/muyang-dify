@@ -34,3 +34,54 @@ export async function response<T>(
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response<T>(path, init)).data
 }
+
+export async function readEventStream(
+  path: string,
+  signal: AbortSignal,
+  onEvent: (type: string, data: Record<string, unknown>, id?: number) => void,
+) {
+  const token = sessionStorage.getItem(TOKEN_KEY)
+  const result = await fetch('/api/v1' + path, {
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'omit',
+  })
+  if (!result.ok) {
+    if (result.status === 401) clearAccessToken()
+    throw new ApiError(result.status, '无法读取运行事件')
+  }
+  if (!result.body) throw new Error('浏览器不支持流式响应')
+  const reader = result.body.getReader(),
+    decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      if (buffer.length > 1048576) throw new Error('运行事件过大')
+      let boundary: number
+      while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+        const lines = block.split('\n'),
+          event = lines
+            .find((l) => l.startsWith('event:'))
+            ?.slice(6)
+            .trim(),
+          data = lines
+            .filter((l) => l.startsWith('data:'))
+            .map((l) => l.slice(5).trim())
+            .join('\n'),
+          id = lines
+            .find((l) => l.startsWith('id:'))
+            ?.slice(3)
+            .trim()
+        if (event && data) onEvent(event, JSON.parse(data), id ? Number(id) : undefined)
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
