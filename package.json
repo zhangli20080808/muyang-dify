@@ -31,7 +31,8 @@
     "test:engine": "tsx --test packages/workflow-engine/src/*.test.ts",
     "test:execution": "dotenv -e .env -- tsx tests/integration/execution.ts",
     "model:check": "dotenv -e .env -- tsx scripts/check-model.ts",
-    "test:model-env": "node --test scripts/model-env.test.mjs"
+    "test:model-env": "node --test scripts/model-env.test.mjs",
+    "test:openapi": "pnpm docs:generate && tsx --test tests/contracts/openapi.test.ts"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
@@ -40,7 +41,8 @@
     "tsup": "8.3.5",
     "tsx": "4.19.2",
     "turbo": "2.3.3",
-    "typescript": "5.7.3"
+    "typescript": "5.7.3",
+    "zod-to-json-schema": "3.25.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

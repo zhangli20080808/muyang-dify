@@ -236,3 +236,8 @@ Apifox：先登录取 data.accessToken，配置 Bearer；创建应用后读取�
 二期此前列出的核心异常链路已完成验收，可进入三期设计与模型配置。第三期尚未执行真实模型调用；其供应商、服务地址和凭据由后续配置确定。
 
 收尾验证：pnpm typecheck（8 包）、test:workflows、test:api、test:jwt（2）、test:workflow-schema（5）、编辑器 state.test.ts（3）全部通过。未调用真实模型。
+
+
+## 本阶段 API 与 Apifox 导入（2026-12-07）
+
+本期新增接口见 [分期清单](../api/phase-02.md)。仅导入本期增量：`http://localhost:4300/openapi/phase-02.json`。全量文件为 `/openapi/all.json`，已按阶段分组。操作说明见 `/api-guide`，开发记录的 API 页可筛选阶段。所有文件由 `pnpm docs:generate` 生成，不包含真实凭据。

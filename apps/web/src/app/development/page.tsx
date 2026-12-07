@@ -67,6 +67,7 @@ function Code({ text }: { text: string }) {
 export default function Development() {
   const [active, setActive] = useState('overview'),
     [search, setSearch] = useState(''),
+    [apiPhase, setApiPhase] = useState('all'),
     [expanded, setExpanded] = useState('User')
   useEffect(() => {
     const sync = () => {
@@ -85,8 +86,10 @@ export default function Development() {
   const tableList = records.tables.filter((t) =>
     (t.name + t.title + t.description).toLowerCase().includes(search.toLowerCase()),
   )
-  const apis = records.apis.filter((a) =>
-    (a.method + a.path + a.title).toLowerCase().includes(search.toLowerCase()),
+  const apis = records.apis.filter(
+    (a) =>
+      (apiPhase === 'all' || String(a.phase) === apiPhase) &&
+      (a.method + a.path + a.title).toLowerCase().includes(search.toLowerCase()),
   )
   return (
     <div className={styles.layout}>
@@ -123,12 +126,32 @@ export default function Development() {
           </div>
           <span className={styles.badge}>持续更新</span>
         </header>
-        {active === 'phase3' && <section><h2>第三期 · 执行引擎与调试</h2><p>启动配置已修复：模型变量仅透传给 API/Worker。更新后需重新运行根目录 pnpm dev，再刷新页面或点击“刷新记录”。</p><p>DeepSeek 真实服务连通检查已通过；现有 API/Worker 需重新启动加载本机配置。浏览器运行全链路仍待验收。</p><a href="/development/phase-3">独立页面打开第三期记录</a><Code text={records.phase3}/></section>}
+        {active === 'phase3' && (
+          <section>
+            <h2>第三期 · 执行引擎与调试</h2>
+            <p>
+              启动配置已修复：模型变量仅透传给 API/Worker。更新后需重新运行根目录 pnpm
+              dev，再刷新页面或点击“刷新记录”。
+            </p>
+            <p>
+              DeepSeek 真实服务连通检查已通过；现有 API/Worker
+              需重新启动加载本机配置。浏览器运行全链路仍待验收。
+            </p>
+            <a href="/development/phase-3">独立页面打开第三期记录</a>
+            <Code text={records.phase3} />
+          </section>
+        )}
         {active === 'phase2' && (
           <section>
-            <h2>第二期 · 设计与实现记录</h2><p>2026-12-07：登录失效恢复、双窗口冲突、下载保全、确认加载远端、保存传输中断重试已完成浏览器验收。二期核心闭环可进入三期，详见下方最新记录。</p>
+            <h2>第二期 · 设计与实现记录</h2>
+            <p>
+              2026-12-07：登录失效恢复、双窗口冲突、下载保全、确认加载远端、保存传输中断重试已完成浏览器验收。二期核心闭环可进入三期，详见下方最新记录。
+            </p>
             <a href="/development/phase-2">在独立页面打开第二期记录</a>
-            <p>二期已本地分组提交。TypeORM 回归通过；窄屏、Cmd+S、412 本地保留和离开确认已检查。断网、401 恢复和远端加载结果待验收，见下方记录。</p>
+            <p>
+              二期已本地分组提交。TypeORM 回归通过；窄屏、Cmd+S、412
+              本地保留和离开确认已检查。断网、401 恢复和远端加载结果待验收，见下方记录。
+            </p>
             <Code text={records.phase2} />
           </section>
         )}
@@ -297,8 +320,8 @@ export default function Development() {
             />
             <h2>后续计划，尚未建表</h2>
             <p>
-              应用、工作流草稿与版本、发布记录、执行与节点日志、知识库、文档、分段、模型连接和 API
-              Key。具体设计保留在仓库 docs/architecture.md 中。
+              发布版本、发布记录、知识库、文档、分段、模型连接管理和对外 API
+              Key。应用、草稿、运行与节点记录已经接入，详见当前表目录。
             </p>
           </>
         )}
@@ -315,25 +338,76 @@ export default function Development() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            {apis.map((a) => (
-              <section className={styles.entity} key={a.method + a.path}>
-                <div className={styles.apiTitle}>
-                  <span className={a.method === 'GET' ? styles.get : styles.post}>{a.method}</span>
-                  <code>{a.path}</code>
-                </div>
-                <h3>{a.title}</h3>
-                <dl>
-                  <dt>认证与校验</dt>
-                  <dd>{a.auth}</dd>
-                  <dt>请求内容</dt>
-                  <dd>
-                    <code>{a.request}</code>
-                  </dd>
-                  <dt>返回值</dt>
-                  <dd>{a.response}</dd>
-                </dl>
-              </section>
-            ))}
+            <label>
+              按新增阶段查看{' '}
+              <select value={apiPhase} onChange={(e) => setApiPhase(e.target.value)}>
+                <option value="all">全部阶段</option>
+                {records.apiPhases.map((phase) => (
+                  <option key={phase.id} value={phase.number}>
+                    {phase.label}（新增 {phase.count} 个）
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              各期文件只含本期新增接口，不重复以前的接口；请求 Body、路径/查询参数、Bearer
+              JWT、ETag/If-Match 和 SSE 已包含在导入文件中。
+            </p>
+            <p>
+              <a href="/openapi/all.json" download>
+                下载全量 OpenAPI（按阶段分组）
+              </a>{' '}
+              ·{' '}
+              <a href="/api-guide" target="_blank" rel="noreferrer">
+                Apifox 导入指引与调用顺序
+              </a>
+            </p>
+            {records.apiPhases
+              .filter(
+                (phase) =>
+                  (apiPhase === 'all' || String(phase.number) === apiPhase) &&
+                  apis.some((a) => a.phase === phase.number),
+              )
+              .map((phase) => (
+                <section key={phase.id}>
+                  <h2>
+                    {phase.label} · 新增 {phase.count} 个接口
+                  </h2>
+                  <p>{phase.description}</p>
+                  <p>
+                    <a href={phase.openapiUrl} download>
+                      下载本期 OpenAPI
+                    </a>{' '}
+                    ·{' '}
+                    <a href={phase.openapiUrl} target="_blank" rel="noreferrer">
+                      打开导入 URL
+                    </a>
+                  </p>
+                  {apis
+                    .filter((a) => a.phase === phase.number)
+                    .map((a) => (
+                      <section className={styles.entity} key={a.method + a.path}>
+                        <div className={styles.apiTitle}>
+                          <span className={a.method === 'GET' ? styles.get : styles.post}>
+                            {a.method}
+                          </span>
+                          <code>{a.path}</code>
+                        </div>
+                        <h3>{a.title}</h3>
+                        <dl>
+                          <dt>认证与校验</dt>
+                          <dd>{a.auth}</dd>
+                          <dt>请求内容</dt>
+                          <dd>
+                            <code>{a.request}</code>
+                          </dd>
+                          <dt>返回值</dt>
+                          <dd>{a.response}</dd>
+                        </dl>
+                      </section>
+                    ))}
+                </section>
+              ))}
             {!apis.length && <p role="status">没有匹配的接口。</p>}
             <h2>统一响应</h2>
             <Code

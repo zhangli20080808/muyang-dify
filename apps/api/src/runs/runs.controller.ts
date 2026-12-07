@@ -20,13 +20,7 @@ import { AppsService } from '../apps/apps.service'
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe'
 import { envelope } from '../common/http/envelope'
 import { RunsService } from './runs.service'
-const input = z
-  .object({
-    revision: z.number().int().positive(),
-    inputs: z.record(z.union([z.string().max(20000), z.number().finite(), z.boolean()])),
-  })
-  .strict()
-const cursor = z.object({ after: z.coerce.number().int().min(0).default(0) }).strict()
+import { runInputSchema as input, eventCursorSchema as cursor } from './runs.dto'
 @Controller('api/v1')
 @UseGuards(JwtAuthGuard)
 export class RunsController {
@@ -82,14 +76,12 @@ export class RunsController {
     @Query(new ZodValidationPipe(cursor, '事件游标无效')) query: z.infer<typeof cursor>,
   ) {
     await this.runs.find(req.user.row.userId, w, a, id)
-    res
-      .status(200)
-      .set({
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      })
+    res.status(200).set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    })
     res.flushHeaders()
     let closed = false,
       sequence = query.after

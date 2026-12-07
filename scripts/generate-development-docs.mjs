@@ -1,3 +1,4 @@
+import { enrichApis, phases, openApiDocument } from './api-catalog.mjs'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import database from '../packages/database/src/index.ts'
 const { entities, getMetadataArgsStorage } = database
@@ -18,7 +19,7 @@ const descriptions = {
   Session: ['登录会话', '保存 JWT 摘要和过期时间，注销时删除记录以撤销令牌。'],
   Workspace: ['工作空间', '隔离不同用户与团队的资源。注册时创建个人空间。'],
   WorkspaceMember: ['空间成员', '连接用户与工作空间，记录 owner 等角色。'],
-  WorkerHeartbeat: ['后台进程心跳', '用于判断 Worker 是否存活；本期不包含工作流任务。'],
+  WorkerHeartbeat: ['后台进程心跳', '用于判断 Worker 是否存活；任务状态见 WorkflowRun。'],
 }
 const tables = entities.map((target) => {
   const name = target.name
@@ -119,14 +120,40 @@ for (const [path, title, request, response] of [
     request,
     response,
   ]
-for(const [path,title,request,response] of [
- ['workspaces/:workspaceId/models','允许模型目录','无','200 {configured,models}；不返回密钥或服务地址'],
- ['workspaces/:workspaceId/apps/:appId/runs','创建 / 最近运行记录','POST {revision,inputs}；GET 无','POST 202；GET 200 最近20条；400 输入/节点；409 模型未配置；412 修订冲突；429 配额'],
- ['workspaces/:workspaceId/apps/:appId/runs/:runId','运行详情','无','200 运行及节点；404 归属不符'],
- ['workspaces/:workspaceId/apps/:appId/runs/:runId/cancel','取消运行','无','200 当前状态；403 只读角色'],
- ['workspaces/:workspaceId/apps/:appId/runs/:runId/events','运行事件流','after=0','200 SSE node/complete/auth_error/error；id 为序号'],
-]) endpoints[path]=[title,'Bearer JWT + 空间成员；写操作需 owner/admin/editor',request,response]
-const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/g)].map(
+for (const [path, title, request, response] of [
+  [
+    'workspaces/:workspaceId/models',
+    '允许模型目录',
+    '无',
+    '200 {configured,models}；不返回密钥或服务地址',
+  ],
+  [
+    'workspaces/:workspaceId/apps/:appId/runs',
+    '创建 / 最近运行记录',
+    'POST {revision,inputs}；GET 无',
+    'POST 202；GET 200 最近20条；400 输入/节点；409 模型未配置；412 修订冲突；429 配额',
+  ],
+  [
+    'workspaces/:workspaceId/apps/:appId/runs/:runId',
+    '运行详情',
+    '无',
+    '200 运行及节点；404 归属不符',
+  ],
+  [
+    'workspaces/:workspaceId/apps/:appId/runs/:runId/cancel',
+    '取消运行',
+    '无',
+    '200 当前状态；403 只读角色',
+  ],
+  [
+    'workspaces/:workspaceId/apps/:appId/runs/:runId/events',
+    '运行事件流',
+    'after=0',
+    '200 SSE node/complete/auth_error/error；id 为序号',
+  ],
+])
+  endpoints[path] = [title, 'Bearer JWT + 空间成员；写操作需 owner/admin/editor', request, response]
+const rawApis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/g)].map(
   ([, method, path]) => ({
     method: method.toUpperCase(),
     path: '/api/v1/' + path,
@@ -136,7 +163,24 @@ const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/
     response: endpoints[path]?.[3] ?? '',
   }),
 )
+const apis = enrichApis(rawApis)
+const apiPhases = phases.map((phase) => ({
+  ...phase,
+  count: apis.filter((a) => a.phase === phase.number).length,
+  openapiUrl: '/openapi/' + phase.id + '.json',
+}))
+mkdirSync('apps/web/public/openapi', { recursive: true })
+for (const phase of phases)
+  writeFileSync(
+    'apps/web/public/openapi/' + phase.id + '.json',
+    JSON.stringify(openApiDocument(apis, phase), null, 2) + '\n',
+  )
+writeFileSync(
+  'apps/web/public/openapi/all.json',
+  JSON.stringify(openApiDocument(apis), null, 2) + '\n',
+)
 const data = {
+  apiPhases,
   phase3: readFileSync('docs/phases/03-workflow-execution.md', 'utf8'),
   phase2: readFileSync('docs/phases/02-apps-workflow-editor.md', 'utf8'),
   schemaSource: 'packages/database/src/entities.ts',
@@ -147,3 +191,12 @@ const data = {
 mkdirSync('apps/web/src/generated', { recursive: true })
 writeFileSync('apps/web/src/generated/development.json', JSON.stringify(data, null, 2) + '\n')
 console.log(`Development records generated: ${tables.length} tables, ${apis.length} API endpoints.`)
+mkdirSync('docs/api', { recursive: true })
+for (const phase of apiPhases) {
+  const list = apis.filter((api) => api.phase === phase.number)
+  const md =
+    `# ${phase.label}：新增 API\n\n${phase.description}\n\n本期新增 ${phase.count} 个接口；只包含增量，不重复前期接口。可导入 http://localhost:4300${phase.openapiUrl}。\n\n| 方法 | 路径 | 用途 |\n|---|---|---|\n` +
+    list.map((api) => `| ${api.method} | ${api.openapiPath} | ${api.title} |`).join('\n') +
+    '\n\n由控制器和 scripts/api-catalog.mjs 生成，请勿手动修改。请求结构来自 API Zod 校验定义；特殊业务校验以服务端为准。\n'
+  writeFileSync('docs/api/' + phase.id + '.md', md)
+}

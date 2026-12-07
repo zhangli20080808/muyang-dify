@@ -129,3 +129,8 @@ pnpm dev
 ### TypeORM 开发启动修复（2026-12-06）
 
 子目录 tsx watch 曾将共享实体按新版装饰器编译，导致 API/Worker 的 Reflect.getMetadata 报错。开发命令已固定使用根 tsconfig；验收改为实际运行 pnpm dev，并检查 Web 代理后的认证与依赖健康状态。
+
+
+## 本阶段 API 与 Apifox 导入（2026-12-07）
+
+本期新增接口见 [分期清单](../api/phase-01.md)。仅导入本期增量：`http://localhost:4300/openapi/phase-01.json`。全量文件为 `/openapi/all.json`，已按阶段分组。操作说明见 `/api-guide`，开发记录的 API 页可筛选阶段。所有文件由 `pnpm docs:generate` 生成，不包含真实凭据。
