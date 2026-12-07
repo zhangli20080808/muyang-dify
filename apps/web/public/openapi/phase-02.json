@@ -41,9 +41,11 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "search",
@@ -52,9 +54,10 @@
             "schema": {
               "type": "string",
               "maxLength": 60,
-              "description": "搜索关键词，对应用名称进行过滤，最多 60 字符",
+              "description": "搜索关键词，可省略，最多 60 字符，按应用名称搜索",
               "title": "搜索关键词"
-            }
+            },
+            "description": "搜索关键词，可省略，最多 60 字符，按应用名称搜索"
           },
           {
             "name": "archived",
@@ -67,9 +70,10 @@
                 "false"
               ],
               "default": "false",
-              "description": "归档筛选，true 查询已归档应用，false 查询正常应用",
+              "description": "归档筛选，true 查询已归档应用，false 查询正常应用，默认为 false",
               "title": "归档筛选"
-            }
+            },
+            "description": "归档筛选，true 查询已归档应用，false 查询正常应用，默认为 false"
           },
           {
             "name": "limit",
@@ -80,9 +84,10 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "description": "每页数量，1–100 之间的整数，默认为 20",
+              "description": "每页数量，1–100 的整数，默认 20，查询字符串会转换为数字",
               "title": "每页数量"
-            }
+            },
+            "description": "每页数量，1–100 的整数，默认 20，查询字符串会转换为数字"
           },
           {
             "name": "cursor",
@@ -91,9 +96,10 @@
             "schema": {
               "type": "string",
               "maxLength": 1000,
-              "description": "分页游标，使用上一页响应返回的 nextCursor",
+              "description": "分页游标，可省略，最多 1000 字符，使用上一页响应中的 nextCursor",
               "title": "分页游标"
-            }
+            },
+            "description": "分页游标，可省略，最多 1000 字符，使用上一页响应中的 nextCursor"
           }
         ],
         "responses": {
@@ -209,9 +215,11 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "requestBody": {
@@ -322,18 +330,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "responses": {
@@ -437,18 +449,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "requestBody": {
@@ -566,18 +582,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "responses": {
@@ -656,18 +676,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "responses": {
@@ -773,18 +797,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "responses": {
@@ -897,18 +925,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "If-Match",
@@ -1140,18 +1172,22 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{workspaceId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
           },
           {
             "name": "appId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "default": "{{appId}}"
             },
-            "description": "用实际资源 ID 替换，不能填冒号或大括号"
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
           }
         ],
         "requestBody": {
@@ -1347,6 +1383,160 @@
       }
     },
     "schemas": {
+      "CreateConnection": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "连接名称，1–60 字符",
+            "title": "连接名称"
+          },
+          "baseUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "服务端允许的 HTTPS Base URL",
+            "title": "服务地址"
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "模型密钥，仅写入，加密存储，不返回",
+            "title": "模型密钥"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "可用模型，服务端配置的模型标识列表；此处定义列表元素结构",
+              "title": "可用模型"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "允许的模型标识列表，不自动发现",
+            "title": "允许的模型标识列"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "启用状态",
+            "title": "启用状态"
+          },
+          "tokenParameter": {
+            "type": "string",
+            "enum": [
+              "max_tokens",
+              "max_completion_tokens"
+            ],
+            "default": "max_tokens",
+            "description": "供应商支持的输出 Token 参数",
+            "title": "供应商支持的输出"
+          },
+          "disableThinking": {
+            "type": "boolean",
+            "default": true,
+            "description": "是否发送禁用思考参数，DeepSeek 可开启，其他服务按兼容性设置",
+            "title": "是否发送禁用思考"
+          }
+        },
+        "required": [
+          "name",
+          "baseUrl",
+          "apiKey",
+          "models"
+        ],
+        "additionalProperties": false,
+        "description": "创建工作空间连接，密钥仅写入",
+        "title": "创建模型连接"
+      },
+      "UpdateConnection": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "连接名称，1–60 字符",
+            "title": "连接名称"
+          },
+          "baseUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "服务端允许的 HTTPS Base URL",
+            "title": "服务地址"
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "模型密钥，仅写入，加密存储，不返回",
+            "title": "模型密钥"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "可用模型，服务端配置的模型标识列表；此处定义列表元素结构",
+              "title": "可用模型"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "允许的模型标识列表，不自动发现",
+            "title": "允许的模型标识列"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "启用状态",
+            "title": "启用状态"
+          },
+          "tokenParameter": {
+            "type": "string",
+            "enum": [
+              "max_tokens",
+              "max_completion_tokens"
+            ],
+            "default": "max_tokens",
+            "description": "供应商支持的输出 Token 参数",
+            "title": "供应商支持的输出"
+          },
+          "disableThinking": {
+            "type": "boolean",
+            "default": true,
+            "description": "是否发送禁用思考参数，DeepSeek 可开启，其他服务按兼容性设置",
+            "title": "是否发送禁用思考"
+          }
+        },
+        "additionalProperties": false,
+        "description": "省略密钥保留原值，可启停连接",
+        "title": "修改模型连接"
+      },
+      "TestConnection": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "要测试的模型，必须在连接目录中",
+            "title": "要测试的模型"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "additionalProperties": false,
+        "description": "实际调用所选模型一次",
+        "title": "连接测试请求"
+      },
       "Login": {
         "type": "object",
         "properties": {
@@ -1354,7 +1544,7 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "description": "邮箱地址，去除首尾空白后按邮箱格式校验，最多 254 字符",
+            "description": "邮箱地址，最多 254 字符，首尾空白自动去除",
             "title": "邮箱地址"
           },
           "password": {
@@ -1387,7 +1577,7 @@
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "description": "邮箱地址，去除首尾空白后按邮箱格式校验，最多 254 字符",
+            "description": "邮箱地址，最多 254 字符，首尾空白自动去除",
             "title": "邮箱地址"
           },
           "password": {
@@ -1429,7 +1619,7 @@
             "enum": [
               "workflow"
             ],
-            "description": "应用类型，目前只支持 workflow",
+            "description": "应用类型，目前必须填写 workflow",
             "title": "应用类型"
           }
         },
@@ -1448,14 +1638,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "description": "应用名称，1–60 字符，首尾空白自动去除",
+            "description": "应用名称，可省略；提供时为 1–60 字符，首尾空白自动去除",
             "title": "应用名称"
           },
           "description": {
             "type": "string",
             "maxLength": 500,
             "default": "",
-            "description": "应用描述，最多 500 字符，省略时为空字符串",
+            "description": "应用描述，可省略；提供时最多 500 字符，空字符串表示清空描述",
             "title": "应用描述"
           }
         },
@@ -1488,27 +1678,27 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                          "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                           "title": "元素标识"
                         },
                         "label": {
                           "type": "string",
                           "maxLength": 100,
-                          "description": "节点名称，画布中展示的标题，最多 100 字符",
-                          "title": "节点名称"
+                          "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                          "title": "节点显示名称"
                         },
                         "position": {
                           "type": "object",
                           "properties": {
                             "x": {
                               "type": "number",
-                              "description": "横向坐标，必须是有限数值",
-                              "title": "横向坐标"
+                              "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布横坐标"
                             },
                             "y": {
                               "type": "number",
-                              "description": "纵向坐标，必须是有限数值",
-                              "title": "纵向坐标"
+                              "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布纵坐标"
                             }
                           },
                           "required": [
@@ -1516,16 +1706,16 @@
                             "y"
                           ],
                           "additionalProperties": false,
-                          "description": "画布位置，节点在画布中的横纵坐标",
-                          "title": "画布位置"
+                          "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                          "title": "节点位置"
                         },
                         "kind": {
                           "type": "string",
                           "enum": [
                             "start"
                           ],
-                          "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                          "title": "节点类型"
+                          "description": "开始节点类型，固定为 start",
+                          "title": "开始节点类型"
                         },
                         "config": {
                           "type": "object",
@@ -1538,7 +1728,7 @@
                                   "name": {
                                     "type": "string",
                                     "maxLength": 100,
-                                    "description": "变量名称，最多 100 字符，按变量命名约束校验",
+                                    "description": "输入变量名称，最多 100 字符；图校验要求名称唯一且为字母、数字或下划线，不能以数字开头",
                                     "title": "变量名称"
                                   },
                                   "type": {
@@ -1548,12 +1738,12 @@
                                       "number",
                                       "boolean"
                                     ],
-                                    "description": "变量类型，text、number 或 boolean",
+                                    "description": "变量类型，text 表示文本，number 表示数字，boolean 表示布尔值",
                                     "title": "变量类型"
                                   },
                                   "required": {
                                     "type": "boolean",
-                                    "description": "是否必填，声明输入变量是否必须提供",
+                                    "description": "是否必填，true 表示运行时必须提供此输入变量",
                                     "title": "是否必填"
                                   }
                                 },
@@ -1563,20 +1753,20 @@
                                   "required"
                                 ],
                                 "additionalProperties": false,
-                                "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义列表元素结构",
-                                "title": "输入参数"
+                                "description": "开始节点输入声明，指定变量名称、类型和是否必填",
+                                "title": "开始节点输入声明"
                               },
                               "maxItems": 100,
-                              "description": "输入参数，开始节点的变量声明或本次运行的变量取值",
-                              "title": "输入参数"
+                              "description": "开始节点输入声明列表，最多 100 项；每项指定名称、类型和是否必填",
+                              "title": "开始节点输入声明"
                             }
                           },
                           "required": [
                             "inputs"
                           ],
                           "additionalProperties": false,
-                          "description": "节点配置，字段由节点类型决定",
-                          "title": "节点配置"
+                          "description": "开始节点配置，声明工作流运行需要的输入变量",
+                          "title": "开始节点配置"
                         }
                       },
                       "required": [
@@ -1597,27 +1787,27 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                          "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                           "title": "元素标识"
                         },
                         "label": {
                           "type": "string",
                           "maxLength": 100,
-                          "description": "节点名称，画布中展示的标题，最多 100 字符",
-                          "title": "节点名称"
+                          "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                          "title": "节点显示名称"
                         },
                         "position": {
                           "type": "object",
                           "properties": {
                             "x": {
                               "type": "number",
-                              "description": "横向坐标，必须是有限数值",
-                              "title": "横向坐标"
+                              "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布横坐标"
                             },
                             "y": {
                               "type": "number",
-                              "description": "纵向坐标，必须是有限数值",
-                              "title": "纵向坐标"
+                              "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布纵坐标"
                             }
                           },
                           "required": [
@@ -1625,43 +1815,49 @@
                             "y"
                           ],
                           "additionalProperties": false,
-                          "description": "画布位置，节点在画布中的横纵坐标",
-                          "title": "画布位置"
+                          "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                          "title": "节点位置"
                         },
                         "kind": {
                           "type": "string",
                           "enum": [
                             "llm"
                           ],
-                          "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                          "title": "节点类型"
+                          "description": "大模型节点类型，固定为 llm",
+                          "title": "大模型节点类型"
                         },
                         "config": {
                           "type": "object",
                           "properties": {
+                            "connectionId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "工作空间模型连接 ID；省略时使用旧服务端配置",
+                              "title": "工作空间模型连接"
+                            },
                             "model": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "模型标识，必须匹配服务端配置的可用模型",
+                              "description": "模型标识，最多 20000 字符；运行时必须匹配服务端配置的可用模型，保存时允许暂未配置",
                               "title": "模型标识"
                             },
                             "systemPrompt": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "系统提示词，支持上游变量模板，最多 20000 字符",
+                              "description": "系统提示词，最多 20000 字符，可为空；支持引用上游变量的模板",
                               "title": "系统提示词"
                             },
                             "userPrompt": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "用户提示词，支持上游变量模板，最多 20000 字符",
+                              "description": "用户提示词，最多 20000 字符；保存时可为空，运行前完整性校验要求非空并验证上游变量引用",
                               "title": "用户提示词"
                             },
                             "temperature": {
                               "type": "number",
                               "minimum": 0,
                               "maximum": 2,
-                              "description": "采样温度，范围 0–2，影响模型生成的随机性",
+                              "description": "采样温度，0–2 之间的数值，控制模型生成的随机性",
                               "title": "采样温度"
                             }
                           },
@@ -1672,8 +1868,8 @@
                             "temperature"
                           ],
                           "additionalProperties": false,
-                          "description": "节点配置，字段由节点类型决定",
-                          "title": "节点配置"
+                          "description": "大模型节点配置，指定模型、提示词和采样温度",
+                          "title": "大模型节点配置"
                         }
                       },
                       "required": [
@@ -1694,27 +1890,27 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                          "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                           "title": "元素标识"
                         },
                         "label": {
                           "type": "string",
                           "maxLength": 100,
-                          "description": "节点名称，画布中展示的标题，最多 100 字符",
-                          "title": "节点名称"
+                          "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                          "title": "节点显示名称"
                         },
                         "position": {
                           "type": "object",
                           "properties": {
                             "x": {
                               "type": "number",
-                              "description": "横向坐标，必须是有限数值",
-                              "title": "横向坐标"
+                              "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布横坐标"
                             },
                             "y": {
                               "type": "number",
-                              "description": "纵向坐标，必须是有限数值",
-                              "title": "纵向坐标"
+                              "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布纵坐标"
                             }
                           },
                           "required": [
@@ -1722,16 +1918,16 @@
                             "y"
                           ],
                           "additionalProperties": false,
-                          "description": "画布位置，节点在画布中的横纵坐标",
-                          "title": "画布位置"
+                          "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                          "title": "节点位置"
                         },
                         "kind": {
                           "type": "string",
                           "enum": [
                             "http"
                           ],
-                          "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                          "title": "节点类型"
+                          "description": "请求节点类型，固定为 http；当前执行引擎尚未支持此节点",
+                          "title": "请求节点类型"
                         },
                         "config": {
                           "type": "object",
@@ -1739,7 +1935,7 @@
                             "url": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "请求地址，HTTP 节点的目标 URL，执行可用性以服务端支持范围为准",
+                              "description": "请求地址，最多 20000 字符；图校验要求以 http 或 https 开头，支持变量模板",
                               "title": "请求地址"
                             },
                             "method": {
@@ -1751,7 +1947,7 @@
                                 "PATCH",
                                 "DELETE"
                               ],
-                              "description": "请求方法，GET、POST、PUT、PATCH 或 DELETE",
+                              "description": "请求方法，只能为 GET、POST、PUT、PATCH 或 DELETE",
                               "title": "请求方法"
                             },
                             "headers": {
@@ -1759,17 +1955,17 @@
                               "additionalProperties": {
                                 "type": "string",
                                 "maxLength": 4000,
-                                "description": "请求头部，键值映射，每项值最多 4000 字符；此处定义动态键对应的值",
-                                "title": "请求头部"
+                                "description": "请求头取值，最多 4000 字符，允许引用上游变量",
+                                "title": "请求头取值"
                               },
-                              "description": "请求头部，键值映射，每项值最多 4000 字符",
-                              "title": "请求头部"
+                              "description": "请求头映射，键为请求头名称，值为文本，允许空映射",
+                              "title": "请求头映射"
                             },
                             "body": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "请求内容，HTTP 请求体模板，最多 20000 字符",
-                              "title": "请求内容"
+                              "description": "请求体模板，最多 20000 字符，可为空，支持引用上游变量",
+                              "title": "请求体模板"
                             }
                           },
                           "required": [
@@ -1779,8 +1975,8 @@
                             "body"
                           ],
                           "additionalProperties": false,
-                          "description": "节点配置，字段由节点类型决定",
-                          "title": "节点配置"
+                          "description": "请求节点配置，指定目标地址、方法、请求头和请求体",
+                          "title": "请求节点配置"
                         }
                       },
                       "required": [
@@ -1801,27 +1997,27 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                          "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                           "title": "元素标识"
                         },
                         "label": {
                           "type": "string",
                           "maxLength": 100,
-                          "description": "节点名称，画布中展示的标题，最多 100 字符",
-                          "title": "节点名称"
+                          "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                          "title": "节点显示名称"
                         },
                         "position": {
                           "type": "object",
                           "properties": {
                             "x": {
                               "type": "number",
-                              "description": "横向坐标，必须是有限数值",
-                              "title": "横向坐标"
+                              "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布横坐标"
                             },
                             "y": {
                               "type": "number",
-                              "description": "纵向坐标，必须是有限数值",
-                              "title": "纵向坐标"
+                              "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布纵坐标"
                             }
                           },
                           "required": [
@@ -1829,16 +2025,16 @@
                             "y"
                           ],
                           "additionalProperties": false,
-                          "description": "画布位置，节点在画布中的横纵坐标",
-                          "title": "画布位置"
+                          "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                          "title": "节点位置"
                         },
                         "kind": {
                           "type": "string",
                           "enum": [
                             "condition"
                           ],
-                          "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                          "title": "节点类型"
+                          "description": "条件节点类型，固定为 condition",
+                          "title": "条件节点类型"
                         },
                         "config": {
                           "type": "object",
@@ -1850,15 +2046,15 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 100,
-                                  "description": "节点标识，对应工作流中的节点 ID",
-                                  "title": "节点标识"
+                                  "description": "上游节点标识，引用来源节点的唯一标识，1–100 字符",
+                                  "title": "上游节点标识"
                                 },
                                 "field": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 100,
-                                  "description": "变量字段，被引用的上游节点输出字段名",
-                                  "title": "变量字段"
+                                  "description": "上游输出字段，引用来源节点声明的输出名称，1–100 字符",
+                                  "title": "上游输出字段"
                                 }
                               },
                               "required": [
@@ -1866,9 +2062,9 @@
                                 "field"
                               ],
                               "additionalProperties": false,
+                              "description": "比较变量引用，保存时可为 null；图校验要求选择有效的上游变量",
                               "nullable": true,
-                              "description": "变量引用，包含上游节点标识和输出字段，可为空",
-                              "title": "变量引用"
+                              "title": "比较变量引用"
                             },
                             "operator": {
                               "type": "string",
@@ -1881,7 +2077,7 @@
                                 "lte",
                                 "contains"
                               ],
-                              "description": "比较运算符，支持相等、不等、大小比较或包含判断",
+                              "description": "比较运算符，eq 等于，ne 不等于，gt 大于，gte 大于等于，lt 小于，lte 小于等于，contains 包含",
                               "title": "比较运算符"
                             },
                             "value": {
@@ -1889,22 +2085,22 @@
                                 {
                                   "type": "string",
                                   "maxLength": 4000,
-                                  "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                                  "title": "比较数值"
+                                  "description": "文本比较值，最多 4000 字符",
+                                  "title": "文本比较值"
                                 },
                                 {
                                   "type": "number",
-                                  "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                                  "title": "比较数值"
+                                  "description": "数字比较值，必须为有限数字",
+                                  "title": "数字比较值"
                                 },
                                 {
                                   "type": "boolean",
-                                  "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                                  "title": "比较数值"
+                                  "description": "布尔比较值，只能为 true 或 false",
+                                  "title": "布尔比较值"
                                 }
                               ],
-                              "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                              "title": "比较数值"
+                              "description": "比较值，只能是最多 4000 字符的文本、有限数字或布尔值；图校验要求与引用变量类型一致",
+                              "title": "比较值"
                             }
                           },
                           "required": [
@@ -1913,8 +2109,8 @@
                             "value"
                           ],
                           "additionalProperties": false,
-                          "description": "节点配置，字段由节点类型决定",
-                          "title": "节点配置"
+                          "description": "条件节点配置，按上游变量和比较值决定 true 或 false 分支",
+                          "title": "条件节点配置"
                         }
                       },
                       "required": [
@@ -1935,27 +2131,27 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                          "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                           "title": "元素标识"
                         },
                         "label": {
                           "type": "string",
                           "maxLength": 100,
-                          "description": "节点名称，画布中展示的标题，最多 100 字符",
-                          "title": "节点名称"
+                          "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                          "title": "节点显示名称"
                         },
                         "position": {
                           "type": "object",
                           "properties": {
                             "x": {
                               "type": "number",
-                              "description": "横向坐标，必须是有限数值",
-                              "title": "横向坐标"
+                              "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布横坐标"
                             },
                             "y": {
                               "type": "number",
-                              "description": "纵向坐标，必须是有限数值",
-                              "title": "纵向坐标"
+                              "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布纵坐标"
                             }
                           },
                           "required": [
@@ -1963,16 +2159,16 @@
                             "y"
                           ],
                           "additionalProperties": false,
-                          "description": "画布位置，节点在画布中的横纵坐标",
-                          "title": "画布位置"
+                          "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                          "title": "节点位置"
                         },
                         "kind": {
                           "type": "string",
                           "enum": [
                             "knowledge"
                           ],
-                          "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                          "title": "节点类型"
+                          "description": "检索节点类型，固定为 knowledge；当前执行引擎尚未支持此节点",
+                          "title": "检索节点类型"
                         },
                         "config": {
                           "type": "object",
@@ -1980,20 +2176,20 @@
                             "knowledgeBaseId": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "知识库标识，指定检索的知识库；执行可用性以服务端为准",
+                              "description": "知识库标识，最多 20000 字符；图校验要求非空，资源可用性另行验证",
                               "title": "知识库标识"
                             },
                             "query": {
                               "type": "string",
                               "maxLength": 20000,
-                              "description": "检索内容，支持上游变量模板",
+                              "description": "检索内容，最多 20000 字符，支持上游变量模板；图校验要求非空",
                               "title": "检索内容"
                             },
                             "topK": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 100,
-                              "description": "召回数量，1–100 之间的整数",
+                              "description": "召回数量，1–100 之间的整数，表示最多返回的检索结果条数",
                               "title": "召回数量"
                             }
                           },
@@ -2003,8 +2199,8 @@
                             "topK"
                           ],
                           "additionalProperties": false,
-                          "description": "节点配置，字段由节点类型决定",
-                          "title": "节点配置"
+                          "description": "检索节点配置，指定知识库、检索内容和召回数量",
+                          "title": "检索节点配置"
                         }
                       },
                       "required": [
@@ -2025,27 +2221,27 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 100,
-                          "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                          "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                           "title": "元素标识"
                         },
                         "label": {
                           "type": "string",
                           "maxLength": 100,
-                          "description": "节点名称，画布中展示的标题，最多 100 字符",
-                          "title": "节点名称"
+                          "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                          "title": "节点显示名称"
                         },
                         "position": {
                           "type": "object",
                           "properties": {
                             "x": {
                               "type": "number",
-                              "description": "横向坐标，必须是有限数值",
-                              "title": "横向坐标"
+                              "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布横坐标"
                             },
                             "y": {
                               "type": "number",
-                              "description": "纵向坐标，必须是有限数值",
-                              "title": "纵向坐标"
+                              "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                              "title": "画布纵坐标"
                             }
                           },
                           "required": [
@@ -2053,16 +2249,16 @@
                             "y"
                           ],
                           "additionalProperties": false,
-                          "description": "画布位置，节点在画布中的横纵坐标",
-                          "title": "画布位置"
+                          "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                          "title": "节点位置"
                         },
                         "kind": {
                           "type": "string",
                           "enum": [
                             "end"
                           ],
-                          "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                          "title": "节点类型"
+                          "description": "结束节点类型，固定为 end",
+                          "title": "结束节点类型"
                         },
                         "config": {
                           "type": "object",
@@ -2075,7 +2271,7 @@
                                   "name": {
                                     "type": "string",
                                     "maxLength": 100,
-                                    "description": "变量名称，最多 100 字符，按变量命名约束校验",
+                                    "description": "输出变量名称，最多 100 字符；图校验要求同节点内名称唯一且符合变量命名规则",
                                     "title": "变量名称"
                                   },
                                   "type": {
@@ -2085,7 +2281,7 @@
                                       "number",
                                       "boolean"
                                     ],
-                                    "description": "变量类型，text、number 或 boolean",
+                                    "description": "变量类型，text 表示文本，number 表示数字，boolean 表示布尔值",
                                     "title": "变量类型"
                                   },
                                   "ref": {
@@ -2095,15 +2291,15 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 100,
-                                        "description": "节点标识，对应工作流中的节点 ID",
-                                        "title": "节点标识"
+                                        "description": "上游节点标识，引用来源节点的唯一标识，1–100 字符",
+                                        "title": "上游节点标识"
                                       },
                                       "field": {
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 100,
-                                        "description": "变量字段，被引用的上游节点输出字段名",
-                                        "title": "变量字段"
+                                        "description": "上游输出字段，引用来源节点声明的输出名称，1–100 字符",
+                                        "title": "上游输出字段"
                                       }
                                     },
                                     "required": [
@@ -2111,9 +2307,9 @@
                                       "field"
                                     ],
                                     "additionalProperties": false,
+                                    "description": "输出变量引用，引用上游节点输出；保存时可为 null，运行前图校验要求配置有效引用",
                                     "nullable": true,
-                                    "description": "变量引用，包含上游节点标识和输出字段，可为空",
-                                    "title": "变量引用"
+                                    "title": "输出变量引用"
                                   }
                                 },
                                 "required": [
@@ -2122,20 +2318,20 @@
                                   "ref"
                                 ],
                                 "additionalProperties": false,
-                                "description": "输出字段，声明结束节点输出的名称、类型和变量引用；此处定义列表元素结构",
-                                "title": "输出字段"
+                                "description": "结束节点输出声明，指定输出名称、类型与上游变量引用",
+                                "title": "结束节点输出声明"
                               },
                               "maxItems": 100,
-                              "description": "输出字段，声明结束节点输出的名称、类型和变量引用",
-                              "title": "输出字段"
+                              "description": "结束节点输出列表，最多 100 项；图校验至少需要一项有效输出",
+                              "title": "结束节点输出列表"
                             }
                           },
                           "required": [
                             "outputs"
                           ],
                           "additionalProperties": false,
-                          "description": "节点配置，字段由节点类型决定",
-                          "title": "节点配置"
+                          "description": "结束节点配置，将上游变量映射为流程最终输出",
+                          "title": "结束节点配置"
                         }
                       },
                       "required": [
@@ -2150,12 +2346,12 @@
                       "title": "流程节点"
                     }
                   ],
-                  "description": "流程节点，最多 200 个节点，按 kind 指定节点类型与配置；此处定义列表元素结构",
+                  "description": "流程节点，根据 kind 选择一种节点结构，类型不可混用",
                   "title": "流程节点"
                 },
                 "maxItems": 200,
-                "description": "流程节点，最多 200 个节点，按 kind 指定节点类型与配置",
-                "title": "流程节点"
+                "description": "流程节点列表，最多 200 项；图校验要求恰好一个开始节点和一个结束节点，节点标识不可重复",
+                "title": "流程节点列表"
               },
               "edges": {
                 "type": "array",
@@ -2166,27 +2362,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "连线标识，1–100 字符，在同一工作流的连线列表内唯一",
                       "title": "元素标识"
                     },
                     "source": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "源节点标识，连线起点对应的节点 ID",
+                      "description": "源节点标识，连线起点对应的节点标识，1–100 字符，必须引用已声明节点",
                       "title": "源节点标识"
                     },
                     "target": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "目标节点标识，连线终点对应的节点 ID",
+                      "description": "目标节点标识，连线终点对应的节点标识，1–100 字符，必须引用已声明节点",
                       "title": "目标节点标识"
                     },
                     "sourceHandle": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "源端口标识，普通节点为 out，条件节点为 true 或 false",
+                      "description": "源端口标识，最多 100 字符；普通节点使用 out，条件节点使用 true 或 false",
                       "title": "源端口标识"
                     },
                     "targetHandle": {
@@ -2194,7 +2390,7 @@
                       "enum": [
                         "in"
                       ],
-                      "description": "目标端口标识，目前固定为 in",
+                      "description": "目标端口标识，固定为 in",
                       "title": "目标端口标识"
                     }
                   },
@@ -2206,12 +2402,12 @@
                     "targetHandle"
                   ],
                   "additionalProperties": false,
-                  "description": "流程连线，最多 1000 条，指定源节点、目标节点及端口；此处定义列表元素结构",
+                  "description": "流程连线，指定源节点、目标节点和连接端口",
                   "title": "流程连线"
                 },
                 "maxItems": 1000,
-                "description": "流程连线，最多 1000 条，指定源节点、目标节点及端口",
-                "title": "流程连线"
+                "description": "流程连线列表，最多 1000 项；标识不可重复，完整图约束由服务端图校验执行",
+                "title": "流程连线列表"
               }
             },
             "required": [
@@ -2245,27 +2441,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                       "title": "元素标识"
                     },
                     "label": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "节点名称，画布中展示的标题，最多 100 字符",
-                      "title": "节点名称"
+                      "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                      "title": "节点显示名称"
                     },
                     "position": {
                       "type": "object",
                       "properties": {
                         "x": {
                           "type": "number",
-                          "description": "横向坐标，必须是有限数值",
-                          "title": "横向坐标"
+                          "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布横坐标"
                         },
                         "y": {
                           "type": "number",
-                          "description": "纵向坐标，必须是有限数值",
-                          "title": "纵向坐标"
+                          "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布纵坐标"
                         }
                       },
                       "required": [
@@ -2273,16 +2469,16 @@
                         "y"
                       ],
                       "additionalProperties": false,
-                      "description": "画布位置，节点在画布中的横纵坐标",
-                      "title": "画布位置"
+                      "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                      "title": "节点位置"
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "start"
                       ],
-                      "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                      "title": "节点类型"
+                      "description": "开始节点类型，固定为 start",
+                      "title": "开始节点类型"
                     },
                     "config": {
                       "type": "object",
@@ -2295,7 +2491,7 @@
                               "name": {
                                 "type": "string",
                                 "maxLength": 100,
-                                "description": "变量名称，最多 100 字符，按变量命名约束校验",
+                                "description": "输入变量名称，最多 100 字符；图校验要求名称唯一且为字母、数字或下划线，不能以数字开头",
                                 "title": "变量名称"
                               },
                               "type": {
@@ -2305,12 +2501,12 @@
                                   "number",
                                   "boolean"
                                 ],
-                                "description": "变量类型，text、number 或 boolean",
+                                "description": "变量类型，text 表示文本，number 表示数字，boolean 表示布尔值",
                                 "title": "变量类型"
                               },
                               "required": {
                                 "type": "boolean",
-                                "description": "是否必填，声明输入变量是否必须提供",
+                                "description": "是否必填，true 表示运行时必须提供此输入变量",
                                 "title": "是否必填"
                               }
                             },
@@ -2320,20 +2516,20 @@
                               "required"
                             ],
                             "additionalProperties": false,
-                            "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义列表元素结构",
-                            "title": "输入参数"
+                            "description": "开始节点输入声明，指定变量名称、类型和是否必填",
+                            "title": "开始节点输入声明"
                           },
                           "maxItems": 100,
-                          "description": "输入参数，开始节点的变量声明或本次运行的变量取值",
-                          "title": "输入参数"
+                          "description": "开始节点输入声明列表，最多 100 项；每项指定名称、类型和是否必填",
+                          "title": "开始节点输入声明"
                         }
                       },
                       "required": [
                         "inputs"
                       ],
                       "additionalProperties": false,
-                      "description": "节点配置，字段由节点类型决定",
-                      "title": "节点配置"
+                      "description": "开始节点配置，声明工作流运行需要的输入变量",
+                      "title": "开始节点配置"
                     }
                   },
                   "required": [
@@ -2354,27 +2550,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                       "title": "元素标识"
                     },
                     "label": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "节点名称，画布中展示的标题，最多 100 字符",
-                      "title": "节点名称"
+                      "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                      "title": "节点显示名称"
                     },
                     "position": {
                       "type": "object",
                       "properties": {
                         "x": {
                           "type": "number",
-                          "description": "横向坐标，必须是有限数值",
-                          "title": "横向坐标"
+                          "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布横坐标"
                         },
                         "y": {
                           "type": "number",
-                          "description": "纵向坐标，必须是有限数值",
-                          "title": "纵向坐标"
+                          "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布纵坐标"
                         }
                       },
                       "required": [
@@ -2382,43 +2578,49 @@
                         "y"
                       ],
                       "additionalProperties": false,
-                      "description": "画布位置，节点在画布中的横纵坐标",
-                      "title": "画布位置"
+                      "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                      "title": "节点位置"
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "llm"
                       ],
-                      "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                      "title": "节点类型"
+                      "description": "大模型节点类型，固定为 llm",
+                      "title": "大模型节点类型"
                     },
                     "config": {
                       "type": "object",
                       "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "工作空间模型连接 ID；省略时使用旧服务端配置",
+                          "title": "工作空间模型连接"
+                        },
                         "model": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "模型标识，必须匹配服务端配置的可用模型",
+                          "description": "模型标识，最多 20000 字符；运行时必须匹配服务端配置的可用模型，保存时允许暂未配置",
                           "title": "模型标识"
                         },
                         "systemPrompt": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "系统提示词，支持上游变量模板，最多 20000 字符",
+                          "description": "系统提示词，最多 20000 字符，可为空；支持引用上游变量的模板",
                           "title": "系统提示词"
                         },
                         "userPrompt": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "用户提示词，支持上游变量模板，最多 20000 字符",
+                          "description": "用户提示词，最多 20000 字符；保存时可为空，运行前完整性校验要求非空并验证上游变量引用",
                           "title": "用户提示词"
                         },
                         "temperature": {
                           "type": "number",
                           "minimum": 0,
                           "maximum": 2,
-                          "description": "采样温度，范围 0–2，影响模型生成的随机性",
+                          "description": "采样温度，0–2 之间的数值，控制模型生成的随机性",
                           "title": "采样温度"
                         }
                       },
@@ -2429,8 +2631,8 @@
                         "temperature"
                       ],
                       "additionalProperties": false,
-                      "description": "节点配置，字段由节点类型决定",
-                      "title": "节点配置"
+                      "description": "大模型节点配置，指定模型、提示词和采样温度",
+                      "title": "大模型节点配置"
                     }
                   },
                   "required": [
@@ -2451,27 +2653,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                       "title": "元素标识"
                     },
                     "label": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "节点名称，画布中展示的标题，最多 100 字符",
-                      "title": "节点名称"
+                      "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                      "title": "节点显示名称"
                     },
                     "position": {
                       "type": "object",
                       "properties": {
                         "x": {
                           "type": "number",
-                          "description": "横向坐标，必须是有限数值",
-                          "title": "横向坐标"
+                          "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布横坐标"
                         },
                         "y": {
                           "type": "number",
-                          "description": "纵向坐标，必须是有限数值",
-                          "title": "纵向坐标"
+                          "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布纵坐标"
                         }
                       },
                       "required": [
@@ -2479,16 +2681,16 @@
                         "y"
                       ],
                       "additionalProperties": false,
-                      "description": "画布位置，节点在画布中的横纵坐标",
-                      "title": "画布位置"
+                      "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                      "title": "节点位置"
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "http"
                       ],
-                      "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                      "title": "节点类型"
+                      "description": "请求节点类型，固定为 http；当前执行引擎尚未支持此节点",
+                      "title": "请求节点类型"
                     },
                     "config": {
                       "type": "object",
@@ -2496,7 +2698,7 @@
                         "url": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "请求地址，HTTP 节点的目标 URL，执行可用性以服务端支持范围为准",
+                          "description": "请求地址，最多 20000 字符；图校验要求以 http 或 https 开头，支持变量模板",
                           "title": "请求地址"
                         },
                         "method": {
@@ -2508,7 +2710,7 @@
                             "PATCH",
                             "DELETE"
                           ],
-                          "description": "请求方法，GET、POST、PUT、PATCH 或 DELETE",
+                          "description": "请求方法，只能为 GET、POST、PUT、PATCH 或 DELETE",
                           "title": "请求方法"
                         },
                         "headers": {
@@ -2516,17 +2718,17 @@
                           "additionalProperties": {
                             "type": "string",
                             "maxLength": 4000,
-                            "description": "请求头部，键值映射，每项值最多 4000 字符；此处定义动态键对应的值",
-                            "title": "请求头部"
+                            "description": "请求头取值，最多 4000 字符，允许引用上游变量",
+                            "title": "请求头取值"
                           },
-                          "description": "请求头部，键值映射，每项值最多 4000 字符",
-                          "title": "请求头部"
+                          "description": "请求头映射，键为请求头名称，值为文本，允许空映射",
+                          "title": "请求头映射"
                         },
                         "body": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "请求内容，HTTP 请求体模板，最多 20000 字符",
-                          "title": "请求内容"
+                          "description": "请求体模板，最多 20000 字符，可为空，支持引用上游变量",
+                          "title": "请求体模板"
                         }
                       },
                       "required": [
@@ -2536,8 +2738,8 @@
                         "body"
                       ],
                       "additionalProperties": false,
-                      "description": "节点配置，字段由节点类型决定",
-                      "title": "节点配置"
+                      "description": "请求节点配置，指定目标地址、方法、请求头和请求体",
+                      "title": "请求节点配置"
                     }
                   },
                   "required": [
@@ -2558,27 +2760,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                       "title": "元素标识"
                     },
                     "label": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "节点名称，画布中展示的标题，最多 100 字符",
-                      "title": "节点名称"
+                      "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                      "title": "节点显示名称"
                     },
                     "position": {
                       "type": "object",
                       "properties": {
                         "x": {
                           "type": "number",
-                          "description": "横向坐标，必须是有限数值",
-                          "title": "横向坐标"
+                          "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布横坐标"
                         },
                         "y": {
                           "type": "number",
-                          "description": "纵向坐标，必须是有限数值",
-                          "title": "纵向坐标"
+                          "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布纵坐标"
                         }
                       },
                       "required": [
@@ -2586,16 +2788,16 @@
                         "y"
                       ],
                       "additionalProperties": false,
-                      "description": "画布位置，节点在画布中的横纵坐标",
-                      "title": "画布位置"
+                      "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                      "title": "节点位置"
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "condition"
                       ],
-                      "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                      "title": "节点类型"
+                      "description": "条件节点类型，固定为 condition",
+                      "title": "条件节点类型"
                     },
                     "config": {
                       "type": "object",
@@ -2607,15 +2809,15 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 100,
-                              "description": "节点标识，对应工作流中的节点 ID",
-                              "title": "节点标识"
+                              "description": "上游节点标识，引用来源节点的唯一标识，1–100 字符",
+                              "title": "上游节点标识"
                             },
                             "field": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 100,
-                              "description": "变量字段，被引用的上游节点输出字段名",
-                              "title": "变量字段"
+                              "description": "上游输出字段，引用来源节点声明的输出名称，1–100 字符",
+                              "title": "上游输出字段"
                             }
                           },
                           "required": [
@@ -2623,9 +2825,9 @@
                             "field"
                           ],
                           "additionalProperties": false,
+                          "description": "比较变量引用，保存时可为 null；图校验要求选择有效的上游变量",
                           "nullable": true,
-                          "description": "变量引用，包含上游节点标识和输出字段，可为空",
-                          "title": "变量引用"
+                          "title": "比较变量引用"
                         },
                         "operator": {
                           "type": "string",
@@ -2638,7 +2840,7 @@
                             "lte",
                             "contains"
                           ],
-                          "description": "比较运算符，支持相等、不等、大小比较或包含判断",
+                          "description": "比较运算符，eq 等于，ne 不等于，gt 大于，gte 大于等于，lt 小于，lte 小于等于，contains 包含",
                           "title": "比较运算符"
                         },
                         "value": {
@@ -2646,22 +2848,22 @@
                             {
                               "type": "string",
                               "maxLength": 4000,
-                              "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                              "title": "比较数值"
+                              "description": "文本比较值，最多 4000 字符",
+                              "title": "文本比较值"
                             },
                             {
                               "type": "number",
-                              "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                              "title": "比较数值"
+                              "description": "数字比较值，必须为有限数字",
+                              "title": "数字比较值"
                             },
                             {
                               "type": "boolean",
-                              "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                              "title": "比较数值"
+                              "description": "布尔比较值，只能为 true 或 false",
+                              "title": "布尔比较值"
                             }
                           ],
-                          "description": "比较数值，字符串、有限数字或布尔值，须匹配引用变量类型",
-                          "title": "比较数值"
+                          "description": "比较值，只能是最多 4000 字符的文本、有限数字或布尔值；图校验要求与引用变量类型一致",
+                          "title": "比较值"
                         }
                       },
                       "required": [
@@ -2670,8 +2872,8 @@
                         "value"
                       ],
                       "additionalProperties": false,
-                      "description": "节点配置，字段由节点类型决定",
-                      "title": "节点配置"
+                      "description": "条件节点配置，按上游变量和比较值决定 true 或 false 分支",
+                      "title": "条件节点配置"
                     }
                   },
                   "required": [
@@ -2692,27 +2894,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                       "title": "元素标识"
                     },
                     "label": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "节点名称，画布中展示的标题，最多 100 字符",
-                      "title": "节点名称"
+                      "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                      "title": "节点显示名称"
                     },
                     "position": {
                       "type": "object",
                       "properties": {
                         "x": {
                           "type": "number",
-                          "description": "横向坐标，必须是有限数值",
-                          "title": "横向坐标"
+                          "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布横坐标"
                         },
                         "y": {
                           "type": "number",
-                          "description": "纵向坐标，必须是有限数值",
-                          "title": "纵向坐标"
+                          "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布纵坐标"
                         }
                       },
                       "required": [
@@ -2720,16 +2922,16 @@
                         "y"
                       ],
                       "additionalProperties": false,
-                      "description": "画布位置，节点在画布中的横纵坐标",
-                      "title": "画布位置"
+                      "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                      "title": "节点位置"
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "knowledge"
                       ],
-                      "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                      "title": "节点类型"
+                      "description": "检索节点类型，固定为 knowledge；当前执行引擎尚未支持此节点",
+                      "title": "检索节点类型"
                     },
                     "config": {
                       "type": "object",
@@ -2737,20 +2939,20 @@
                         "knowledgeBaseId": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "知识库标识，指定检索的知识库；执行可用性以服务端为准",
+                          "description": "知识库标识，最多 20000 字符；图校验要求非空，资源可用性另行验证",
                           "title": "知识库标识"
                         },
                         "query": {
                           "type": "string",
                           "maxLength": 20000,
-                          "description": "检索内容，支持上游变量模板",
+                          "description": "检索内容，最多 20000 字符，支持上游变量模板；图校验要求非空",
                           "title": "检索内容"
                         },
                         "topK": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 100,
-                          "description": "召回数量，1–100 之间的整数",
+                          "description": "召回数量，1–100 之间的整数，表示最多返回的检索结果条数",
                           "title": "召回数量"
                         }
                       },
@@ -2760,8 +2962,8 @@
                         "topK"
                       ],
                       "additionalProperties": false,
-                      "description": "节点配置，字段由节点类型决定",
-                      "title": "节点配置"
+                      "description": "检索节点配置，指定知识库、检索内容和召回数量",
+                      "title": "检索节点配置"
                     }
                   },
                   "required": [
@@ -2782,27 +2984,27 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 100,
-                      "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                      "description": "节点标识，1–100 字符，在同一工作流的节点列表内唯一",
                       "title": "元素标识"
                     },
                     "label": {
                       "type": "string",
                       "maxLength": 100,
-                      "description": "节点名称，画布中展示的标题，最多 100 字符",
-                      "title": "节点名称"
+                      "description": "节点显示名称，画布中展示的标题，最多 100 字符",
+                      "title": "节点显示名称"
                     },
                     "position": {
                       "type": "object",
                       "properties": {
                         "x": {
                           "type": "number",
-                          "description": "横向坐标，必须是有限数值",
-                          "title": "横向坐标"
+                          "description": "画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布横坐标"
                         },
                         "y": {
                           "type": "number",
-                          "description": "纵向坐标，必须是有限数值",
-                          "title": "纵向坐标"
+                          "description": "画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数",
+                          "title": "画布纵坐标"
                         }
                       },
                       "required": [
@@ -2810,16 +3012,16 @@
                         "y"
                       ],
                       "additionalProperties": false,
-                      "description": "画布位置，节点在画布中的横纵坐标",
-                      "title": "画布位置"
+                      "description": "节点位置，节点在画布坐标系中的横纵坐标",
+                      "title": "节点位置"
                     },
                     "kind": {
                       "type": "string",
                       "enum": [
                         "end"
                       ],
-                      "description": "节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点",
-                      "title": "节点类型"
+                      "description": "结束节点类型，固定为 end",
+                      "title": "结束节点类型"
                     },
                     "config": {
                       "type": "object",
@@ -2832,7 +3034,7 @@
                               "name": {
                                 "type": "string",
                                 "maxLength": 100,
-                                "description": "变量名称，最多 100 字符，按变量命名约束校验",
+                                "description": "输出变量名称，最多 100 字符；图校验要求同节点内名称唯一且符合变量命名规则",
                                 "title": "变量名称"
                               },
                               "type": {
@@ -2842,7 +3044,7 @@
                                   "number",
                                   "boolean"
                                 ],
-                                "description": "变量类型，text、number 或 boolean",
+                                "description": "变量类型，text 表示文本，number 表示数字，boolean 表示布尔值",
                                 "title": "变量类型"
                               },
                               "ref": {
@@ -2852,15 +3054,15 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 100,
-                                    "description": "节点标识，对应工作流中的节点 ID",
-                                    "title": "节点标识"
+                                    "description": "上游节点标识，引用来源节点的唯一标识，1–100 字符",
+                                    "title": "上游节点标识"
                                   },
                                   "field": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 100,
-                                    "description": "变量字段，被引用的上游节点输出字段名",
-                                    "title": "变量字段"
+                                    "description": "上游输出字段，引用来源节点声明的输出名称，1–100 字符",
+                                    "title": "上游输出字段"
                                   }
                                 },
                                 "required": [
@@ -2868,9 +3070,9 @@
                                   "field"
                                 ],
                                 "additionalProperties": false,
+                                "description": "输出变量引用，引用上游节点输出；保存时可为 null，运行前图校验要求配置有效引用",
                                 "nullable": true,
-                                "description": "变量引用，包含上游节点标识和输出字段，可为空",
-                                "title": "变量引用"
+                                "title": "输出变量引用"
                               }
                             },
                             "required": [
@@ -2879,20 +3081,20 @@
                               "ref"
                             ],
                             "additionalProperties": false,
-                            "description": "输出字段，声明结束节点输出的名称、类型和变量引用；此处定义列表元素结构",
-                            "title": "输出字段"
+                            "description": "结束节点输出声明，指定输出名称、类型与上游变量引用",
+                            "title": "结束节点输出声明"
                           },
                           "maxItems": 100,
-                          "description": "输出字段，声明结束节点输出的名称、类型和变量引用",
-                          "title": "输出字段"
+                          "description": "结束节点输出列表，最多 100 项；图校验至少需要一项有效输出",
+                          "title": "结束节点输出列表"
                         }
                       },
                       "required": [
                         "outputs"
                       ],
                       "additionalProperties": false,
-                      "description": "节点配置，字段由节点类型决定",
-                      "title": "节点配置"
+                      "description": "结束节点配置，将上游变量映射为流程最终输出",
+                      "title": "结束节点配置"
                     }
                   },
                   "required": [
@@ -2907,12 +3109,12 @@
                   "title": "流程节点"
                 }
               ],
-              "description": "流程节点，最多 200 个节点，按 kind 指定节点类型与配置；此处定义列表元素结构",
+              "description": "流程节点，根据 kind 选择一种节点结构，类型不可混用",
               "title": "流程节点"
             },
             "maxItems": 200,
-            "description": "流程节点，最多 200 个节点，按 kind 指定节点类型与配置",
-            "title": "流程节点"
+            "description": "流程节点列表，最多 200 项；图校验要求恰好一个开始节点和一个结束节点，节点标识不可重复",
+            "title": "流程节点列表"
           },
           "edges": {
             "type": "array",
@@ -2923,27 +3125,27 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100,
-                  "description": "元素标识，节点或连线的唯一 ID，1–100 字符",
+                  "description": "连线标识，1–100 字符，在同一工作流的连线列表内唯一",
                   "title": "元素标识"
                 },
                 "source": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100,
-                  "description": "源节点标识，连线起点对应的节点 ID",
+                  "description": "源节点标识，连线起点对应的节点标识，1–100 字符，必须引用已声明节点",
                   "title": "源节点标识"
                 },
                 "target": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100,
-                  "description": "目标节点标识，连线终点对应的节点 ID",
+                  "description": "目标节点标识，连线终点对应的节点标识，1–100 字符，必须引用已声明节点",
                   "title": "目标节点标识"
                 },
                 "sourceHandle": {
                   "type": "string",
                   "maxLength": 100,
-                  "description": "源端口标识，普通节点为 out，条件节点为 true 或 false",
+                  "description": "源端口标识，最多 100 字符；普通节点使用 out，条件节点使用 true 或 false",
                   "title": "源端口标识"
                 },
                 "targetHandle": {
@@ -2951,7 +3153,7 @@
                   "enum": [
                     "in"
                   ],
-                  "description": "目标端口标识，目前固定为 in",
+                  "description": "目标端口标识，固定为 in",
                   "title": "目标端口标识"
                 }
               },
@@ -2963,12 +3165,12 @@
                 "targetHandle"
               ],
               "additionalProperties": false,
-              "description": "流程连线，最多 1000 条，指定源节点、目标节点及端口；此处定义列表元素结构",
+              "description": "流程连线，指定源节点、目标节点和连接端口",
               "title": "流程连线"
             },
             "maxItems": 1000,
-            "description": "流程连线，最多 1000 条，指定源节点、目标节点及端口",
-            "title": "流程连线"
+            "description": "流程连线列表，最多 1000 项；标识不可重复，完整图约束由服务端图校验执行",
+            "title": "流程连线列表"
           }
         },
         "required": [
@@ -2986,7 +3188,7 @@
             "type": "integer",
             "exclusiveMinimum": true,
             "minimum": 0,
-            "description": "草稿修订号，用于并发控制，运行时必须与当前草稿一致",
+            "description": "草稿修订号，必须是正整数且与当前已保存草稿一致",
             "title": "草稿修订号"
           },
           "inputs": {
@@ -3013,8 +3215,8 @@
               "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
               "title": "输入参数"
             },
-            "description": "输入参数，开始节点的变量声明或本次运行的变量取值",
-            "title": "输入参数"
+            "description": "运行输入，变量名映射到文本、有限数字或布尔值，文本最多 20000 字符",
+            "title": "运行输入"
           }
         },
         "required": [
@@ -3146,7 +3348,7 @@
           "role": {
             "type": "string",
             "title": "成员角色",
-            "description": "成员角色，决定当前用户在工作空间中的读写权限"
+            "description": "成员角色，owner、admin、editor 具有写权限，viewer 仅有读权限"
           }
         },
         "required": [
@@ -3329,8 +3531,8 @@
           },
           "status": {
             "type": "string",
-            "title": "处理状态",
-            "description": "处理状态，具体枚举或含义由对应接口决定"
+            "title": "节点运行状态",
+            "description": "节点运行状态，表示节点执行进度；未执行的节点可能没有结果记录"
           },
           "output": {
             "type": "object",
@@ -3385,8 +3587,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "title": "资源标识",
-            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+            "title": "运行标识",
+            "description": "运行标识，本次工作流执行的唯一标识"
           },
           "workspaceId": {
             "type": "string",
@@ -3439,8 +3641,8 @@
               "failed",
               "cancelled"
             ],
-            "title": "处理状态",
-            "description": "处理状态，具体枚举或含义由对应接口决定"
+            "title": "运行状态",
+            "description": "运行状态，queued 排队中，running 执行中，succeeded 成功，failed 失败，cancelled 已取消"
           },
           "errorCode": {
             "type": "string",

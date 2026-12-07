@@ -104,3 +104,8 @@ Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草�
 ## 外观主题（2026-12-07）
 
 点击品牌旁或工作台／编辑器顶部的太阳、月亮或显示器按钮，可选择浅色、深色或跟随系统；默认跟随系统，浏览器会记住选择。详见 docs/phases/03-ui-upgrade.md。依赖更新后执行 pnpm install --frozen-lockfile，日常启动命令不变。
+
+
+## 第四期模型服务管理（2026-12-07）
+
+工作台新增“模型服务”：管理员可配置连接、测试连接、启停；节点下拉选择模型。已新增 ModelConnection 表和 4 个接口，当前全量 27 个接口、11 张表。升级步骤：pnpm install --frozen-lockfile → pnpm setup:env → pnpm db:migrate；随后由使用者重启一次 API 与 Worker 加载 MODEL_ENCRYPTION_KEY。日常修改连接无需重启。不要更换或提交加密主密钥。详见 docs/phases/04-model-management.md，网页 /development/phase-4；Apifox 增量 /openapi/phase-04.json。

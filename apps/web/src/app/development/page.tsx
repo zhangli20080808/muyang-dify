@@ -15,6 +15,7 @@ const sections = [
   ['progress', '开发过程'],
   ['phase2', '第二期 · 应用与工作流'],
   ['phase3', '第三期 · 工作流执行'],
+  ['phase4', '第四期 · 模型服务'],
   ['ui', '前端 UI 升级'],
 ] as const
 const fieldNotes: Record<string, string> = {
@@ -144,6 +145,7 @@ export default function Development() {
             <Code text={records.uiUpgrade} />
           </section>
         )}
+        {active === 'phase4' && <section><p><a href="/development/phase-4">独立打开模型管理记录 →</a></p><Code text={records.phase4}/></section>}
         {active === 'phase3' && (
           <section>
             <h2>第三期 · 执行引擎与调试</h2>

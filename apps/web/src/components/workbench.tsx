@@ -187,6 +187,7 @@ export default function Workbench({
       </div>
       <span className="sidebar-caption">构建</span>
       <nav aria-label="主导航">
+        {w && <Button variant="ghost" className="w-full justify-start" asChild><a href={`/w/${w}/models`}><Layers/>模型服务</a></Button>}
         <Button variant="secondary" className="nav-active w-full justify-start">
           <LayoutGrid />
           应用工作台

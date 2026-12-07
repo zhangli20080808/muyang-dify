@@ -424,6 +424,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
                 key={node.id}
                 node={node}
                 definition={definition}
+                workspaceId={workspaceId}
                 readonly={!write}
                 change={(updated) =>
                   edit({

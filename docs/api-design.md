@@ -183,3 +183,8 @@ Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草�
 ## UI 升级与接口增量（2026-12-07）
 
 本轮前端统一组件与页面布局，不新增业务 API，不调整 Bearer JWT、ETag/If-Match、revision 或 SSE 协议。Apifox 仍按一期 8、二期 9、三期 6 个端点导入；UI 记录入口 /development#ui。
+
+
+## 四期模型连接接口（2026-12-07）
+
+本期新增 4 个端点，详见 docs/api/phase-04.md 和 /openapi/phase-04.json。所有连接写入及测试需要 owner/admin，成员可列表读取。POST Body 为 name/baseUrl/apiKey/models 及可选 enabled/tokenParameter/disableThinking；PATCH 省略 apiKey 保留旧密钥，停用使用 enabled:false；测试 Body {model} 返回 {ok,model,durationMs,errorCode?}。列表/写入均不返回 apiKey/encryptedKey。三期 GET /workspaces/:workspaceId/models 扩展 legacyConfigured 与 connections，旧 configured/models 保留。测试不是流式业务运行，不保存生成文本。

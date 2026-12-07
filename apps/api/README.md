@@ -115,3 +115,8 @@ Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草�
 ### 前端 UI 升级说明（2026-12-07）
 
 Tailwind CSS 与 shadcn/ui 的改造限定在前端展示层，本轮 API 增量为 0；原模块、认证、草稿并发控制与运行事件契约保持。操作及验收见 ../../docs/phases/03-ui-upgrade.md。
+
+
+## Models 模块（2026-12-07）
+
+models 模块使用 Controller、Service、Zod Pipe、JWT Guard 与显式注入，复用 AppsService 的空间校验并收紧写入为 owner/admin。模型列表对成员开放，管理请求只接受白名单字段。Repository 存取 ModelConnection，响应显式投影，密钥加密列 select:false，主密钥为 MODEL_ENCRYPTION_KEY；API 与 Worker 共用 packages/model-providers 解密和出站策略。四期新增4接口：GET/POST model-connections、PATCH :connectionId、POST :connectionId/test，完整前缀 /api/v1/workspaces/:workspaceId。

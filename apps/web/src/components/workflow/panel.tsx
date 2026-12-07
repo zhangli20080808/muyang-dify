@@ -1,4 +1,6 @@
 'use client'
+import { useEffect, useState } from 'react'
+import { request } from '../../lib/api'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Textarea } from '../ui/textarea'
@@ -15,12 +17,37 @@ export default function Panel({
   definition,
   change,
   readonly,
+  workspaceId,
 }: {
   node: WorkflowNode
   definition: Definition
   change: (node: WorkflowNode) => void
+  workspaceId: string
   readonly: boolean
 }) {
+  const [catalog, setCatalog] = useState<{
+    models: string[]
+    legacyConfigured?: boolean
+    connections: { connectionId: string; connectionName: string; model: string }[]
+  } | null>(null)
+  const [catalogError, setCatalogError] = useState('')
+  const [catalogReload, setCatalogReload] = useState(0)
+  useEffect(() => {
+    let active = true
+    request<typeof catalog>(`/workspaces/${workspaceId}/models`)
+      .then((r) => {
+        if (active) {
+          setCatalog(r)
+          setCatalogError('')
+        }
+      })
+      .catch(() => {
+        if (active) setCatalogError('模型目录加载失败，请点击刷新模型目录重试')
+      })
+    return () => {
+      active = false
+    }
+  }, [workspaceId, catalogReload])
   const options = definition.nodes
     .filter((n) => upstream(definition, node.id).has(n.id))
     .flatMap((n) =>
@@ -156,10 +183,70 @@ export default function Panel({
       )}
       {node.kind === 'llm' && (
         <>
-          {field('模型标识（使用服务端允许的模型）', node.config.model, (model) =>
-            change({ ...node, config: { ...node.config, model } }),
+          <label>
+            模型选择
+            <NativeSelect
+              aria-label="模型选择"
+              value={JSON.stringify([node.config.connectionId ?? '', node.config.model])}
+              onChange={(e) => {
+                const [connectionId, model] = JSON.parse(e.target.value)
+                const { connectionId: old, ...config } = node.config
+                change({
+                  ...node,
+                  config: { ...config, model, ...(connectionId ? { connectionId } : {}) },
+                })
+              }}
+            >
+              <option value={JSON.stringify(['', ''])}>请选择模型</option>
+              {node.config.model &&
+                !catalog?.connections?.some(
+                  (c) =>
+                    c.connectionId === node.config.connectionId && c.model === node.config.model,
+                ) &&
+                (node.config.connectionId || !catalog?.models.includes(node.config.model)) && (
+                  <option
+                    value={JSON.stringify([node.config.connectionId ?? '', node.config.model])}
+                  >
+                    当前配置：{node.config.model}（目录不可用）
+                  </option>
+                )}
+              {(catalog?.legacyConfigured === false ? [] : catalog?.models)?.map((model) => (
+                <option key={'legacy:' + model} value={JSON.stringify(['', model])}>
+                  服务端配置 · {model}
+                </option>
+              ))}
+              {catalog?.connections?.map((c) => (
+                <option
+                  key={c.connectionId + ':' + c.model}
+                  value={JSON.stringify([c.connectionId, c.model])}
+                >
+                  {c.connectionName} · {c.model}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          {catalogError && (
+            <p role="alert" className="error">
+              {catalogError}
+            </p>
           )}
-          <small>可用模型见「测试运行」标签页；密钥由服务端管理。</small>
+          <a
+            className="text-xs text-primary"
+            href={`/w/${workspaceId}/models`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            管理模型服务 ↗
+          </a>
+          <small>密钥由服务端管理，节点只保存连接 ID 和模型标识。</small>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setCatalogReload((v) => v + 1)}
+          >
+            刷新模型目录
+          </Button>
           {field(
             '系统提示词',
             node.config.systemPrompt,

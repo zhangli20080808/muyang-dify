@@ -1,3 +1,4 @@
+import models from '../apps/api/src/models/models.dto.ts'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import auth from '../apps/api/src/auth/dto/auth.schema.ts'
 import apps from '../apps/api/src/apps/apps.dto.ts'
@@ -5,6 +6,12 @@ import workflows from '../apps/api/src/workflows/workflows.dto.ts'
 import runs from '../apps/api/src/runs/runs.dto.ts'
 import protocol from '../packages/workflow-schema/src/index.ts'
 export const phases = [
+  {
+    number: 4,
+    id: 'phase-04',
+    label: '四期 · 模型服务管理',
+    description: '新增模型连接列表、创建、修改及真实连接测试；沿用三期模型目录和运行接口。',
+  },
   {
     number: 1,
     id: 'phase-01',
@@ -32,6 +39,10 @@ const W = 'workspaces/:workspaceId',
   J = R + '/runs'
 // Explicit introduction phase prevents a newly added route from silently falling into an old phase.
 const routes = [
+  [4, 'GET', W + '/model-connections', '模型连接列表'],
+  [4, 'POST', W + '/model-connections', '创建模型连接'],
+  [4, 'PATCH', W + '/model-connections/:connectionId', '修改模型连接'],
+  [4, 'POST', W + '/model-connections/:connectionId/test', '真实连接测试'],
   [1, 'GET', 'health/live', '存活检查'],
   [1, 'GET', 'health/ready', '依赖就绪检查'],
   [1, 'POST', 'auth/login', '登录'],
@@ -57,6 +68,19 @@ const routes = [
   [3, 'GET', J + '/:runId/events', '运行事件流与回放'],
 ]
 const methodDescriptions = {
+  ['GET ' + W + '/model-connections']: ['无', '200：脱敏连接列表'],
+  ['POST ' + W + '/model-connections']: [
+    '{name,baseUrl,apiKey,models,enabled?,tokenParameter?,disableThinking?}',
+    '201：脱敏连接；400：地址或参数错误；503：加密配置缺失',
+  ],
+  ['PATCH ' + W + '/model-connections/:connectionId']: [
+    '可修改连接资料；省略 apiKey 保留原密钥',
+    '200：脱敏连接；404：空间归属不符',
+  ],
+  ['POST ' + W + '/model-connections/:connectionId/test']: [
+    '{model}；发起一次真实模型请求',
+    '200：{ok,model,durationMs,errorCode?}；403：非管理员',
+  ],
   ['GET ' + A]: [
     'search?、archived?、limit?、cursor? 查询参数',
     '200：{data,page:{nextCursor,hasMore},requestId}',
@@ -105,8 +129,11 @@ export function enrichApis(apis) {
       ...api,
       request: methodDescriptions[api.method + ' ' + raw]?.[0] ?? api.request,
       response: methodDescriptions[api.method + ' ' + raw]?.[1] ?? api.response,
-      auth:
-        raw.startsWith('workspaces/') && route[0] >= 2
+      auth: raw.includes('/model-connections')
+        ? api.method === 'GET'
+          ? 'Bearer JWT + 空间成员'
+          : 'Bearer JWT + owner/admin'
+        : raw.startsWith('workspaces/') && route[0] >= 2
           ? api.method === 'GET' || raw.endsWith('/validate')
             ? 'Bearer JWT + 空间成员；viewer 可读取'
             : 'Bearer JWT + owner/admin/editor'
@@ -119,162 +146,206 @@ export function enrichApis(apis) {
   })
 }
 const ref = (name) => ({ $ref: '#/components/schemas/' + name })
-const str = { type: 'string' },
-  integer = { type: 'integer' },
-  date = { type: 'string', format: 'date-time' }
+const str = () => ({ type: 'string' })
+const integer = () => ({ type: 'integer' })
+const date = () => ({ type: 'string', format: 'date-time' })
 const fieldNotes = {
- email: ['邮箱地址', '邮箱地址，去除首尾空白后按邮箱格式校验，最多 254 字符'],
- password: ['登录密码', '登录密码，校验账号凭证，不会出现在响应中'],
- name: ['应用名称', '应用名称，1–60 字符，首尾空白自动去除'],
- description: ['应用描述', '应用描述，最多 500 字符，省略时为空字符串'],
- type: ['应用类型', '应用类型，目前只支持 workflow'],
- id: ['资源标识', '资源标识，由服务端生成或在定义中指定的唯一标识'],
- workspaceId: ['空间标识', '工作空间标识，必须属于当前用户可访问的空间'],
- appId: ['应用标识', '应用标识，必须属于目标工作空间'],
- createdById: ['创建者标识', '创建者标识，发起创建操作的用户 ID'],
- createdAt: ['创建时间', '创建时间，UTC ISO 8601 格式'],
- updatedAt: ['更新时间', '更新时间，UTC ISO 8601 格式'],
- archivedAt: ['归档时间', '归档时间，未归档时为 null'],
- user: ['用户信息', '用户信息，仅包含公开身份字段，不包含密码摘要'],
- accessToken: ['访问令牌', '访问令牌，作为 Bearer JWT 用于后续受保护接口'],
- tokenType: ['令牌类型', '令牌类型，固定为 Bearer'],
- expiresIn: ['有效秒数', '有效秒数，新签发令牌有效期为 31536000 秒（365 天）'],
- role: ['成员角色', '成员角色，决定当前用户在工作空间中的读写权限'],
- error: ['错误信息', '错误信息，包含业务错误码和可读说明'],
- code: ['错误代码', '错误代码，用于识别失败原因或校验问题'],
- message: ['错误说明', '错误说明，描述失败原因或校验结果'],
- requestId: ['请求标识', '请求标识，用于关联本次请求与服务端日志'],
- schemaVersion: ['协议版本', '协议版本，目前固定为 1'],
- definition: ['流程定义', '流程定义，包含节点与连线；图语义由服务端进一步校验'],
- revision: ['草稿修订号', '草稿修订号，用于并发控制，运行时必须与当前草稿一致'],
- inputs: ['输入参数', '输入参数，开始节点的变量声明或本次运行的变量取值'],
- nodes: ['流程节点', '流程节点，最多 200 个节点，按 kind 指定节点类型与配置'],
- edges: ['流程连线', '流程连线，最多 1000 条，指定源节点、目标节点及端口'],
- label: ['节点名称', '节点名称，画布中展示的标题，最多 100 字符'],
- position: ['画布位置', '画布位置，节点在画布中的横纵坐标'],
- x: ['横向坐标', '横向坐标，必须是有限数值'],
- y: ['纵向坐标', '纵向坐标，必须是有限数值'],
- kind: ['节点类型', '节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点'],
- config: ['节点配置', '节点配置，字段由节点类型决定'],
- outputs: ['输出字段', '输出字段，声明结束节点输出的名称、类型和变量引用'],
- model: ['模型标识', '模型标识，必须匹配服务端配置的可用模型'],
- systemPrompt: ['系统提示词', '系统提示词，支持上游变量模板，最多 20000 字符'],
- userPrompt: ['用户提示词', '用户提示词，支持上游变量模板，最多 20000 字符'],
- temperature: ['采样温度', '采样温度，范围 0–2，影响模型生成的随机性'],
- url: ['请求地址', '请求地址，HTTP 节点的目标 URL，执行可用性以服务端支持范围为准'],
- method: ['请求方法', '请求方法，GET、POST、PUT、PATCH 或 DELETE'],
- headers: ['请求头部', '请求头部，键值映射，每项值最多 4000 字符'],
- body: ['请求内容', '请求内容，HTTP 请求体模板，最多 20000 字符'],
- ref: ['变量引用', '变量引用，包含上游节点标识和输出字段，可为空'],
- nodeId: ['节点标识', '节点标识，对应工作流中的节点 ID'],
- field: ['变量字段', '变量字段，被引用的上游节点输出字段名'],
- required: ['是否必填', '是否必填，声明输入变量是否必须提供'],
- operator: ['比较运算符', '比较运算符，支持相等、不等、大小比较或包含判断'],
- value: ['比较数值', '比较数值，字符串、有限数字或布尔值，须匹配引用变量类型'],
- knowledgeBaseId: ['知识库标识', '知识库标识，指定检索的知识库；执行可用性以服务端为准'],
- query: ['检索内容', '检索内容，支持上游变量模板'],
- topK: ['召回数量', '召回数量，1–100 之间的整数'],
- source: ['源节点标识', '源节点标识，连线起点对应的节点 ID'],
- target: ['目标节点标识', '目标节点标识，连线终点对应的节点 ID'],
- sourceHandle: ['源端口标识', '源端口标识，普通节点为 out，条件节点为 true 或 false'],
- targetHandle: ['目标端口标识', '目标端口标识，目前固定为 in'],
- level: ['问题级别', '问题级别，error 表示错误，info 表示提示'],
- edgeId: ['连线标识', '连线标识，出现校验问题的连线 ID，可省略'],
- path: ['字段路径', '字段路径，定位出现校验问题的字段，可省略'],
- runId: ['运行标识', '运行标识，本条节点结果所属的运行 ID'],
- status: ['处理状态', '处理状态，具体枚举或含义由对应接口决定'],
- output: ['输出结果', '输出结果，未产生输出时为 null，键值由节点或流程定义决定'],
- usage: ['令牌用量', '令牌用量，模型提供方返回的输入、输出等 Token 统计，可为空'],
- errorCode: ['失败代码', '失败代码，没有错误时为 null'],
- startedAt: ['开始时间', '开始时间，尚未开始时为 null'],
- finishedAt: ['结束时间', '结束时间，尚未结束时为 null'],
- cancelRequested: ['取消标记', '取消标记，是否已收到取消请求'],
- lastSequence: ['事件序号', '事件序号，本次运行已持久化的最新事件序号'],
- workerId: ['执行器标识', '执行器标识，负责本次运行的 Worker，可为空'],
- leaseExpiresAt: ['租约到期时间', '租约到期时间，执行器租约的失效时间，可为空'],
- data: ['业务数据', '业务数据，响应的主体内容'],
- services: ['依赖状态', '依赖状态，列出数据库、向量库和 Worker 的就绪情况'],
- postgres: ['数据库状态', '数据库状态，true 表示 PostgreSQL 就绪'],
- qdrant: ['向量库状态', '向量库状态，true 表示 Qdrant 就绪'],
- worker: ['后台状态', '后台状态，true 表示存在有效的 Worker 心跳'],
- valid: ['是否有效', '是否有效，工作流是否通过服务端图语义校验'],
- issues: ['校验问题', '校验问题，错误与提示的列表'],
- configured: ['是否已配置', '是否已配置，服务端是否具有可用的模型连接配置'],
- models: ['可用模型', '可用模型，服务端配置的模型标识列表'],
- page: ['分页信息', '分页信息，包含是否还有下一页及下一页游标'],
- nextCursor: ['后续游标', '后续游标，下一页查询使用，没有下一页时为 null'],
- hasMore: ['是否有后页', '是否有后页，true 表示可以继续分页'],
- search: ['搜索关键词', '搜索关键词，对应用名称进行过滤，最多 60 字符'],
- archived: ['归档筛选', '归档筛选，true 查询已归档应用，false 查询正常应用'],
- limit: ['每页数量', '每页数量，1–100 之间的整数，默认为 20'],
- cursor: ['分页游标', '分页游标，使用上一页响应返回的 nextCursor'],
- after: ['回放游标', '回放游标，仅接收此序号之后的运行事件，默认从 0 开始'],
+  legacyConfigured: ['旧配置状态', '服务端环境模型密钥是否就绪'],
+  connections: ['连接目录', '已启用的工作空间模型连接及模型标识'],
+  connectionName: ['连接名称', '用于节点模型选择的连接显示名称'],
+  keyConfigured: ['凭据状态', '是否已保存模型凭据'],
+  keyMask: ['密钥掩码', '固定掩码，不暴露密钥长度或尾号'],
+  durationMs: ['调用耗时', '连接测试耗时，单位毫秒'],
+  ok: ['测试结果', '真实模型测试是否成功'],
+  errorCode: ['失败代码', '脱敏错误代码，不含供应商正文'],
+  connectionId: ['连接标识', '所属工作空间的模型连接 ID'],
+  baseUrl: ['服务地址', '管理员配置的允许域名 HTTPS 地址'],
+  apiKey: ['模型密钥', '仅写入，加密存储，不返回明文'],
+  enabled: ['启用状态', '是否允许节点运行使用此连接'],
+  tokenParameter: ['令牌参数', '供应商支持的 Token 参数名'],
+  disableThinking: ['思考参数', '是否发送禁用思考参数'],
+  email: ['邮箱地址', '邮箱地址，去除首尾空白后按邮箱格式校验，最多 254 字符'],
+  password: ['登录密码', '登录密码，校验账号凭证，不会出现在响应中'],
+  name: ['应用名称', '应用名称，1–60 字符，首尾空白自动去除'],
+  description: ['应用描述', '应用描述，最多 500 字符，省略时为空字符串'],
+  type: ['应用类型', '应用类型，目前只支持 workflow'],
+  id: ['资源标识', '资源标识，由服务端生成或在定义中指定的唯一标识'],
+  workspaceId: ['空间标识', '工作空间标识，必须属于当前用户可访问的空间'],
+  appId: ['应用标识', '应用标识，必须属于目标工作空间'],
+  createdById: ['创建者标识', '创建者标识，发起创建操作的用户 ID'],
+  createdAt: ['创建时间', '创建时间，UTC ISO 8601 格式'],
+  updatedAt: ['更新时间', '更新时间，UTC ISO 8601 格式'],
+  archivedAt: ['归档时间', '归档时间，未归档时为 null'],
+  user: ['用户信息', '用户信息，仅包含公开身份字段，不包含密码摘要'],
+  accessToken: ['访问令牌', '访问令牌，作为 Bearer JWT 用于后续受保护接口'],
+  tokenType: ['令牌类型', '令牌类型，固定为 Bearer'],
+  expiresIn: ['有效秒数', '有效秒数，新签发令牌有效期为 31536000 秒（365 天）'],
+  role: ['成员角色', '成员角色，owner、admin、editor 具有写权限，viewer 仅有读权限'],
+  error: ['错误信息', '错误信息，包含业务错误码和可读说明'],
+  code: ['错误代码', '错误代码，用于识别失败原因或校验问题'],
+  message: ['错误说明', '错误说明，描述失败原因或校验结果'],
+  requestId: ['请求标识', '请求标识，用于关联本次请求与服务端日志'],
+  schemaVersion: ['协议版本', '协议版本，目前固定为 1'],
+  definition: ['流程定义', '流程定义，包含节点与连线；图语义由服务端进一步校验'],
+  revision: ['草稿修订号', '草稿修订号，用于并发控制，运行时必须与当前草稿一致'],
+  inputs: ['输入参数', '输入参数，开始节点的变量声明或本次运行的变量取值'],
+  nodes: ['流程节点', '流程节点，最多 200 个节点，按 kind 指定节点类型与配置'],
+  edges: ['流程连线', '流程连线，最多 1000 条，指定源节点、目标节点及端口'],
+  label: ['节点名称', '节点名称，画布中展示的标题，最多 100 字符'],
+  position: ['画布位置', '画布位置，节点在画布中的横纵坐标'],
+  x: ['横向坐标', '横向坐标，必须是有限数值'],
+  y: ['纵向坐标', '纵向坐标，必须是有限数值'],
+  kind: ['节点类型', '节点类型，区分开始、大模型、HTTP、条件、知识检索和结束节点'],
+  config: ['节点配置', '节点配置，字段由节点类型决定'],
+  outputs: ['输出字段', '输出字段，声明结束节点输出的名称、类型和变量引用'],
+  model: ['模型标识', '模型标识，必须匹配服务端配置的可用模型'],
+  systemPrompt: ['系统提示词', '系统提示词，支持上游变量模板，最多 20000 字符'],
+  userPrompt: ['用户提示词', '用户提示词，支持上游变量模板，最多 20000 字符'],
+  temperature: ['采样温度', '采样温度，范围 0–2，影响模型生成的随机性'],
+  url: ['请求地址', '请求地址，HTTP 节点的目标 URL，执行可用性以服务端支持范围为准'],
+  method: ['请求方法', '请求方法，GET、POST、PUT、PATCH 或 DELETE'],
+  headers: ['请求头部', '请求头部，键值映射，每项值最多 4000 字符'],
+  body: ['请求内容', '请求内容，HTTP 请求体模板，最多 20000 字符'],
+  ref: ['变量引用', '变量引用，包含上游节点标识和输出字段，可为空'],
+  nodeId: ['节点标识', '节点标识，对应工作流中的节点 ID'],
+  field: ['变量字段', '变量字段，被引用的上游节点输出字段名'],
+  required: ['是否必填', '是否必填，声明输入变量是否必须提供'],
+  operator: ['比较运算符', '比较运算符，支持相等、不等、大小比较或包含判断'],
+  value: ['比较数值', '比较数值，字符串、有限数字或布尔值，须匹配引用变量类型'],
+  knowledgeBaseId: ['知识库标识', '知识库标识，指定检索的知识库；执行可用性以服务端为准'],
+  query: ['检索内容', '检索内容，支持上游变量模板'],
+  topK: ['召回数量', '召回数量，1–100 之间的整数'],
+  source: ['源节点标识', '源节点标识，连线起点对应的节点 ID'],
+  target: ['目标节点标识', '目标节点标识，连线终点对应的节点 ID'],
+  sourceHandle: ['源端口标识', '源端口标识，普通节点为 out，条件节点为 true 或 false'],
+  targetHandle: ['目标端口标识', '目标端口标识，目前固定为 in'],
+  level: ['问题级别', '问题级别，error 表示错误，info 表示提示'],
+  edgeId: ['连线标识', '连线标识，出现校验问题的连线 ID，可省略'],
+  path: ['字段路径', '字段路径，定位出现校验问题的字段，可省略'],
+  runId: ['运行标识', '运行标识，本条节点结果所属的运行 ID'],
+  status: ['处理状态', '处理状态，具体枚举或含义由对应接口决定'],
+  output: ['输出结果', '输出结果，未产生输出时为 null，键值由节点或流程定义决定'],
+  usage: ['令牌用量', '令牌用量，模型提供方返回的输入、输出等 Token 统计，可为空'],
+  errorCode: ['失败代码', '失败代码，没有错误时为 null'],
+  startedAt: ['开始时间', '开始时间，尚未开始时为 null'],
+  finishedAt: ['结束时间', '结束时间，尚未结束时为 null'],
+  cancelRequested: ['取消标记', '取消标记，是否已收到取消请求'],
+  lastSequence: ['事件序号', '事件序号，本次运行已持久化的最新事件序号'],
+  workerId: ['执行器标识', '执行器标识，负责本次运行的 Worker，可为空'],
+  leaseExpiresAt: ['租约到期时间', '租约到期时间，执行器租约的失效时间，可为空'],
+  data: ['业务数据', '业务数据，响应的主体内容'],
+  services: ['依赖状态', '依赖状态，列出数据库、向量库和 Worker 的就绪情况'],
+  postgres: ['数据库状态', '数据库状态，true 表示 PostgreSQL 就绪'],
+  qdrant: ['向量库状态', '向量库状态，true 表示 Qdrant 就绪'],
+  worker: ['后台状态', '后台状态，true 表示存在有效的 Worker 心跳'],
+  valid: ['是否有效', '是否有效，工作流是否通过服务端图语义校验'],
+  issues: ['校验问题', '校验问题，错误与提示的列表'],
+  configured: ['是否已配置', '是否已配置，服务端是否具有可用的模型连接配置'],
+  models: ['可用模型', '可用模型，服务端配置的模型标识列表'],
+  page: ['分页信息', '分页信息，包含是否还有下一页及下一页游标'],
+  nextCursor: ['后续游标', '后续游标，下一页查询使用，没有下一页时为 null'],
+  hasMore: ['是否有后页', '是否有后页，true 表示可以继续分页'],
+  search: ['搜索关键词', '搜索关键词，对应用名称进行过滤，最多 60 字符'],
+  archived: ['归档筛选', '归档筛选，true 查询已归档应用，false 查询正常应用'],
+  limit: ['每页数量', '每页数量，1–100 之间的整数，默认为 20'],
+  cursor: ['分页游标', '分页游标，使用上一页响应返回的 nextCursor'],
+  after: ['回放游标', '回放游标，仅接收此序号之后的运行事件，默认从 0 开始'],
 }
 const schemaNotes = {
- Login: ['登录请求', '邮箱 + 密码登录，成功后返回访问令牌'],
- Register: ['注册请求', '注册账号并创建个人工作空间，成功后自动登录'],
- CreateApp: ['创建应用请求', '在指定工作空间创建工作流应用及初始草稿'],
- UpdateApp: ['更新应用请求', '修改应用名称或描述，不修改工作流草稿'],
- DraftSave: ['保存草稿请求', '保存指定版本的流程定义，需同时提供 If-Match'],
- Definition: ['工作流定义', '工作流的节点与连线结构，业务图约束由服务端继续校验'],
- RunInput: ['运行请求', '按最新草稿修订号创建运行，并传入开始节点的变量值'],
- Error: ['错误响应', '统一错误响应，包含错误代码、说明和请求标识'],
- User: ['用户信息', '当前用户的公开身份信息，不包含密码及密码摘要'],
- AuthResult: ['认证结果', '登录或注册成功后的用户信息与访问令牌'],
- Workspace: ['工作空间', '用户可访问的工作空间及其成员角色'],
- App: ['应用信息', '工作流应用的基本资料、所属空间和创建归档时间'],
- Draft: ['工作流草稿', '保存的工作流定义、协议版本和修订号'],
- Issue: ['校验问题', '工作流图语义校验发现的错误或提示'],
- NodeRun: ['节点运行结果', '单个节点的执行状态、输出、错误和用量'],
- Run: ['运行记录', '工作流执行快照、状态、输出及执行器租约信息'],
- ListApps: ['应用列表参数', '应用列表的搜索、归档筛选与游标分页参数'],
- EventCursor: ['事件回放参数', '运行事件流的回放起点参数'],
+  CreateConnection: ['创建模型连接', '创建工作空间连接，密钥仅写入'],
+  UpdateConnection: ['修改模型连接', '省略密钥保留原值，可启停连接'],
+  TestConnection: ['连接测试请求', '实际调用所选模型一次'],
+  Login: ['登录请求', '邮箱 + 密码登录，成功后返回访问令牌'],
+  Register: ['注册请求', '注册账号并创建个人工作空间，成功后自动登录'],
+  CreateApp: ['创建应用请求', '在指定工作空间创建工作流应用及初始草稿'],
+  UpdateApp: ['更新应用请求', '修改应用名称或描述，不修改工作流草稿'],
+  DraftSave: ['保存草稿请求', '保存指定版本的流程定义，需同时提供 If-Match'],
+  Definition: ['工作流定义', '工作流的节点与连线结构，业务图约束由服务端继续校验'],
+  RunInput: ['运行请求', '按最新草稿修订号创建运行，并传入开始节点的变量值'],
+  Error: ['错误响应', '统一错误响应，包含错误代码、说明和请求标识'],
+  User: ['用户信息', '当前用户的公开身份信息，不包含密码及密码摘要'],
+  AuthResult: ['认证结果', '登录或注册成功后的用户信息与访问令牌'],
+  Workspace: ['工作空间', '用户可访问的工作空间及其成员角色'],
+  App: ['应用信息', '工作流应用的基本资料、所属空间和创建归档时间'],
+  Draft: ['工作流草稿', '保存的工作流定义、协议版本和修订号'],
+  Issue: ['校验问题', '工作流图语义校验发现的错误或提示'],
+  NodeRun: ['节点运行结果', '单个节点的执行状态、输出、错误和用量'],
+  Run: ['运行记录', '工作流执行快照、状态、输出及执行器租约信息'],
+  ListApps: ['应用列表参数', '应用列表的搜索、归档筛选与游标分页参数'],
+  EventCursor: ['事件回放参数', '运行事件流的回放起点参数'],
 }
 // Qualified overrides cover short/ambiguous labels that cannot be safely derived by truncation.
 const fieldOverrides = {
- 'Login.password': ['登录密码', '登录密码，1–256 字符'],
- 'Register.password': ['注册密码', '注册密码，12–128 字符'],
- 'Register.name': ['用户昵称', '用户昵称，2–40 字符，首尾空白自动去除'],
- 'Definition.name': ['变量名称', '变量名称，最多 100 字符，按变量命名约束校验'],
- 'Definition.type': ['变量类型', '变量类型，text、number 或 boolean'],
- 'Definition.id': ['元素标识', '元素标识，节点或连线的唯一 ID，1–100 字符'],
- 'DraftSave.name': ['变量名称', '变量名称，最多 100 字符，按变量命名约束校验'],
- 'DraftSave.type': ['变量类型', '变量类型，text、number 或 boolean'],
- 'DraftSave.id': ['元素标识', '元素标识，节点或连线的唯一 ID，1–100 字符'],
+  'Login.password': ['登录密码', '登录密码，1–256 字符'],
+  'Register.password': ['注册密码', '注册密码，12–128 字符'],
+  'Register.name': ['用户昵称', '用户昵称，2–40 字符，首尾空白自动去除'],
+  'Definition.name': ['变量名称', '变量名称，最多 100 字符，按变量命名约束校验'],
+  'Definition.type': ['变量类型', '变量类型，text、number 或 boolean'],
+  'Definition.id': ['元素标识', '元素标识，节点或连线的唯一 ID，1–100 字符'],
+  'DraftSave.name': ['变量名称', '变量名称，最多 100 字符，按变量命名约束校验'],
+  'DraftSave.type': ['变量类型', '变量类型，text、number 或 boolean'],
+  'DraftSave.id': ['元素标识', '元素标识，节点或连线的唯一 ID，1–100 字符'],
 }
 const documented = (schema, title, description) => ({
- ...(schema.$ref ? { allOf: [schema] } : schema), title, description,
+  ...(schema.$ref ? { allOf: [schema] } : schema),
+  title,
+  description,
 })
 const obj = (properties, required = Object.keys(properties)) => ({
- type: 'object',
- properties: Object.fromEntries(Object.entries(properties).map(([name, schema]) => {
-  const note = fieldNotes[name]
-  if (!note) throw new Error('Missing response field documentation: ' + name)
-  return [name, documented(schema, schema.title ?? note[0], schema.description ?? note[1])]
- })), required,
+  type: 'object',
+  properties: Object.fromEntries(
+    Object.entries(properties).map(([name, schema]) => {
+      const note = fieldNotes[name]
+      if (!note) throw new Error('Missing response field documentation: ' + name)
+      return [name, documented(schema, schema.title ?? note[0], schema.description ?? note[1])]
+    }),
+  ),
+  required,
 })
 const array = (items) => ({ type: 'array', items })
 function addSchemaMetadata(schema, note, modelName) {
- if (!schema || typeof schema !== 'object' || Array.isArray(schema) || schema.$ref) return schema
- schema.description ||= note[1]
- if (!schema.title) {
-  const candidate = schema.description.split(/[，：；]/u)[0].trim().slice(0, 8)
-  schema.title = candidate.length >= 2 && /^[\p{Script=Han}]{2,8}$/u.test(candidate) ? candidate : note[0]
- }
- for (const [key, child] of Object.entries(schema.properties ?? {})) {
-  const fieldNote = fieldOverrides[`${modelName}.${key}`] ?? fieldNotes[key]
-  if (!fieldNote) throw new Error(`Missing request field documentation: ${modelName}.${key}`)
-  addSchemaMetadata(child, fieldNote, modelName)
- }
- if (schema.items) addSchemaMetadata(schema.items, [note[0].slice(0, 6) + '条目', note[1] + '；此处定义列表元素结构'], modelName)
- if (typeof schema.additionalProperties === 'object') addSchemaMetadata(schema.additionalProperties, ['映射数值', note[1] + '；此处定义动态键对应的值'], modelName)
- for (const kind of ['anyOf', 'oneOf', 'allOf']) for (const child of schema[kind] ?? []) addSchemaMetadata(child, note, modelName)
- return schema
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema) || schema.$ref) return schema
+  schema.description ||= note[1]
+  if (!schema.title) {
+    const candidate = schema.description
+      .split(/[，：；]/u)[0]
+      .trim()
+      .slice(0, 8)
+    schema.title =
+      candidate.length >= 2 && /^[\p{Script=Han}]{2,8}$/u.test(candidate) ? candidate : note[0]
+  }
+  for (const [key, child] of Object.entries(schema.properties ?? {})) {
+    const fieldNote = fieldOverrides[`${modelName}.${key}`] ?? fieldNotes[key]
+    if (!fieldNote) throw new Error(`Missing request field documentation: ${modelName}.${key}`)
+    addSchemaMetadata(child, fieldNote, modelName)
+    if (fieldOverrides[`${modelName}.${key}`] && !child.$ref) child.title = fieldNote[0]
+  }
+  if (schema.items)
+    addSchemaMetadata(
+      schema.items,
+      [note[0].slice(0, 6) + '条目', note[1] + '；此处定义列表元素结构'],
+      modelName,
+    )
+  if (typeof schema.additionalProperties === 'object')
+    addSchemaMetadata(
+      schema.additionalProperties,
+      ['映射数值', note[1] + '；此处定义动态键对应的值'],
+      modelName,
+    )
+  for (const kind of ['anyOf', 'oneOf', 'allOf'])
+    for (const child of schema[kind] ?? []) addSchemaMetadata(child, note, modelName)
+  return schema
 }
-const converted = (schema, name) => addSchemaMetadata(
- zodToJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none', effectStrategy: 'input' }), schemaNotes[name], name,
-)
+const converted = (schema, name) =>
+  addSchemaMetadata(
+    zodToJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none', effectStrategy: 'input' }),
+    schemaNotes[name],
+    name,
+  )
 const bodySources = {
+  CreateConnection: models.createConnectionSchema,
+  UpdateConnection: models.updateConnectionSchema,
+  TestConnection: models.testConnectionSchema,
   Login: auth.loginSchema,
   Register: auth.registerSchema,
   CreateApp: apps.createAppSchema,
@@ -287,81 +358,100 @@ const components = {
   ...Object.fromEntries(
     Object.entries(bodySources).map(([key, schema]) => [key, converted(schema, key)]),
   ),
-  Error: obj({ error: obj({ code: str, message: str }), requestId: str }),
-  User: obj({ id: documented(str, '用户标识', '用户标识，账号的唯一 ID'), email: { type: 'string', format: 'email' }, name: documented(str, '用户昵称', '用户昵称，账号的显示名称') }),
+  Error: obj({ error: obj({ code: str(), message: str() }), requestId: str() }),
+  User: obj({
+    id: documented(str(), '用户标识', '用户标识，账号的唯一 ID'),
+    email: { type: 'string', format: 'email' },
+    name: documented(str(), '用户昵称', '用户昵称，账号的显示名称'),
+  }),
   AuthResult: obj({
     user: ref('User'),
-    accessToken: str,
+    accessToken: str(),
     tokenType: { type: 'string', enum: ['Bearer'] },
-    expiresIn: integer,
+    expiresIn: integer(),
   }),
-  Workspace: obj({ id: documented(str, '空间标识', '空间标识，工作空间的唯一 ID'), name: documented(str, '空间名称', '空间名称，工作空间的显示名称'), role: str }),
+  Workspace: obj({
+    id: documented(str(), '空间标识', '空间标识，工作空间的唯一 ID'),
+    name: documented(str(), '空间名称', '空间名称，工作空间的显示名称'),
+    role: str(),
+  }),
   App: obj({
-    id: documented(str, '应用标识', '应用标识，应用的唯一 ID'),
-    workspaceId: str,
-    name: str,
-    description: str,
+    id: documented(str(), '应用标识', '应用标识，应用的唯一 ID'),
+    workspaceId: str(),
+    name: str(),
+    description: str(),
     type: { type: 'string', enum: ['workflow'] },
-    createdById: str,
-    createdAt: date,
-    updatedAt: date,
-    archivedAt: { ...date, nullable: true },
+    createdById: str(),
+    createdAt: date(),
+    updatedAt: date(),
+    archivedAt: { ...date(), nullable: true },
   }),
   Draft: obj({
     definition: ref('Definition'),
     schemaVersion: { type: 'integer', enum: [1] },
-    revision: integer,
-    updatedAt: date,
+    revision: integer(),
+    updatedAt: date(),
   }),
   Issue: obj(
     {
       level: { type: 'string', enum: ['error', 'info'] },
-      code: str,
-      message: str,
-      nodeId: str,
-      edgeId: str,
-      path: str,
+      code: str(),
+      message: str(),
+      nodeId: str(),
+      edgeId: str(),
+      path: str(),
     },
     ['level', 'code', 'message'],
   ),
   NodeRun: obj({
-    runId: str,
-    nodeId: str,
-    status: str,
+    runId: str(),
+    nodeId: str(),
+    status: documented(
+      str(),
+      '节点运行状态',
+      '节点运行状态，表示节点执行进度；未执行的节点可能没有结果记录',
+    ),
     output: { type: 'object', nullable: true, additionalProperties: true },
     usage: { type: 'object', nullable: true, additionalProperties: true },
-    errorCode: { ...str, nullable: true },
-    startedAt: { ...date, nullable: true },
-    finishedAt: { ...date, nullable: true },
+    errorCode: { ...str(), nullable: true },
+    startedAt: { ...date(), nullable: true },
+    finishedAt: { ...date(), nullable: true },
   }),
   Run: obj({
-    id: str,
-    workspaceId: str,
-    appId: str,
-    createdById: str,
-    revision: integer,
+    id: documented(str(), '运行标识', '运行标识，本次工作流执行的唯一标识'),
+    workspaceId: str(),
+    appId: str(),
+    createdById: str(),
+    revision: integer(),
     definition: ref('Definition'),
     inputs: { type: 'object', additionalProperties: true },
     output: { type: 'object', additionalProperties: true, nullable: true },
-    status: { type: 'string', enum: ['queued', 'running', 'succeeded', 'failed', 'cancelled'] },
-    errorCode: { ...str, nullable: true },
+    status: documented(
+      { type: 'string', enum: ['queued', 'running', 'succeeded', 'failed', 'cancelled'] },
+      '运行状态',
+      '运行状态，queued 排队中，running 执行中，succeeded 成功，failed 失败，cancelled 已取消',
+    ),
+    errorCode: { ...str(), nullable: true },
     cancelRequested: { type: 'boolean' },
-    lastSequence: integer,
-    workerId: { ...str, nullable: true },
-    leaseExpiresAt: { ...date, nullable: true },
-    createdAt: date,
-    startedAt: { ...date, nullable: true },
-    finishedAt: { ...date, nullable: true },
+    lastSequence: integer(),
+    workerId: { ...str(), nullable: true },
+    leaseExpiresAt: { ...date(), nullable: true },
+    createdAt: date(),
+    startedAt: { ...date(), nullable: true },
+    finishedAt: { ...date(), nullable: true },
   }),
 }
 for (const [name, schema] of Object.entries(components)) {
- const note = schemaNotes[name]
- if (!note) throw new Error('Missing model documentation: ' + name)
- schema.title = note[0]
- schema.description = note[1]
- addSchemaMetadata(schema, note, name)
+  const note = schemaNotes[name]
+  if (!note) throw new Error('Missing model documentation: ' + name)
+  schema.title = note[0]
+  schema.description = note[1]
+  addSchemaMetadata(schema, note, name)
 }
 const bodies = {
+  ['POST ' + W + '/model-connections']: 'CreateConnection',
+  ['PATCH ' + W + '/model-connections/:connectionId']: 'UpdateConnection',
+  ['POST ' + W + '/model-connections/:connectionId/test']: 'TestConnection',
   'POST auth/login': 'Login',
   'POST auth/register': 'Register',
   ['POST ' + A]: 'CreateApp',
@@ -371,9 +461,59 @@ const bodies = {
   ['POST ' + J]: 'RunInput',
 }
 const successData = {
-  'GET health/live': obj({ status: str }),
+  ['GET ' + W + '/model-connections']: array(
+    obj({
+      id: str(),
+      workspaceId: str(),
+      name: str(),
+      baseUrl: str(),
+      models: array(str()),
+      enabled: { type: 'boolean' },
+      keyConfigured: { type: 'boolean' },
+      keyMask: str(),
+      tokenParameter: str(),
+      disableThinking: { type: 'boolean' },
+      createdAt: date(),
+      updatedAt: date(),
+    }),
+  ),
+  ['POST ' + W + '/model-connections']: obj({
+    id: str(),
+    workspaceId: str(),
+    name: str(),
+    baseUrl: str(),
+    models: array(str()),
+    enabled: { type: 'boolean' },
+    keyConfigured: { type: 'boolean' },
+    keyMask: str(),
+    tokenParameter: str(),
+    disableThinking: { type: 'boolean' },
+    createdAt: date(),
+    updatedAt: date(),
+  }),
+  ['PATCH ' + W + '/model-connections/:connectionId']: obj({
+    id: str(),
+    workspaceId: str(),
+    name: str(),
+    baseUrl: str(),
+    models: array(str()),
+    enabled: { type: 'boolean' },
+    keyConfigured: { type: 'boolean' },
+    keyMask: str(),
+    tokenParameter: str(),
+    disableThinking: { type: 'boolean' },
+    createdAt: date(),
+    updatedAt: date(),
+  }),
+  ['POST ' + W + '/model-connections/:connectionId/test']: obj(
+    { ok: { type: 'boolean' }, model: str(), durationMs: integer(), errorCode: str() },
+    ['ok', 'model', 'durationMs'],
+  ),
+  'GET health/live': obj({
+    status: documented(str(), '存活状态', '存活状态，服务正常响应时为 alive'),
+  }),
   'GET health/ready': obj({
-    status: str,
+    status: documented(str(), '就绪状态', '就绪状态，全部依赖就绪时为 ready，否则为 degraded'),
     services: obj({
       postgres: { type: 'boolean' },
       qdrant: { type: 'boolean' },
@@ -395,17 +535,22 @@ const successData = {
     valid: { type: 'boolean' },
     issues: array(ref('Issue')),
   }),
-  ['GET ' + W + '/models']: obj({ configured: { type: 'boolean' }, models: array(str) }),
+  ['GET ' + W + '/models']: obj({
+    configured: { type: 'boolean' },
+    legacyConfigured: { type: 'boolean' },
+    models: array(str()),
+    connections: array(obj({ connectionId: str(), connectionName: str(), model: str() })),
+  }),
   ['POST ' + J]: ref('Run'),
   ['GET ' + J]: array(
     obj({
-      id: str,
-      status: str,
-      errorCode: { ...str, nullable: true },
-      revision: integer,
-      createdAt: date,
-      startedAt: { ...date, nullable: true },
-      finishedAt: { ...date, nullable: true },
+      id: str(),
+      status: str(),
+      errorCode: { ...str(), nullable: true },
+      revision: integer(),
+      createdAt: date(),
+      startedAt: { ...date(), nullable: true },
+      finishedAt: { ...date(), nullable: true },
     }),
   ),
   ['GET ' + J + '/:runId']: { allOf: [ref('Run'), obj({ nodes: array(ref('NodeRun')) })] },
@@ -431,11 +576,16 @@ function queryParameters(schema, name) {
     in: 'query',
     required: (convertedSchema.required ?? []).includes(name),
     schema: value,
+    description: value.description,
   }))
 }
 function successCode(method, path) {
   if (method === 'DELETE' || path === 'auth/logout') return '204'
-  if (method === 'POST' && (path === A || path === 'auth/register')) return '201'
+  if (
+    method === 'POST' &&
+    (path === A || path === 'auth/register' || path === W + '/model-connections')
+  )
+    return '201'
   if (method === 'POST' && path === J) return '202'
   return '200'
 }
@@ -448,36 +598,39 @@ function operation(api) {
     name,
     in: 'path',
     required: true,
-    schema: str,
-    description: '用实际资源 ID 替换，不能填冒号或大括号',
+    schema: { type: 'string', default: `{{${name}}}` },
+    example: `{{${name}}}`,
+    description: `导入 Apifox 后自动读取环境变量 {{${name}}}；未配置该变量时再用实际资源 ID 替换`,
   }))
-  if (api.method === 'GET' && path === A) parameters.push(...queryParameters(apps.listAppsSchema, 'ListApps'))
-  if (path.endsWith('/events')) parameters.push(...queryParameters(runs.eventCursorSchema, 'EventCursor'))
+  if (api.method === 'GET' && path === A)
+    parameters.push(...queryParameters(apps.listAppsSchema, 'ListApps'))
+  if (path.endsWith('/events'))
+    parameters.push(...queryParameters(runs.eventCursorSchema, 'EventCursor'))
   if (api.method === 'PUT' && path === D)
     parameters.push({
       name: 'If-Match',
       in: 'header',
       required: true,
-      schema: str,
+      schema: str(),
       example: '"1"',
       description: '将读取草稿响应中的 ETag 原样带入，包含双引号；缺少 428，过期 412',
     })
   let responseSchema = obj({
     data: successData[key] ?? { type: 'object', additionalProperties: true },
-    requestId: str,
+    requestId: str(),
   })
   if (api.method === 'GET' && path === A)
     responseSchema = obj({
       data: array(ref('App')),
-      page: obj({ nextCursor: { ...str, nullable: true }, hasMore: { type: 'boolean' } }),
-      requestId: str,
+      page: obj({ nextCursor: { ...str(), nullable: true }, hasMore: { type: 'boolean' } }),
+      requestId: str(),
     })
   let success = { description: code === '204' ? '成功，无响应体' : '成功；' + api.response }
   if (code !== '204')
     success.content = path.endsWith('/events')
       ? {
           'text/event-stream': {
-            schema: str,
+            schema: str(),
             example:
               'id: 1\nevent: node\ndata: {"nodeId":"start","status":"running"}\n\nevent: complete\ndata: {"status":"succeeded","errorCode":null}\n\n',
           },
@@ -485,7 +638,7 @@ function operation(api) {
       : { 'application/json': { schema: responseSchema } }
   if (path === D)
     success.headers = {
-      ETag: { description: '修订号，原样传入下次保存的 If-Match', schema: str, example: '"1"' },
+      ETag: { description: '修订号，原样传入下次保存的 If-Match', schema: str(), example: '"1"' },
     }
   const errorCodes = new Set(['400', ...(!isPublic ? ['401', '403', '404'] : [])])
   if (['auth/login', 'auth/register'].includes(path)) errorCodes.add('429')
@@ -512,7 +665,7 @@ function operation(api) {
           'application/json': {
             schema:
               status === '503'
-                ? obj({ data: successData['GET health/ready'], requestId: str })
+                ? obj({ data: successData['GET health/ready'], requestId: str() })
                 : ref('Error'),
           },
         },

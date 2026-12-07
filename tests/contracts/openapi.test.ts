@@ -12,15 +12,15 @@ const keys = (doc: any) =>
       .map((method) => method.toUpperCase() + ' ' + path),
   )
 test('all controller routes appear exactly once in the incremental phase documents', () => {
-  const docs = [1, 2, 3].map((n) => load('phase-0' + n)),
+  const docs = [1, 2, 3, 4].map((n) => load('phase-0' + n)),
     all = load('all'),
     actual = docs.flatMap(keys)
-  assert.equal(actual.length, 23)
-  assert.equal(new Set(actual).size, 23)
+  assert.equal(actual.length, 27)
+  assert.equal(new Set(actual).size, 27)
   assert.deepEqual([...actual].sort(), keys(all).sort())
   assert.deepEqual(
     docs.map((d) => keys(d).length),
-    [8, 9, 6],
+    [8, 9, 6, 4],
   )
   assert.deepEqual(
     keys(all).sort(),
@@ -46,7 +46,7 @@ test('JWT, If-Match, revision, request schemas and SSE survive OpenAPI generatio
   assert.ok(third.components.schemas.RunInput.required.includes('revision'))
 })
 test('all OpenAPI references and path placeholders resolve', () => {
-  for (const name of ['phase-01', 'phase-02', 'phase-03', 'all']) {
+  for (const name of ['phase-01', 'phase-02', 'phase-03', 'phase-04', 'all']) {
     const doc = load(name)
     const ids = new Set()
     function visit(value: any) {

@@ -1,0 +1,260 @@
+'use client'
+import { useEffect, useState, type FormEvent } from 'react'
+import { request } from '../lib/api'
+import { Brand } from './brand'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Textarea } from './ui/textarea'
+import { Card, CardContent } from './ui/card'
+import { NativeSelect } from './ui/native-select'
+import { Badge } from './ui/badge'
+type Connection = {
+  id: string
+  name: string
+  baseUrl: string
+  models: string[]
+  enabled: boolean
+  keyMask: string
+  tokenParameter: string
+  disableThinking: boolean
+}
+export default function ModelSettings({ workspaceId }: { workspaceId: string }) {
+  const root = `/workspaces/${workspaceId}/model-connections`
+  const [rows, setRows] = useState<Connection[]>([]),
+    [role, setRole] = useState('viewer'),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [loading, setLoading] = useState(true),
+    [editing, setEditing] = useState<Connection | null>(null),
+    [name, setName] = useState('DeepSeek'),
+    [url, setUrl] = useState('https://api.deepseek.com'),
+    [key, setKey] = useState(''),
+    [models, setModels] = useState('deepseek-flash'),
+    [token, setToken] = useState('max_tokens'),
+    [thinking, setThinking] = useState(true),
+    [notice, setNotice] = useState(''),
+    [testModels, setTestModels] = useState<Record<string, string>>({})
+  const write = ['owner', 'admin'].includes(role)
+  async function load() {
+    try {
+      const [list, space] = await Promise.all([
+        request<Connection[]>(root),
+        request<{ role: string }>(`/workspaces/${workspaceId}`),
+      ])
+      setRows(list)
+      setRole(space.role)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }
+  useEffect(() => {
+    void load()
+  }, [root])
+  function edit(row: Connection | null) {
+    setEditing(row)
+    setKey('')
+    setName(row?.name ?? 'DeepSeek')
+    setUrl(row?.baseUrl ?? 'https://api.deepseek.com')
+    setModels(row?.models.join('\n') ?? 'deepseek-flash')
+    setToken(row?.tokenParameter ?? 'max_tokens')
+    setThinking(row?.disableThinking ?? true)
+  }
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await request(root + (editing ? '/' + editing.id : ''), {
+        method: editing ? 'PATCH' : 'POST',
+        body: JSON.stringify({
+          name,
+          baseUrl: url,
+          models: models
+            .split(/[\n,]/)
+            .map((x) => x.trim())
+            .filter(Boolean),
+          tokenParameter: token,
+          disableThinking: thinking,
+          ...(key ? { apiKey: key } : {}),
+        }),
+      })
+      edit(null)
+      setNotice('连接已保存')
+      await load()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function toggle(row: Connection) {
+    setBusy(true)
+    setError('')
+    try {
+      await request(root + '/' + row.id, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: !row.enabled }),
+      })
+      await load()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function test(row: Connection) {
+    setBusy(true)
+    setError('')
+    try {
+      const r = await request<{ ok: boolean; durationMs: number; errorCode?: string }>(
+        root + '/' + row.id + '/test',
+        { method: 'POST', body: JSON.stringify({ model: testModels[row.id] ?? row.models[0] }) },
+      )
+      setNotice(
+        r.ok
+          ? `「${row.name}」连接成功，用时 ${r.durationMs}ms`
+          : `「${row.name}」连接失败：${r.errorCode}`,
+      )
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <main className="doc-page">
+      <Brand />
+      <a className="mt-5 inline-block text-sm" href="/">
+        ← 返回工作台
+      </a>
+      <h1>模型服务</h1>
+      <p>连接 OpenAI 兼容模型服务。密钥仅加密保存在服务端，不会写入工作流或返回页面。</p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {loading && <p role="status">正在加载连接…</p>}
+      <div className="my-6 grid gap-4 md:grid-cols-2">
+        {rows.map((row) => (
+          <Card key={row.id}>
+            <CardContent className="space-y-3 p-5">
+              <div className="flex justify-between">
+                <strong>{row.name}</strong>
+                <Badge variant="secondary">{row.enabled ? '已启用' : '已停用'}</Badge>
+              </div>
+              <p className="break-all text-xs">{row.baseUrl}</p>
+              <p className="text-xs">
+                密钥：{row.keyMask} · 模型：{row.models.join('、')}
+              </p>
+              {write && (
+                <>
+                  <NativeSelect
+                    aria-label={`${row.name} 测试模型`}
+                    value={testModels[row.id] ?? row.models[0]}
+                    onChange={(e) => setTestModels({ ...testModels, [row.id]: e.target.value })}
+                  >
+                    {row.models.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </NativeSelect>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => edit(row)}>
+                      编辑
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || !row.enabled}
+                      onClick={() => test(row)}
+                    >
+                      测试连接
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => toggle(row)}>
+                      {row.enabled ? '停用' : '启用'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      {!loading && !rows.length && <p>尚无网页管理的连接，已有服务端模型配置仍可使用。</p>}
+      {write ? (
+        <Card>
+          <CardContent className="p-6">
+            <h2>{editing ? '编辑连接' : '新增连接'}</h2>
+            <form className="grid gap-5" onSubmit={save}>
+              <label>
+                连接名称
+                <Input
+                  required
+                  maxLength={60}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <label>
+                Base URL
+                <Input required type="url" value={url} onChange={(e) => setUrl(e.target.value)} />
+                <small>
+                  仅支持服务端允许域名的 HTTPS 地址。默认允许 api.deepseek.com、api.openai.com。
+                </small>
+              </label>
+              <label>
+                {editing ? '替换密钥（留空保留原值）' : 'API Key'}
+                <Input
+                  type="password"
+                  required={!editing}
+                  autoComplete="new-password"
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                />
+              </label>
+              <label>
+                模型标识（每行一个或逗号分隔）
+                <Textarea required value={models} onChange={(e) => setModels(e.target.value)} />
+              </label>
+              <label>
+                输出 Token 参数
+                <NativeSelect
+                  className="ml-3"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                >
+                  <option>max_tokens</option>
+                  <option>max_completion_tokens</option>
+                </NativeSelect>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={thinking}
+                  onChange={(e) => setThinking(e.target.checked)}
+                />
+                发送禁用思考参数（DeepSeek）
+              </label>
+              <small>
+                测试连接会发起一次真实模型请求，可能产生少量费用；不将返回文本保存为业务记录。
+              </small>
+              <div className="flex gap-3">
+                <Button disabled={busy}>{busy ? '处理中…' : '保存连接'}</Button>
+                {editing && (
+                  <Button type="button" variant="outline" onClick={() => edit(null)}>
+                    取消编辑
+                  </Button>
+                )}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : (
+        <p>当前角色只可查看连接，管理需要 owner/admin 权限。</p>
+      )}
+    </main>
+  )
+}

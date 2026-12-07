@@ -138,3 +138,8 @@ apps/web 使用 Tailwind CSS v4 + shadcn/ui Radix 组件，基础组件位于 sr
 ## 前端主题状态（2026-12-07）
 
 根布局的 next-themes Provider 管理浅色、深色、系统三种设备偏好。切换入口是共享 ThemeToggle；基础组件与业务样式使用统一语义变量。画布读取实际解析主题，不将主题写入 Definition、运行快照或用户会话；此轮不新增接口及数据库字段。
+
+
+## 模型连接与执行适配（2026-12-07）
+
+新增 packages/model-providers 为 API 和 Worker 提供 AES-256-GCM 凭据及按空间解析的模型网关；database 注册 ModelConnection 与增量迁移。LLM config.connectionId 可选，旧配置走环境变量，新连接按执行时状态读取，禁用或不存在立即失败，不回退。设置页路由 /w/{workspaceId}/models，节点下拉保存连接 ID 和模型，不传入密钥。运行快照固定流程定义，不固定连接配置版本，排队后修改连接会影响执行时配置。

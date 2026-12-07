@@ -165,3 +165,8 @@ Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草�
 ## 浅色与深色主题（2026-12-07）
 
 主题使用 next-themes，入口位于品牌旁和工作台／编辑器顶部。默认跟随系统，偏好保存在本浏览器 zhiliu-theme，不进入数据库。样式变量见 globals.css；新增组件须使用语义颜色，避免写死白底黑字。XYFlow 随 resolvedTheme 切换，不能为了换肤重新安装草稿或重置编辑状态。升级依赖后执行 pnpm install --frozen-lockfile，启动仍为 pnpm dev。
+
+
+## 模型连接与首次升级（2026-12-07）
+
+先执行 pnpm install --frozen-lockfile、pnpm setup:env、pnpm db:migrate，保留原数据。新增 MODEL_ENCRYPTION_KEY 仅写本机 .env，API/Worker 都需重启一次加载。工作台进入“模型服务”，添加连接并测试，在节点选择连接与模型。MODEL_ALLOWED_HOSTS 默认 api.deepseek.com,api.openai.com，新增其他域名由部署者批准并重启；仅 HTTPS，不支持本地 HTTP。主密钥需私下备份，改变后原连接不能解密。测试 pnpm test:models 默认离线；LIVE_MODEL_TEST=true pnpm test:models 会真实调用供应商并产生少量费用。配置更新后 pnpm test:model-env 检查透传。
