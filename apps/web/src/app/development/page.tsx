@@ -124,7 +124,7 @@ export default function Development() {
         </header>
         {active === 'phase2' && (
           <section>
-            <h2>第二期 · 设计与实现记录</h2>
+            <h2>第二期 · 设计与实现记录</h2><p>2026-12-07：登录失效恢复、双窗口冲突、下载保全、确认加载远端、保存传输中断重试已完成浏览器验收。二期核心闭环可进入三期，详见下方最新记录。</p>
             <a href="/development/phase-2">在独立页面打开第二期记录</a>
             <p>二期已本地分组提交。TypeORM 回归通过；窄屏、Cmd+S、412 本地保留和离开确认已检查。断网、401 恢复和远端加载结果待验收，见下方记录。</p>
             <Code text={records.phase2} />

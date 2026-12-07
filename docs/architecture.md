@@ -117,3 +117,5 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 开发运行约束：API 与 Worker 的 tsx watch 显式指定根 tsconfig，保留 experimentalDecorators；共享 TypeORM 实体使用明确的列类型，依赖注入使用显式 token，避免依赖转译器自动生成类型元数据。详见 [开发指南](development.md)。
 
 2026-12-06 提交验收补充：TypeORM 版本的类型、认证回归及二期 API 检查已重新通过。浏览器已确认窄屏无横向溢出、Cmd+S、412 本地保留及离开确认；断网、401 恢复与确认加载远端后的最终结果尚未验收。三期真实执行目前仅为方案草案，详见 docs/phases/03-workflow-execution-plan.md。
+
+2026-12-07：二期登录失效恢复、双编辑器冲突、JSON 保全、确认加载远端和保存传输中断重试已在浏览器完成。加载远端改为页面确认弹窗。临时验收代理见 tests/manual/transport-proxy.mjs（fail / recover / quit），不启停主服务；详见二期阶段记录。可进入三期设计，尚未调用真实模型。

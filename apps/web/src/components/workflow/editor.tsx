@@ -84,6 +84,8 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
     [selected, setSelected] = useState(''),
     [status, setStatus] = useState('已保存'),
     [error, setError] = useState(''),
+    [confirmReload, setConfirmReload] = useState(false),
+    [reloading, setReloading] = useState(false),
     [loginEmail, setLoginEmail] = useState(''),
     [loginPassword, setLoginPassword] = useState(''),
     [issues, setIssues] = useState<Issue[] | null>(null),
@@ -97,7 +99,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
     dragBase = useRef<Definition | null>(null),
     writable = useRef(false),
     mounted = useRef(true)
-  const write = ['owner', 'admin', 'editor'].includes(role) && !app?.archivedAt
+  const write = ['owner', 'admin', 'editor'].includes(role) && !app?.archivedAt && !reloading
   writable.current = write
   function install(d: Draft, tag: string) {
     current.current = d.definition
@@ -236,14 +238,19 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
     }
   }
   async function reload() {
-    if (!confirm('加载远端版本会替换当前编辑。请先下载本地流程，确定继续？')) return
+    if (reloading) return
+    clearTimeout(timer.current)
+    setReloading(true)
     try {
       const r = await response<Draft>(root + '/workflow/draft')
       install(r.data, r.headers.get('etag')!)
       queue.current!.latest = undefined
       queue.current!.paused = false
+      setConfirmReload(false)
     } catch (e) {
       setError((e as Error).message)
+    } finally {
+      setReloading(false)
     }
   }
   function download() {
@@ -281,6 +288,36 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
   }))
   return (
     <div className="editor-shell">
+      {confirmReload && (
+        <div className="modal-backdrop">
+          <section
+            className="app-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reload-title"
+          >
+            <h2 id="reload-title">确认加载远端版本</h2>
+            <p>这会替换当前本地编辑。请先下载本地流程 JSON，确认后再继续。</p>
+            <button className="quiet" disabled={reloading} onClick={download}>
+              下载本地流程 JSON
+            </button>
+            <footer>
+              <button
+                autoFocus
+                className="quiet"
+                disabled={reloading}
+                onClick={() => setConfirmReload(false)}
+              >
+                保留本地编辑
+              </button>
+              <button disabled={reloading} onClick={reload}>
+                {reloading ? '加载中…' : '确认加载远端'}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
       <header className="editor-header">
         <button className="quiet" onClick={back}>
           ← 工作台
@@ -323,7 +360,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
           {status === '版本冲突' && (
             <>
               <button onClick={download}>下载本地流程 JSON</button>
-              <button onClick={reload}>加载远端版本</button>
+              <button onClick={() => setConfirmReload(true)}>加载远端版本</button>
             </>
           )}
           {status === '需要重新登录' && (
