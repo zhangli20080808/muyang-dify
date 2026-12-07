@@ -1,4 +1,8 @@
 'use client'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { Textarea } from '../ui/textarea'
+import { NativeSelect } from '../ui/native-select'
 import {
   declaredOutputs,
   upstream,
@@ -28,9 +32,9 @@ export default function Panel({
     )
   function refSelect(ref: Reference | null, set: (ref: Reference | null) => void) {
     return (
-      <select
+      <NativeSelect
         aria-label="上游变量"
-        value={ref ? JSON.stringify(ref) : ''}
+        value={ref ? JSON.stringify({ nodeId: ref.nodeId, field: ref.field }) : ''}
         onChange={(e) => set(e.target.value ? JSON.parse(e.target.value) : null)}
       >
         <option value="">请选择上游变量</option>
@@ -39,7 +43,7 @@ export default function Panel({
             {o.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     )
   }
   function field(label: string, value: string, update: (value: string) => void, area = false) {
@@ -47,9 +51,9 @@ export default function Panel({
       <label>
         {label}
         {area ? (
-          <textarea value={value} onChange={(e) => update(e.target.value)} />
+          <Textarea value={value} onChange={(e) => update(e.target.value)} />
         ) : (
-          <input value={value} onChange={(e) => update(e.target.value)} />
+          <Input value={value} onChange={(e) => update(e.target.value)} />
         )}
       </label>
     )
@@ -64,7 +68,7 @@ export default function Panel({
           <h3>输入字段</h3>
           {node.config.inputs.map((input, i) => (
             <div className="field-row" key={i}>
-              <input
+              <Input
                 aria-label="输入名称"
                 value={input.name}
                 onChange={(e) =>
@@ -78,7 +82,7 @@ export default function Panel({
                   })
                 }
               />
-              <select
+              <NativeSelect
                 aria-label="输入类型"
                 value={input.type}
                 onChange={(e) =>
@@ -95,9 +99,9 @@ export default function Panel({
                 {['text', 'number', 'boolean'].map((t) => (
                   <option key={t}>{t}</option>
                 ))}
-              </select>
+              </NativeSelect>
               <label>
-                <input
+                <Input
                   type="checkbox"
                   checked={input.required}
                   onChange={(e) =>
@@ -113,7 +117,8 @@ export default function Panel({
                 />
                 必填
               </label>
-              <button
+              <Button
+                variant="outline"
                 className="quiet"
                 onClick={() =>
                   change({
@@ -123,10 +128,11 @@ export default function Panel({
                 }
               >
                 删除
-              </button>
+              </Button>
             </div>
           ))}
-          <button
+          <Button
+            variant="outline"
             className="quiet"
             onClick={() =>
               change({
@@ -145,14 +151,15 @@ export default function Panel({
             }
           >
             ＋ 输入字段
-          </button>
+          </Button>
         </>
       )}
       {node.kind === 'llm' && (
         <>
-          {field('模型标识（资源尚未接入）', node.config.model, (model) =>
+          {field('模型标识（使用服务端允许的模型）', node.config.model, (model) =>
             change({ ...node, config: { ...node.config, model } }),
           )}
+          <small>可用模型见「测试运行」标签页；密钥由服务端管理。</small>
           {field(
             '系统提示词',
             node.config.systemPrompt,
@@ -167,7 +174,7 @@ export default function Panel({
           )}
           <label>
             Temperature：{node.config.temperature}
-            <input
+            <Input
               type="range"
               min="0"
               max="2"
@@ -187,7 +194,7 @@ export default function Panel({
           )}
           <label>
             方法
-            <select
+            <NativeSelect
               value={node.config.method}
               onChange={(e) =>
                 change({
@@ -199,12 +206,12 @@ export default function Panel({
               {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((v) => (
                 <option key={v}>{v}</option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <h3>请求头</h3>
           {Object.entries(node.config.headers).map(([key, value], i) => (
             <div className="field-row" key={i}>
-              <input
+              <Input
                 aria-label="请求头名称"
                 value={key}
                 onChange={(e) => {
@@ -216,7 +223,7 @@ export default function Panel({
                   })
                 }}
               />
-              <input
+              <Input
                 aria-label="请求头值"
                 value={value}
                 onChange={(e) =>
@@ -229,7 +236,8 @@ export default function Panel({
                   })
                 }
               />
-              <button
+              <Button
+                variant="outline"
                 className="quiet"
                 onClick={() => {
                   const headers = { ...node.config.headers }
@@ -238,10 +246,11 @@ export default function Panel({
                 }}
               >
                 删除
-              </button>
+              </Button>
             </div>
           ))}
-          <button
+          <Button
+            variant="outline"
             className="quiet"
             onClick={() =>
               change({
@@ -257,7 +266,7 @@ export default function Panel({
             }
           >
             ＋ 请求头
-          </button>
+          </Button>
           {field(
             '请求体',
             node.config.body,
@@ -280,7 +289,7 @@ export default function Panel({
           )}
           <label>
             Top K
-            <input
+            <Input
               type="number"
               min="1"
               max="100"
@@ -316,7 +325,7 @@ export default function Panel({
           </label>
           <label>
             比较运算
-            <select
+            <NativeSelect
               value={node.config.operator}
               onChange={(e) =>
                 change({
@@ -331,12 +340,12 @@ export default function Panel({
               {['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains'].map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label>
             比较值
             {typeof node.config.value === 'boolean' ? (
-              <select
+              <NativeSelect
                 value={String(node.config.value)}
                 onChange={(e) =>
                   change({ ...node, config: { ...node.config, value: e.target.value === 'true' } })
@@ -344,9 +353,9 @@ export default function Panel({
               >
                 <option>true</option>
                 <option>false</option>
-              </select>
+              </NativeSelect>
             ) : (
-              <input
+              <Input
                 type={typeof node.config.value === 'number' ? 'number' : 'text'}
                 value={String(node.config.value)}
                 onChange={(e) =>
@@ -372,7 +381,7 @@ export default function Panel({
           <h3>最终输出映射</h3>
           {node.config.outputs.map((output, i) => (
             <div className="output-row" key={i}>
-              <input
+              <Input
                 aria-label="输出名称"
                 value={output.name}
                 onChange={(e) =>
@@ -386,7 +395,7 @@ export default function Panel({
                   })
                 }
               />
-              <select
+              <NativeSelect
                 aria-label="输出类型"
                 value={output.type}
                 onChange={(e) =>
@@ -403,7 +412,7 @@ export default function Panel({
                 {['text', 'number', 'boolean'].map((t) => (
                   <option key={t}>{t}</option>
                 ))}
-              </select>
+              </NativeSelect>
               {refSelect(output.ref, (ref) =>
                 change({
                   ...node,
@@ -412,7 +421,8 @@ export default function Panel({
                   },
                 }),
               )}
-              <button
+              <Button
+                variant="outline"
                 className="quiet"
                 onClick={() =>
                   change({
@@ -422,10 +432,11 @@ export default function Panel({
                 }
               >
                 删除输出
-              </button>
+              </Button>
             </div>
           ))}
-          <button
+          <Button
+            variant="outline"
             className="quiet"
             onClick={() =>
               change({
@@ -440,7 +451,7 @@ export default function Panel({
             }
           >
             ＋ 输出字段
-          </button>
+          </Button>
         </>
       )}
       <h3>可用上游变量</h3>

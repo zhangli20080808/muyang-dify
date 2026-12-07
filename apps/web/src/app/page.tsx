@@ -1,4 +1,9 @@
 'use client'
+import { Brand } from '../components/brand'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import { ArrowRight, Play, Sparkles, Flag, Eye, EyeOff, LoaderCircle } from 'lucide-react'
+import '../components/auth.css'
 import Workbench from '../components/workbench'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { CurrentUser, WorkspaceSummary, AuthResult } from '@zhiliu/contracts'
@@ -12,6 +17,7 @@ export default function Page() {
   const [spaces, setSpaces] = useState<WorkspaceSummary[]>([])
   const [email, setEmail] = useState('admin@zhiliu.local'),
     [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -74,21 +80,44 @@ export default function Page() {
     return (
       <main className="login">
         <section className="intro">
-          <span className="wordmark">织流 AI</span>
-          <h1>
-            让想法，
-            <br />
-            成为可运行的应用。
-          </h1>
-          <p>
-            连接模型、知识与业务流程。
-            <br />
-            从一个工作空间开始。
-          </p>
-          <small>第二期 · 应用与工作流</small>
+          <Brand />
+          <div className="intro-copy">
+            <span className="eyebrow">BUILD WITH INTELLIGENCE</span>
+            <h1>
+              让想法，
+              <br />
+              成为可运行的应用。
+            </h1>
+            <p>
+              连接模型、知识与业务流程。
+              <br />
+              从一个工作空间开始。
+            </p>
+            <div className="auth-flow">
+              <span>
+                <Play size={14} />
+                开始
+              </span>
+              <ArrowRight size={16} />
+              <span>
+                <Sparkles size={14} />
+                大模型
+              </span>
+              <ArrowRight size={16} />
+              <span>
+                <Flag size={14} />
+                输出
+              </span>
+            </div>
+          </div>
+          <small>从想法到应用，每一步清晰可见。</small>
+          <div className="auth-orbit" aria-hidden="true" />
         </section>
         <section className="login-form">
           <form onSubmit={login}>
+            <div className="auth-mobile-brand">
+              <Brand />
+            </div>
             <span className="eyebrow">{mode === 'login' ? '欢迎回来' : '开始使用织流 AI'}</span>
             <h2>{mode === 'login' ? '登录工作空间' : '创建账号'}</h2>
             <p>
@@ -99,7 +128,7 @@ export default function Page() {
             {mode === 'register' && (
               <>
                 <label htmlFor="name">昵称</label>
-                <input
+                <Input
                   id="name"
                   autoComplete="nickname"
                   minLength={2}
@@ -111,7 +140,7 @@ export default function Page() {
               </>
             )}
             <label htmlFor="email">邮箱</label>
-            <input
+            <Input
               id="email"
               type="email"
               autoComplete="username"
@@ -120,21 +149,33 @@ export default function Page() {
               onChange={(e) => setEmail(e.target.value)}
             />
             <label htmlFor="password">密码</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              minLength={mode === 'register' ? 12 : 1}
-              maxLength={mode === 'register' ? 128 : 256}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="password-wrap">
+              <Input
+                className="pr-12"
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                minLength={mode === 'register' ? 12 : 1}
+                maxLength={mode === 'register' ? 128 : 256}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? <EyeOff /> : <Eye />}
+              </Button>
+            </div>
             {mode === 'register' && (
               <>
                 <small className="password-help">密码长度为 12–128 个字符。</small>
                 <label htmlFor="confirmation">确认密码</label>
-                <input
+                <Input
                   id="confirmation"
                   type="password"
                   autoComplete="new-password"
@@ -151,7 +192,8 @@ export default function Page() {
                 {error}
               </p>
             )}
-            <button disabled={busy}>
+            <Button className="mt-7 w-full" disabled={busy}>
+              {busy && <LoaderCircle className="animate-spin" />}
               {busy
                 ? mode === 'register'
                   ? '正在创建…'
@@ -159,22 +201,24 @@ export default function Page() {
                 : mode === 'register'
                   ? '创建账号并登录'
                   : '登录'}
-            </button>
+            </Button>
             <div className="auth-footer">
               {mode === 'login' ? '还没有账号？' : '已有账号？'}
-              <button
-                className="auth-switch"
+              <Button
+                variant="link"
+                className="h-auto p-1 text-xs"
                 type="button"
                 disabled={busy}
                 onClick={() => {
                   setMode(mode === 'login' ? 'register' : 'login')
+                  setShowPassword(false)
                   setPassword('')
                   setConfirmation('')
                   setError('')
                 }}
               >
                 {mode === 'login' ? '创建账号' : '返回登录'}
-              </button>
+              </Button>
             </div>
           </form>
         </section>

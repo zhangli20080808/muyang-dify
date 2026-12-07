@@ -1,0 +1,147 @@
+.login {
+  display: grid;
+  grid-template-columns: minmax(420px, 0.95fr) 1.05fr;
+  min-height: 100dvh;
+  background: white;
+}
+.intro {
+  padding: 44px 56px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #f0f4ff, #f7f9ff 60%, #edf3ff);
+  border-right: 1px solid #e8edf8;
+}
+.intro-copy {
+  margin: auto 0;
+  padding: 60px 0;
+  position: relative;
+  z-index: 1;
+  max-width: 500px;
+}
+.intro h1 {
+  font-size: clamp(32px, 3vw, 46px);
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  margin: 20px 0;
+}
+.intro p {
+  font-size: 15px;
+  line-height: 1.9;
+  color: #77839b;
+}
+.intro small {
+  font-size: 11px;
+  color: #929db1;
+}
+.auth-flow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 42px 0 26px;
+}
+.auth-flow > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffffd9;
+  border: 1px solid #dce5f8;
+  box-shadow: 0 4px 14px #315a9810;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: #536583;
+}
+.auth-flow > svg {
+  color: #a9bade;
+  flex-shrink: 0;
+}
+.auth-orbit {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  bottom: -350px;
+  left: -100px;
+  border: 1px solid #d8e3fc;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 65px #eef3ff,
+    0 0 0 66px #dfe8fc,
+    0 0 0 130px #f2f6ff,
+    0 0 0 131px #e5edfc;
+}
+.login-form {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 44px 40px;
+}
+.login-form form {
+  max-width: 360px;
+  width: 100%;
+}
+.login-form h2 {
+  font-size: 27px;
+  margin: 12px 0 9px;
+  font-weight: 650;
+}
+.login-form p {
+  font-size: 13px;
+  color: #8892a4;
+  margin-bottom: 30px;
+}
+.login-form label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 18px 0 7px;
+  color: #344054;
+}
+.login-form .error {
+  margin-top: 18px;
+  color: #b42318;
+}
+.auth-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 20px;
+  font-size: 12px;
+  color: #8b95a5;
+}
+.password-wrap {
+  position: relative;
+}
+.password-wrap > button {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+}
+.login-form .password-help {
+  display: block;
+  font-size: 11px;
+  color: #8994a6;
+  margin-top: 7px;
+}
+.auth-mobile-brand {
+  display: none;
+  margin-bottom: 42px;
+}
+@media (max-width: 860px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+  .intro {
+    display: none;
+  }
+  .login-form {
+    min-height: 100dvh;
+    padding: 36px 24px;
+  }
+  .auth-mobile-brand {
+    display: block;
+  }
+}

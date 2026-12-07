@@ -1,4 +1,9 @@
 'use client'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { NativeSelect } from '../ui/native-select'
+import { Badge } from '../ui/badge'
+import { Play, RefreshCw, Radio, Square, CircleCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Definition } from '@zhiliu/workflow-schema'
 import { request, readEventStream } from '../../lib/api'
@@ -58,6 +63,7 @@ export default function RunPanel({
         request<Run[]>(root),
         request<{ configured: boolean; models: string[] }>(`/workspaces/${workspaceId}/models`),
       ])
+      setError('')
       setRuns(history)
       setModels(configured)
     } catch (e) {
@@ -142,9 +148,17 @@ export default function RunPanel({
     }
   }
   return (
-    <details className="run-panel">
-      <summary>测试运行与调试记录</summary>
-      <p>运行已保存的流程快照，最多等待三分钟；首次支持开始、大模型、条件和结束节点。</p>
+    <section className="run-panel" aria-label="测试运行与调试记录">
+      <div className="run-heading">
+        <span className="run-heading-icon">
+          <Play size={17} />
+        </span>
+        <div>
+          <h2>测试运行</h2>
+          <small>运行当前已保存的流程快照</small>
+        </div>
+      </div>
+      <p className="run-description">支持开始、大模型、条件与结束节点。单次运行最多等待三分钟。</p>
       {models && !models.configured && (
         <p className="error">
           当前服务尚未读取到模型密钥。请检查 .env 和启动配置，重启 API 与 Worker 后点击“刷新记录”。
@@ -164,7 +178,7 @@ export default function RunPanel({
             {field.name}
             {field.required ? ' *' : ''}
             {field.type === 'boolean' ? (
-              <select
+              <NativeSelect
                 value={String(inputs[field.name] ?? '')}
                 required={field.required}
                 onChange={(e) => setInputs({ ...inputs, [field.name]: e.target.value === 'true' })}
@@ -172,9 +186,9 @@ export default function RunPanel({
                 <option value="">请选择</option>
                 <option value="true">true</option>
                 <option value="false">false</option>
-              </select>
+              </NativeSelect>
             ) : (
-              <input
+              <Input
                 required={field.required}
                 type={field.type === 'number' ? 'number' : 'text'}
                 step={field.type === 'number' ? 'any' : undefined}
@@ -192,9 +206,10 @@ export default function RunPanel({
             )}
           </label>
         ))}
-        <button disabled={!write || !saved || busy || models?.configured !== true}>
+        <Button disabled={!write || !saved || busy || models?.configured !== true}>
+          <Play size={14} />
           {busy ? '创建任务…' : '运行已保存流程'}
-        </button>
+        </Button>
         {!saved && <small>请先完成保存，再创建运行快照。</small>}
       </form>
       {error && (
@@ -203,16 +218,25 @@ export default function RunPanel({
         </p>
       )}
       <div className="run-actions">
-        <button className="quiet" onClick={refresh}>
+        <Button variant="outline" size="sm" className="quiet" onClick={refresh}>
+          <RefreshCw size={13} />
           刷新记录
-        </button>
+        </Button>
         {selected && (
-          <button className="quiet" onClick={() => setReconnect((v) => v + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="quiet"
+            onClick={() => setReconnect((v) => v + 1)}
+          >
+            <Radio size={13} />
             重新连接
-          </button>
+          </Button>
         )}
         {run && ['queued', 'running'].includes(run.status) && write && (
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             className="quiet"
             onClick={async () => {
               try {
@@ -222,13 +246,14 @@ export default function RunPanel({
               }
             }}
           >
+            <Square size={13} />
             取消运行
-          </button>
+          </Button>
         )}
       </div>
       <label>
         最近 20 次运行
-        <select
+        <NativeSelect
           value={selected}
           onChange={(e) => {
             sequence.current = 0
@@ -241,7 +266,7 @@ export default function RunPanel({
               {names[r.status] ?? r.status} · r{r.revision} · {r.id.slice(0, 8)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       {run && (
         <div>
@@ -252,7 +277,9 @@ export default function RunPanel({
           {run.nodes?.map((n) => (
             <div className="run-node" key={n.nodeId}>
               <strong>{definition.nodes.find((x) => x.id === n.nodeId)?.label ?? n.nodeId}</strong>
-              <span> {names[n.status] ?? n.status}</span>
+              <Badge variant="secondary" className={`run-status run-status-${n.status}`}>
+                {names[n.status] ?? n.status}
+              </Badge>
               {n.errorCode && <p className="error">{n.errorCode}</p>}
               {n.output && <pre>{JSON.stringify(n.output, null, 2)}</pre>}
               {n.usage && <small>Token：{JSON.stringify(n.usage)}</small>}
@@ -260,12 +287,15 @@ export default function RunPanel({
           ))}
           {run.output && (
             <>
-              <h3>最终输出</h3>
+              <h3 className="flex items-center gap-2">
+                <CircleCheck size={15} className="text-emerald-600" />
+                最终输出
+              </h3>
               <pre>{JSON.stringify(run.output, null, 2)}</pre>
             </>
           )}
         </div>
       )}
-    </details>
+    </section>
   )
 }

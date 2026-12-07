@@ -1,4 +1,32 @@
 'use client'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs'
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '../ui/sheet'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from '../ui/alert-dialog'
+import {
+  ArrowLeft,
+  Undo2,
+  Redo2,
+  CheckCheck,
+  Save,
+  Play,
+  Plus,
+  ListTree,
+  Settings2,
+  MousePointer2,
+} from 'lucide-react'
+import { NodeIcon } from '../node-icon'
 import RunPanel from './run-panel'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -34,7 +62,10 @@ function FlowNode({ data, isConnectable }: NodeProps<Node<{ node: WorkflowNode }
       {n.kind !== 'start' && (
         <Handle id="in" type="target" position={Position.Left} isConnectable={isConnectable} />
       )}
-      <small>{labels[n.kind]}</small>
+      <div className="node-heading">
+        <NodeIcon kind={n.kind} />
+        <small>{labels[n.kind]}</small>
+      </div>
       <strong>{n.label}</strong>
       <span>
         {n.kind === 'llm'
@@ -78,7 +109,11 @@ function FlowNode({ data, isConnectable }: NodeProps<Node<{ node: WorkflowNode }
 const nodeTypes = { workflow: FlowNode }
 export default function Editor({ workspaceId, appId }: { workspaceId: string; appId: string }) {
   const root = `/workspaces/${workspaceId}/apps/${appId}`
-  const [definition, setDefinition] = useState<Definition | null>(null),
+  const [tab, setTab] = useState('config'),
+    [mobilePanel, setMobilePanel] = useState<'library' | 'inspector' | null>(null),
+    [narrow, setNarrow] = useState(false),
+    [confirmBack, setConfirmBack] = useState(false),
+    [definition, setDefinition] = useState<Definition | null>(null),
     [app, setApp] = useState<AppInfo | null>(null),
     [role, setRole] = useState('viewer'),
     [selectedEdge, setSelectedEdge] = useState(''),
@@ -91,6 +126,15 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
     [loginPassword, setLoginPassword] = useState(''),
     [issues, setIssues] = useState<Issue[] | null>(null),
     [flow, setFlow] = useState<ReactFlowInstance | null>(null)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 850px)')
+    const sync = () => setNarrow(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+  const backButton = useRef<HTMLButtonElement | null>(null),
+    reloadButton = useRef<HTMLButtonElement | null>(null)
   const current = useRef<Definition | null>(null),
     saved = useRef(''),
     etag = useRef(''),
@@ -219,13 +263,8 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
     return () => window.removeEventListener('keydown', key)
   })
   function back() {
-    if (
-      current.current &&
-      JSON.stringify(current.current) !== saved.current &&
-      !confirm('还有未保存的编辑，确定离开？')
-    )
-      return
-    window.location.assign('/')
+    if (current.current && JSON.stringify(current.current) !== saved.current) setConfirmBack(true)
+    else window.location.assign('/')
   }
   async function validate() {
     try {
@@ -234,6 +273,8 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
         body: JSON.stringify(current.current),
       })
       setIssues(result.issues)
+      setTab('config')
+      setMobilePanel('inspector')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -287,278 +328,95 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
     selected: n.id === selected,
     deletable: write && n.kind !== 'start' && n.kind !== 'end',
   }))
-  return (
-    <div className="editor-shell">
-      {confirmReload && (
-        <div className="modal-backdrop">
-          <section
-            className="app-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reload-title"
-          >
-            <h2 id="reload-title">确认加载远端版本</h2>
-            <p>这会替换当前本地编辑。请先下载本地流程 JSON，确认后再继续。</p>
-            <button className="quiet" disabled={reloading} onClick={download}>
-              下载本地流程 JSON
-            </button>
-            <footer>
-              <button
-                autoFocus
-                className="quiet"
-                disabled={reloading}
-                onClick={() => setConfirmReload(false)}
-              >
-                保留本地编辑
-              </button>
-              <button disabled={reloading} onClick={reload}>
-                {reloading ? '加载中…' : '确认加载远端'}
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
-
-      <header className="editor-header">
-        <button className="quiet" onClick={back}>
-          ← 工作台
-        </button>
-        <div>
-          <strong>{app?.name}</strong>
-          <small>工作流 / 草稿 · 编辑、保存与测试运行</small>
-        </div>
-        <span role="status" className="save-status">
-          {write ? status : app?.archivedAt ? '已归档 · 只读' : '只读'}
-        </span>
-        <button
+  const library = (
+    <div className="node-library">
+      <h3>添加节点</h3>
+      <p>连接节点，定义数据流向。</p>
+      {(Object.keys(labels) as NodeKind[]).map((kind) => (
+        <Button
+          variant="outline"
           className="quiet"
-          onClick={() => moveHistory()}
-          disabled={!write || !history.current.past.length}
+          key={kind}
+          disabled={!write || kind === 'start' || kind === 'end'}
+          onClick={() => {
+            const position = flow?.screenToFlowPosition({
+              x: window.innerWidth / 2,
+              y: window.innerHeight / 2,
+            }) ?? { x: 400, y: 300 }
+            const id = crypto.randomUUID()
+            setSelected(id)
+            setTab('config')
+            setMobilePanel('inspector')
+            edit({
+              ...definition,
+              nodes: [...definition.nodes, createNode(kind, id, position.x, position.y)],
+            })
+          }}
         >
-          撤销
-        </button>
-        <button
+          <NodeIcon kind={kind} />
+          <span>{labels[kind]}</span>
+          <Plus size={12} className="ml-auto" />
+        </Button>
+      ))}
+      <hr />
+      <h3>流程节点</h3>
+      {selectedEdge && write && (
+        <Button
+          variant="outline"
           className="quiet"
-          onClick={() => moveHistory(true)}
-          disabled={!write || !history.current.future.length}
+          onClick={() => {
+            edit({
+              ...definition,
+              edges: definition.edges.filter((e) => e.id !== selectedEdge),
+            })
+            setSelectedEdge('')
+          }}
         >
-          重做
-        </button>
-        <button className="quiet" onClick={validate}>
-          校验
-        </button>
-        <button
-          onClick={save}
-          disabled={!write || status === '版本冲突' || status === '需要重新登录'}
-        >
-          保存
-        </button>
-      </header>
-      {error && (
-        <div role="alert" className="editor-error">
-          {error}
-          {status === '保存失败' && <button onClick={save}>重试</button>}
-          {status === '版本冲突' && (
-            <>
-              <button onClick={download}>下载本地流程 JSON</button>
-              <button onClick={() => setConfirmReload(true)}>加载远端版本</button>
-            </>
-          )}
-          {status === '需要重新登录' && (
-            <>
-              <button onClick={download}>下载本地流程</button>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  try {
-                    const result = await request<{ accessToken: string }>('/auth/login', {
-                      method: 'POST',
-                      body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-                    })
-                    saveAccessToken(result.accessToken)
-                    setLoginPassword('')
-                    setStatus('未保存')
-                    setError('')
-                    queue.current!.latest = structuredClone(current.current!)
-                    queue.current!.retry()
-                  } catch (e) {
-                    setError((e as Error).message)
-                  }
-                }}
-              >
-                <input
-                  aria-label="重新登录邮箱"
-                  type="email"
-                  required
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="邮箱"
-                />
-                <input
-                  aria-label="重新登录密码"
-                  type="password"
-                  required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="密码"
-                />
-                <button>重新登录并保存</button>
-              </form>
-            </>
-          )}
-        </div>
+          删除所选连线
+        </Button>
       )}
-      <div className="editor-body">
-        <div className="node-library">
-          <h3>添加节点</h3>
-          <p>连接节点，定义数据流向。</p>
-          {(Object.keys(labels) as NodeKind[]).map((kind) => (
-            <button
-              className="quiet"
-              key={kind}
-              disabled={!write || kind === 'start' || kind === 'end'}
-              onClick={() => {
-                const position = flow?.screenToFlowPosition({
-                  x: window.innerWidth / 2,
-                  y: window.innerHeight / 2,
-                }) ?? { x: 400, y: 300 }
-                edit({
-                  ...definition,
-                  nodes: [
-                    ...definition.nodes,
-                    createNode(kind, crypto.randomUUID(), position.x, position.y),
-                  ],
-                })
-              }}
-            >
-              {labels[kind]} ＋
-            </button>
-          ))}
-          <hr />
-          <h3>流程节点</h3>
-          {selectedEdge && write && (
-            <button
-              className="quiet"
-              onClick={() => {
-                edit({
-                  ...definition,
-                  edges: definition.edges.filter((e) => e.id !== selectedEdge),
-                })
-                setSelectedEdge('')
-              }}
-            >
-              删除所选连线
-            </button>
-          )}
-          {definition.nodes.map((n) => (
-            <button
-              className="quiet"
-              key={n.id}
-              onClick={() => {
-                setSelected(n.id)
-                void flow?.fitView({ nodes: [{ id: n.id }], maxZoom: 1, duration: 250 })
-              }}
-            >
-              {n.label}
-            </button>
-          ))}
-        </div>
-        <div className="flow-canvas">
-          <ReactFlow
-            nodes={nodes}
-            edges={definition.edges.map((e) => ({
-              ...e,
-              selected: e.id === selectedEdge,
-              label:
-                e.sourceHandle === 'true' || e.sourceHandle === 'false'
-                  ? e.sourceHandle
-                  : undefined,
-            }))}
-            nodeTypes={nodeTypes}
-            onInit={setFlow}
-            fitView
-            nodesDraggable={write}
-            nodesConnectable={write}
-            deleteKeyCode={write ? ['Backspace', 'Delete'] : null}
-            onEdgeClick={(_, e) => setSelectedEdge(e.id)}
-            onNodeClick={(_, n) => setSelected(n.id)}
-            onNodeDragStart={() => {
-              dragBase.current = current.current
-            }}
-            onNodesChange={(changes) => {
-              const removed = new Set(
-                changes
-                  .filter((c) => c.type === 'remove')
-                  .map((c) => c.id)
-                  .filter(
-                    (id) =>
-                      !definition.nodes.some(
-                        (n) => n.id === id && (n.kind === 'start' || n.kind === 'end'),
-                      ),
-                  ),
-              )
-              const positions = changes.filter((c) => c.type === 'position')
-              if (!removed.size && !positions.length) return
-              const next = {
-                ...definition,
-                nodes: definition.nodes
-                  .filter((n) => !removed.has(n.id))
-                  .map((n) => {
-                    const c = positions.find((c) => c.id === n.id)
-                    return c?.type === 'position' && c.position ? { ...n, position: c.position } : n
-                  }),
-                edges: definition.edges.filter(
-                  (e) => !removed.has(e.source) && !removed.has(e.target),
-                ),
-              }
-              edit(next, removed.size > 0)
-            }}
-            onNodeDragStop={() => {
-              if (dragBase.current) {
-                history.current.push(dragBase.current)
-                dragBase.current = null
-                setDefinition({ ...current.current! })
-              }
-            }}
-            onEdgesChange={(changes) => {
-              const ids = new Set(changes.filter((c) => c.type === 'remove').map((c) => c.id))
-              if (ids.size)
-                edit({ ...definition, edges: definition.edges.filter((e) => !ids.has(e.id)) })
-            }}
-            onConnect={(c) => {
-              if (
-                c.source === c.target ||
-                definition.edges.some(
-                  (e) =>
-                    e.source === c.source &&
-                    e.target === c.target &&
-                    e.sourceHandle === c.sourceHandle,
-                )
-              )
-                return
-              edit({
-                ...definition,
-                edges: [
-                  ...definition.edges,
-                  {
-                    id: crypto.randomUUID(),
-                    source: c.source,
-                    target: c.target,
-                    sourceHandle: c.sourceHandle ?? 'out',
-                    targetHandle: 'in',
-                  },
-                ],
-              })
-            }}
-          >
-            <Background gap={20} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-        </div>
-        <div className="node-inspector">
+      {definition.nodes.map((n) => (
+        <Button
+          variant="outline"
+          className="quiet"
+          key={n.id}
+          onClick={() => {
+            setSelected(n.id)
+            setTab('config')
+            setMobilePanel('inspector')
+            void flow?.fitView({ nodes: [{ id: n.id }], maxZoom: 1, duration: 250 })
+          }}
+        >
+          <NodeIcon kind={n.kind} />
+          <span className="truncate">{n.label}</span>
+        </Button>
+      ))}
+    </div>
+  )
+  const inspector = (
+    <div className="node-inspector">
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="inspector-tabs">
+          <TabsTrigger value="config">
+            <Settings2 size={14} />
+            节点配置
+          </TabsTrigger>
+          <TabsTrigger value="run">
+            <Play size={14} />
+            测试运行
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent
+          value="config"
+          forceMount
+          className="inspector-content data-[state=inactive]:hidden"
+        >
           {node ? (
             <>
-              <h2>{labels[node.kind]}</h2>
+              <div className="inspector-heading">
+                <NodeIcon kind={node.kind} />
+                <h2>{labels[node.kind]}</h2>
+              </div>
               <Panel
                 key={node.id}
                 node={node}
@@ -572,7 +430,8 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
                 }
               />
               {write && node.kind !== 'start' && node.kind !== 'end' && (
-                <button
+                <Button
+                  variant="outline"
                   className="quiet"
                   onClick={() => {
                     edit({
@@ -586,16 +445,57 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
                   }}
                 >
                   删除节点
-                </button>
+                </Button>
               )}
             </>
           ) : (
             <>
-              <h2>配置你的工作流</h2>
-              <p>选择画布上的节点，设置参数和变量。拖动端口连接节点。</p>
-              <p>展开下方测试运行面板可执行已保存流程。发布功能尚未接入。</p>
+              <div className="inspector-empty">
+                <span>
+                  <MousePointer2 size={25} />
+                </span>
+                <h2>配置你的工作流</h2>
+                <p>选择画布上的节点，设置参数和变量。拖动端口连接节点。</p>
+                <p>切换到「测试运行」查看真实模型输出与执行记录。</p>
+              </div>
             </>
           )}
+          {issues && (
+            <section className="validation">
+              <h3>校验结果</h3>
+              {!issues.some((i) => i.level === 'error') && (
+                <p className="ok">配置校验通过；资源可用性尚未验证。</p>
+              )}
+              {issues.map((i, index) => (
+                <Button
+                  className={i.level === 'error' ? 'error' : 'quiet'}
+                  key={index}
+                  onClick={() => {
+                    const target =
+                      i.nodeId ?? definition.edges.find((e) => e.id === i.edgeId)?.source
+                    if (target) {
+                      setSelected(target)
+                      setTab('config')
+                      void flow?.fitView({ nodes: [{ id: target }], maxZoom: 1, duration: 250 })
+                    }
+                  }}
+                >
+                  {i.message.replace(
+                    '模型资源尚未接入，未验证实际可用性',
+                    '模型可用性未在配置校验中验证，请通过测试运行确认',
+                  )}
+                  {i.path && <small>{i.path}</small>}
+                </Button>
+              ))}
+            </section>
+          )}
+        </TabsContent>
+        <TabsContent
+          value="run"
+          forceMount
+          className="inspector-content data-[state=inactive]:hidden"
+        >
+          {' '}
           <RunPanel
             workspaceId={workspaceId}
             appId={appId}
@@ -604,33 +504,333 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
             saved={status === '已保存'}
             write={write}
           />
-          {issues && (
-            <section className="validation">
-              <h3>校验结果</h3>
-              {!issues.some((i) => i.level === 'error') && (
-                <p className="ok">配置校验通过；资源可用性尚未验证。</p>
-              )}
-              {issues.map((i, index) => (
-                <button
-                  className={i.level === 'error' ? 'error' : 'quiet'}
-                  key={index}
-                  onClick={() => {
-                    const target =
-                      i.nodeId ?? definition.edges.find((e) => e.id === i.edgeId)?.source
-                    if (target) {
-                      setSelected(target)
-                      void flow?.fitView({ nodes: [{ id: target }], maxZoom: 1, duration: 250 })
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+  return (
+    <TooltipProvider delayDuration={350}>
+      <div className="editor-shell">
+        <AlertDialog
+          open={confirmReload}
+          onOpenChange={(v) => {
+            if (!reloading) setConfirmReload(v)
+          }}
+        >
+          <AlertDialogContent
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              reloadButton.current?.focus()
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>确认加载远端版本</AlertDialogTitle>
+              <AlertDialogDescription>
+                这会替换当前本地编辑。请先下载本地流程 JSON，确认后再继续。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Button variant="outline" disabled={reloading} onClick={download}>
+              下载本地流程 JSON
+            </Button>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={reloading}>保留本地编辑</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={reloading}
+                onClick={(e) => {
+                  e.preventDefault()
+                  void reload()
+                }}
+              >
+                {reloading ? '加载中…' : '确认加载远端'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog open={confirmBack} onOpenChange={setConfirmBack}>
+          <AlertDialogContent
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              backButton.current?.focus()
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>还有未保存的编辑</AlertDialogTitle>
+              <AlertDialogDescription>
+                离开后会丢失未保存的内容。你可以返回编辑器继续保存，或先下载本地流程。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Button variant="outline" onClick={download}>
+              下载本地流程 JSON
+            </Button>
+            <AlertDialogFooter>
+              <AlertDialogCancel>继续编辑</AlertDialogCancel>
+              <AlertDialogAction onClick={() => window.location.assign('/')}>
+                确认离开
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <Sheet
+          open={narrow && mobilePanel !== null}
+          onOpenChange={(v) => {
+            if (!v) setMobilePanel(null)
+          }}
+        >
+          <SheetContent
+            side={mobilePanel === 'library' ? 'left' : 'right'}
+            className="editor-sheet"
+          >
+            <SheetTitle className="sr-only">
+              {mobilePanel === 'library' ? '流程节点' : '工作流配置与调试'}
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              添加节点、编辑参数或测试运行工作流
+            </SheetDescription>
+            {mobilePanel === 'library' ? library : inspector}
+          </SheetContent>
+        </Sheet>
+
+        <header className="editor-header">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                ref={backButton}
+                aria-label="返回工作台"
+                variant="outline"
+                className="quiet"
+                onClick={back}
+              >
+                <ArrowLeft size={16} />
+                <span className="back-label">工作台</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>返回工作台</TooltipContent>
+          </Tooltip>
+          <div>
+            <strong>{app?.name}</strong>
+            <small>工作流 / 草稿 · 编辑、保存与测试运行</small>
+          </div>
+          <span role="status" className="save-status">
+            <span className={status === '已保存' ? 'status-dot saved' : 'status-dot'} />
+            {write ? status : app?.archivedAt ? '已归档 · 只读' : '只读'}
+          </span>
+          <Button
+            aria-label="撤销"
+            title="撤销（Ctrl/Cmd+Z）"
+            variant="outline"
+            className="quiet"
+            onClick={() => moveHistory()}
+            disabled={!write || !history.current.past.length}
+          >
+            <Undo2 />
+            <span className="toolbar-label">撤销</span>
+          </Button>
+          <Button
+            aria-label="重做"
+            title="重做（Ctrl/Cmd+Shift+Z）"
+            variant="outline"
+            className="quiet"
+            onClick={() => moveHistory(true)}
+            disabled={!write || !history.current.future.length}
+          >
+            <Redo2 />
+            <span className="toolbar-label">重做</span>
+          </Button>
+          <Button aria-label="校验流程" variant="outline" className="quiet" onClick={validate}>
+            <CheckCheck />
+            <span className="toolbar-label">校验</span>
+          </Button>
+          <Button
+            aria-label="保存流程"
+            title="保存（Ctrl/Cmd+S）"
+            onClick={save}
+            disabled={!write || status === '版本冲突' || status === '需要重新登录'}
+          >
+            <Save />
+            <span>保存</span>
+          </Button>
+          <Button
+            aria-label="测试运行"
+            variant="secondary"
+            onClick={() => {
+              setTab('run')
+              setMobilePanel('inspector')
+            }}
+          >
+            <Play />
+            <span className="toolbar-label">测试运行</span>
+          </Button>
+        </header>
+        <div className="editor-mobile-tools">
+          <Button variant="outline" size="sm" onClick={() => setMobilePanel('library')}>
+            <ListTree />
+            节点库
+          </Button>
+          <span>工作流画布</span>
+          <Button variant="outline" size="sm" onClick={() => setMobilePanel('inspector')}>
+            <Settings2 />
+            配置
+          </Button>
+        </div>
+        {error && (
+          <div role="alert" className="editor-error">
+            {error}
+            {status === '保存失败' && <Button onClick={save}>重试</Button>}
+            {status === '版本冲突' && (
+              <>
+                <Button onClick={download}>下载本地流程 JSON</Button>
+                <Button ref={reloadButton} onClick={() => setConfirmReload(true)}>
+                  加载远端版本
+                </Button>
+              </>
+            )}
+            {status === '需要重新登录' && (
+              <>
+                <Button onClick={download}>下载本地流程</Button>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    try {
+                      const result = await request<{ accessToken: string }>('/auth/login', {
+                        method: 'POST',
+                        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+                      })
+                      saveAccessToken(result.accessToken)
+                      setLoginPassword('')
+                      setStatus('未保存')
+                      setError('')
+                      queue.current!.latest = structuredClone(current.current!)
+                      queue.current!.retry()
+                    } catch (e) {
+                      setError((e as Error).message)
                     }
                   }}
                 >
-                  {i.message}
-                  {i.path && <small>{i.path}</small>}
-                </button>
-              ))}
-            </section>
-          )}
+                  <Input
+                    aria-label="重新登录邮箱"
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="邮箱"
+                  />
+                  <Input
+                    aria-label="重新登录密码"
+                    type="password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="密码"
+                  />
+                  <Button>重新登录并保存</Button>
+                </form>
+              </>
+            )}
+          </div>
+        )}
+        <div className="editor-body">
+          {!narrow && library}
+          <div className="flow-canvas">
+            <ReactFlow
+              nodes={nodes}
+              edges={definition.edges.map((e) => ({
+                ...e,
+                selected: e.id === selectedEdge,
+                label:
+                  e.sourceHandle === 'true' || e.sourceHandle === 'false'
+                    ? e.sourceHandle
+                    : undefined,
+              }))}
+              nodeTypes={nodeTypes}
+              onInit={setFlow}
+              fitView
+              nodesDraggable={write}
+              nodesConnectable={write}
+              deleteKeyCode={write ? ['Backspace', 'Delete'] : null}
+              onEdgeClick={(_, e) => setSelectedEdge(e.id)}
+              onNodeClick={(_, n) => {
+                setSelected(n.id)
+                setTab('config')
+                if (narrow) setMobilePanel('inspector')
+              }}
+              onNodeDragStart={() => {
+                dragBase.current = current.current
+              }}
+              onNodesChange={(changes) => {
+                const removed = new Set(
+                  changes
+                    .filter((c) => c.type === 'remove')
+                    .map((c) => c.id)
+                    .filter(
+                      (id) =>
+                        !definition.nodes.some(
+                          (n) => n.id === id && (n.kind === 'start' || n.kind === 'end'),
+                        ),
+                    ),
+                )
+                const positions = changes.filter((c) => c.type === 'position')
+                if (!removed.size && !positions.length) return
+                const next = {
+                  ...definition,
+                  nodes: definition.nodes
+                    .filter((n) => !removed.has(n.id))
+                    .map((n) => {
+                      const c = positions.find((c) => c.id === n.id)
+                      return c?.type === 'position' && c.position
+                        ? { ...n, position: c.position }
+                        : n
+                    }),
+                  edges: definition.edges.filter(
+                    (e) => !removed.has(e.source) && !removed.has(e.target),
+                  ),
+                }
+                edit(next, removed.size > 0)
+              }}
+              onNodeDragStop={() => {
+                if (dragBase.current) {
+                  history.current.push(dragBase.current)
+                  dragBase.current = null
+                  setDefinition({ ...current.current! })
+                }
+              }}
+              onEdgesChange={(changes) => {
+                const ids = new Set(changes.filter((c) => c.type === 'remove').map((c) => c.id))
+                if (ids.size)
+                  edit({ ...definition, edges: definition.edges.filter((e) => !ids.has(e.id)) })
+              }}
+              onConnect={(c) => {
+                if (
+                  c.source === c.target ||
+                  definition.edges.some(
+                    (e) =>
+                      e.source === c.source &&
+                      e.target === c.target &&
+                      e.sourceHandle === c.sourceHandle,
+                  )
+                )
+                  return
+                edit({
+                  ...definition,
+                  edges: [
+                    ...definition.edges,
+                    {
+                      id: crypto.randomUUID(),
+                      source: c.source,
+                      target: c.target,
+                      sourceHandle: c.sourceHandle ?? 'out',
+                      targetHandle: 'in',
+                    },
+                  ],
+                })
+              }}
+            >
+              <Background gap={20} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </div>
+          {!narrow && inspector}
         </div>
       </div>
-    </div>
+    </TooltipProvider>
   )
 }
