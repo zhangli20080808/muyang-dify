@@ -28,7 +28,8 @@
     "rxjs": "7.8.1",
     "zod": "3.25.76",
     "typeorm": "0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "@zhiliu/workflow-engine": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "11.2.12",

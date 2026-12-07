@@ -1,3 +1,4 @@
+import { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import {
@@ -137,6 +138,7 @@ export class WorkflowDraft {
 }
 
 export const entities = [
+  WorkflowRun, WorkflowNodeRun, WorkflowRunEvent,
   User,
   Session,
   Workspace,
@@ -145,3 +147,5 @@ export const entities = [
   App,
   WorkflowDraft,
 ]
+
+export { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'

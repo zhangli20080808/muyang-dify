@@ -62,6 +62,9 @@ importers:
       '@zhiliu/security':
         specifier: workspace:*
         version: link:../../packages/security
+      '@zhiliu/workflow-engine':
+        specifier: workspace:*
+        version: link:../../packages/workflow-engine
       '@zhiliu/workflow-schema':
         specifier: workspace:*
         version: link:../../packages/workflow-schema
@@ -145,6 +148,9 @@ importers:
       '@zhiliu/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@zhiliu/workflow-engine':
+        specifier: workspace:*
+        version: link:../../packages/workflow-engine
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -183,6 +189,12 @@ importers:
         version: 8.23.1
 
   packages/security: {}
+
+  packages/workflow-engine:
+    dependencies:
+      '@zhiliu/workflow-schema':
+        specifier: workspace:*
+        version: link:../workflow-schema
 
   packages/workflow-schema:
     dependencies:
