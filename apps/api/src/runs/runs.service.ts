@@ -1,3 +1,4 @@
+import { ModelsService } from '../models/models.service'
 import { Inject, Injectable } from '@nestjs/common'
 import {
   App,
@@ -21,12 +22,16 @@ import { fail } from '../common/http/api-error'
 export class RunsService {
   constructor(
     @Inject(DATABASE) private db: Database,
+    @Inject(ModelsService) private connections: ModelsService,
     @Inject(AppsService) private apps: AppsService,
     @Inject(API_CONFIG) private settings: ApiConfig,
   ) {}
-  models() {
+  async models(w?: string) {
+    const connections = w ? await this.connections.catalog(w) : []
     return {
-      configured: !!this.settings.MODEL_API_KEY,
+      connections,
+      legacyConfigured: !!this.settings.MODEL_API_KEY,
+      configured: !!this.settings.MODEL_API_KEY || connections.length > 0,
       models: this.settings.MODEL_IDS.split(',')
         .map((s) => s.trim())
         .filter(Boolean),
@@ -67,12 +72,16 @@ export class RunsService {
           '流程配置或输入不符合执行要求',
         )
       }
-      if (
-        d.nodes.some((n) => n.kind === 'llm') &&
-        (!this.models().configured ||
-          d.nodes.some((n) => n.kind === 'llm' && !this.models().models.includes(n.config.model)))
-      )
-        fail(409, 'MODEL_NOT_CONFIGURED', '请在服务端配置密钥和允许使用的模型')
+      const catalog = await this.models(w)
+      for (const node of d.nodes) {
+        if (node.kind !== 'llm') continue
+        const available = node.config.connectionId
+          ? catalog.connections.some(
+              (c) => c.connectionId === node.config.connectionId && c.model === node.config.model,
+            )
+          : !!this.settings.MODEL_API_KEY && catalog.models.includes(node.config.model)
+        if (!available) fail(409, 'MODEL_NOT_CONFIGURED', '所选模型连接不可用，请检查模型服务设置')
+      }
       const active = await tx.query(
         `SELECT COUNT(*)::integer AS count FROM "WorkflowRun" WHERE "appId"=$1 AND status IN ('queued','running')`,
         [id],
@@ -99,22 +108,20 @@ export class RunsService {
   }
   async list(userId: string, w: string, appId: string) {
     await this.apps.findOne(userId, w, appId)
-    return this.db
-      .getRepository(WorkflowRun)
-      .find({
-        where: { workspaceId: w, appId },
-        order: { createdAt: 'DESC', id: 'DESC' },
-        take: 20,
-        select: {
-          id: true,
-          status: true,
-          errorCode: true,
-          revision: true,
-          createdAt: true,
-          startedAt: true,
-          finishedAt: true,
-        },
-      })
+    return this.db.getRepository(WorkflowRun).find({
+      where: { workspaceId: w, appId },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: 20,
+      select: {
+        id: true,
+        status: true,
+        errorCode: true,
+        revision: true,
+        createdAt: true,
+        startedAt: true,
+        finishedAt: true,
+      },
+    })
   }
   async detail(userId: string, w: string, appId: string, id: string) {
     const run = await this.find(userId, w, appId, id)
@@ -131,12 +138,10 @@ export class RunsService {
     return this.find(userId, w, appId, id)
   }
   async events(id: string, after: number) {
-    return this.db
-      .getRepository(WorkflowRunEvent)
-      .find({
-        where: { runId: id, sequence: MoreThan(after) },
-        order: { sequence: 'ASC' },
-        take: 200,
-      })
+    return this.db.getRepository(WorkflowRunEvent).find({
+      where: { runId: id, sequence: MoreThan(after) },
+      order: { sequence: 'ASC' },
+      take: 200,
+    })
   }
 }

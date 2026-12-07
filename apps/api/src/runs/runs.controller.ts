@@ -34,7 +34,7 @@ export class RunsController {
     @Param('workspaceId') w: string,
   ) {
     await this.apps.access(req.user.row.userId, w)
-    return envelope(req, this.runs.models())
+    return envelope(req, await this.runs.models(w))
   }
   @Post('workspaces/:workspaceId/apps/:appId/runs') @HttpCode(202) async create(
     @Req() req: AuthenticatedRequest,

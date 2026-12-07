@@ -1,3 +1,4 @@
+import { ModelsModule } from './models/models.module'
 import { RunsModule } from './runs/runs.module'
 import { AppsModule } from './apps/apps.module'
 import { WorkflowsModule } from './workflows/workflows.module'
@@ -17,6 +18,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter'
     AppsModule,
     WorkflowsModule,
     RunsModule,
+    ModelsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })

@@ -76,7 +76,7 @@ async function main() {
       200,
     )
     const models = await call(`/workspaces/${user.w}/models`, token)
-    assert.deepEqual(models.data.data, { configured: true, models: ['unit-model'] })
+    assert.deepEqual(models.data.data, { configured: true, legacyConfigured: true, connections: [], models: ['unit-model'] })
     assert.ok(!JSON.stringify(models).includes('fixture-secret-only'))
     assert.equal(
       (await call(path + '/runs', token, 'POST', { revision: 1, inputs: { query: 'x' } })).status,

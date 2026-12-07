@@ -1,3 +1,4 @@
+import { Models1796600000000 } from './migrations/Models1796600000000'
 import 'reflect-metadata'
 import { Execution1796590000000 } from './migrations/Execution1796590000000'
 import { DataSource, type DataSourceOptions } from 'typeorm'
@@ -11,7 +12,12 @@ export function databaseOptions(url = process.env.DATABASE_URL): DataSourceOptio
     type: 'postgres',
     url,
     entities,
-    migrations: [Foundation1796500000000, Applications1796500000001, Execution1796590000000],
+    migrations: [
+      Foundation1796500000000,
+      Applications1796500000001,
+      Execution1796590000000,
+      Models1796600000000,
+    ],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false,
     migrationsRun: false,

@@ -1,3 +1,5 @@
+import { workspaceGateway } from '@zhiliu/model-providers'
+import { config } from '@zhiliu/config'
 import { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent, type DataSource } from '@zhiliu/database'
 import {
   executeWorkflow,
@@ -52,7 +54,7 @@ export class WorkflowRunner {
       const output = await executeWorkflow(
         run.definition as Definition,
         run.inputs,
-        this.model,
+        workspaceGateway(this.db, run.workspaceId, config(), this.model),
         controller.signal,
         (event) => this.record(id, event),
       )
@@ -67,16 +69,14 @@ export class WorkflowRunner {
           : e instanceof ExecutionError
             ? e.code
             : 'EXECUTION_FAILED'
-      await this.db
-        .getRepository(WorkflowRun)
-        .update(
-          { id, workerId: this.id, status: 'running' },
-          {
-            status: code === 'CANCELLED' ? 'cancelled' : 'failed',
-            errorCode: code,
-            finishedAt: new Date(),
-          },
-        )
+      await this.db.getRepository(WorkflowRun).update(
+        { id, workerId: this.id, status: 'running' },
+        {
+          status: code === 'CANCELLED' ? 'cancelled' : 'failed',
+          errorCode: code,
+          finishedAt: new Date(),
+        },
+      )
     } finally {
       clearInterval(timer)
       clearTimeout(deadline)

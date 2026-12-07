@@ -1,3 +1,4 @@
+import { ModelConnection } from './model-connection'
 import { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
@@ -138,7 +139,10 @@ export class WorkflowDraft {
 }
 
 export const entities = [
-  WorkflowRun, WorkflowNodeRun, WorkflowRunEvent,
+  ModelConnection,
+  WorkflowRun,
+  WorkflowNodeRun,
+  WorkflowRunEvent,
   User,
   Session,
   Workspace,
@@ -149,3 +153,5 @@ export const entities = [
 ]
 
 export { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
+
+export { ModelConnection } from './model-connection'

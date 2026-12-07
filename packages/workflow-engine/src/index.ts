@@ -8,6 +8,7 @@ import {
 export type Values = Record<string, string | number | boolean>
 export type Usage = { inputTokens?: number; outputTokens?: number }
 export type ModelRequest = {
+  connectionId?: string
   model: string
   systemPrompt: string
   userPrompt: string
@@ -127,6 +128,7 @@ export async function executeWorkflow(
         case 'llm': {
           const result = await model.generate({
             model: node.config.model,
+            connectionId: node.config.connectionId,
             systemPrompt: template(node.config.systemPrompt),
             userPrompt: template(node.config.userPrompt),
             temperature: node.config.temperature,
