@@ -92,3 +92,10 @@ API/Worker 的开发监听已显式指定根 TypeScript 配置，避免 TypeORM 
 文件下载位于 apps/web/public/openapi；逐期清单位于 docs/api；操作指引 `/api-guide`。执行 `pnpm docs:generate` 更新目录、Markdown 清单与 OpenAPI，执行 `pnpm test:openapi` 检查路由覆盖、分期唯一性、引用、认证和关键契约。请求 Schema 从 API Zod 定义转换，业务图校验/权限仍以服务端为准；导入文件中没有真实 JWT、模型密钥或账号密码。
 
 Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草稿 PUT 使用读草稿响应的 ETag 原样填 If-Match；运行 POST 使用最新 revision；SSE 使用 Bearer JWT 和 after 游标。URL 已带 /api/v1，不能再把 /api/v1 重复添加到服务地址。当前没有在 Apifox 客户端实际执行导入验收。
+
+
+## 前端 UI 与组件规范（2026-12-07）
+
+前端已接入 Tailwind CSS v4 与 shadcn/ui（Radix），使用 Dify 式浅色工作台。组件源码位于 apps/web/src/components/ui；主题位于 apps/web/src/app/globals.css。拉取依赖变更后执行 pnpm install --frozen-lockfile，启动命令保持 pnpm dev。
+
+工作台、登录注册、节点编辑与测试运行、开发文档均统一升级；编辑器右侧通过“节点配置 / 测试运行”切换。UI 本轮没有新增业务接口或表。记录见 [UI 升级](docs/phases/03-ui-upgrade.md)，网页入口 /development#ui 与 /development/ui-upgrade。

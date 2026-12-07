@@ -181,6 +181,7 @@ writeFileSync(
 )
 const data = {
   apiPhases,
+  uiUpgrade: readFileSync('docs/phases/03-ui-upgrade.md', 'utf8'),
   phase3: readFileSync('docs/phases/03-workflow-execution.md', 'utf8'),
   phase2: readFileSync('docs/phases/02-apps-workflow-editor.md', 'utf8'),
   schemaSource: 'packages/database/src/entities.ts',

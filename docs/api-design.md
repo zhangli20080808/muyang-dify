@@ -178,3 +178,8 @@ JWT 使用独立 JWT_SECRET、HS256、issuer=zhiliu-api、audience=zhiliu-client
 文件下载位于 apps/web/public/openapi；逐期清单位于 docs/api；操作指引 `/api-guide`。执行 `pnpm docs:generate` 更新目录、Markdown 清单与 OpenAPI，执行 `pnpm test:openapi` 检查路由覆盖、分期唯一性、引用、认证和关键契约。请求 Schema 从 API Zod 定义转换，业务图校验/权限仍以服务端为准；导入文件中没有真实 JWT、模型密钥或账号密码。
 
 Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草稿 PUT 使用读草稿响应的 ETag 原样填 If-Match；运行 POST 使用最新 revision；SSE 使用 Bearer JWT 和 after 游标。URL 已带 /api/v1，不能再把 /api/v1 重复添加到服务地址。当前没有在 Apifox 客户端实际执行导入验收。
+
+
+## UI 升级与接口增量（2026-12-07）
+
+本轮前端统一组件与页面布局，不新增业务 API，不调整 Bearer JWT、ETag/If-Match、revision 或 SSE 协议。Apifox 仍按一期 8、二期 9、三期 6 个端点导入；UI 记录入口 /development#ui。

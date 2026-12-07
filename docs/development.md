@@ -153,3 +153,10 @@ API 和 Worker 的开发脚本固定使用 `tsx watch --tsconfig ../../tsconfig.
 文件下载位于 apps/web/public/openapi；逐期清单位于 docs/api；操作指引 `/api-guide`。执行 `pnpm docs:generate` 更新目录、Markdown 清单与 OpenAPI，执行 `pnpm test:openapi` 检查路由覆盖、分期唯一性、引用、认证和关键契约。请求 Schema 从 API Zod 定义转换，业务图校验/权限仍以服务端为准；导入文件中没有真实 JWT、模型密钥或账号密码。
 
 Apifox 导入后先用一期登录获取 accessToken 并配置 Bearer JWT。草稿 PUT 使用读草稿响应的 ETag 原样填 If-Match；运行 POST 使用最新 revision；SSE 使用 Bearer JWT 和 after 游标。URL 已带 /api/v1，不能再把 /api/v1 重复添加到服务地址。当前没有在 Apifox 客户端实际执行导入验收。
+
+
+## 前端样式与组件维护（2026-12-07）
+
+依赖由 pnpm-lock.yaml 锁定，更新依赖后执行 pnpm install --frozen-lockfile。Tailwind CSS v4 通过 apps/web/postcss.config.mjs 接入，shadcn/ui 的 Radix 组件源码在 apps/web/src/components/ui；主题与基础样式在 globals.css，业务 CSS 按页面隔离。不要重新初始化 Next.js 工程或用全局 button/aside/header 规则覆盖所有组件。组件更新须审阅本地差异，保留中文无障碍标签及现有主题。
+
+启动仍为 pnpm dev；进入应用编辑器后在右侧“测试运行”标签执行已保存草稿，窄屏从“配置”打开抽屉。组件及实测记录见 docs/phases/03-ui-upgrade.md、网页 /development/ui-upgrade。生产构建验证应使用隔离目录，避免占用正在运行服务的 .next。

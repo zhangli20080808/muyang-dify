@@ -1,37 +1,39 @@
+import { Brand } from '../../components/brand'
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../components/ui/table'
 import records from '../../generated/development.json'
 export default function ApiGuide() {
   return (
-    <main style={{ maxWidth: 1080, margin: '0 auto', padding: 32, lineHeight: 1.9 }}>
+    <main className="doc-page"><div className="mb-6"><Brand/></div>
       <a href="/development#api">← 分期接口目录</a>
       <h1>Apifox 分期导入</h1>
       <p>每期只包含该期新增端点。首次导入推荐用全量文件，后续开发按阶段增量导入即可。</p>
-      <table>
-        <thead>
-          <tr>
-            <th>阶段</th>
-            <th>新增接口</th>
-            <th>OpenAPI 文件 / 导入 URL</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>阶段</TableHead>
+            <TableHead>新增接口</TableHead>
+            <TableHead>OpenAPI 文件 / 导入 URL</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {records.apiPhases.map((p) => (
-            <tr key={p.id}>
-              <td>{p.label}</td>
-              <td>{p.count}</td>
-              <td>
+            <TableRow key={p.id}>
+              <TableCell>{p.label}</TableCell>
+              <TableCell>{p.count}</TableCell>
+              <TableCell>
                 <a href={p.openapiUrl}>{p.openapiUrl}</a>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-          <tr>
-            <td>全量，按阶段分组</td>
-            <td>{records.apis.length}</td>
-            <td>
+          <TableRow>
+            <TableCell>全量，按阶段分组</TableCell>
+            <TableCell>{records.apis.length}</TableCell>
+            <TableCell>
               <a href="/openapi/all.json">/openapi/all.json</a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
       <h2>导入与配置</h2>
       <ol>
         <li>

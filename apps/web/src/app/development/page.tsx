@@ -2,6 +2,10 @@
 import { useEffect, useState } from 'react'
 import records from '../../generated/development.json'
 import styles from './records.module.css'
+import { Brand } from '../../components/brand'
+import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
+import { NativeSelect } from '../../components/ui/native-select'
 const sections = [
   ['overview', '项目总览'],
   ['database', '数据库与表'],
@@ -11,6 +15,7 @@ const sections = [
   ['progress', '开发过程'],
   ['phase2', '第二期 · 应用与工作流'],
   ['phase3', '第三期 · 工作流执行'],
+  ['ui', '前端 UI 升级'],
 ] as const
 const fieldNotes: Record<string, string> = {
   id: '主键',
@@ -46,7 +51,8 @@ function Code({ text }: { text: string }) {
     [failed, setFailed] = useState(false)
   return (
     <div className={styles.code}>
-      <button
+      <Button
+        variant="ghost"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(text)
@@ -59,7 +65,7 @@ function Code({ text }: { text: string }) {
         }}
       >
         {failed ? '请手动选择复制' : copied ? '已复制' : '复制'}
-      </button>
+      </Button>
       <pre>{text}</pre>
     </div>
   )
@@ -94,24 +100,23 @@ export default function Development() {
   return (
     <div className={styles.layout}>
       <aside className={styles.sidebar}>
-        <a href="/" className={styles.brand}>
-          织流 AI <span>开发记录</span>
-        </a>
+        <Brand caption="开发记录" />
         <p className={styles.caption}>项目交接与实现档案</p>
         <nav aria-label="开发文档导航">
           {sections.map(([id, label]) => (
-            <button
+            <Button
+              variant="ghost"
               key={id}
               aria-current={active === id ? 'page' : undefined}
               onClick={() => select(id)}
               className={active === id ? styles.active : ''}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </nav>
         <div className={styles.sidebarBottom}>
-          <span>第二期开发中</span>
+          <span>工程、应用与真实运行 · 持续迭代</span>
           <a href="/">返回工作台</a>
         </div>
       </aside>
@@ -126,6 +131,18 @@ export default function Development() {
           </div>
           <span className={styles.badge}>持续更新</span>
         </header>
+        {active === 'ui' && (
+          <section>
+            <div className={styles.notice}>
+              <strong>Tailwind CSS + shadcn/ui · 统一界面与交互</strong>
+              <p>登录、工作台、流程编辑和开发文档的设计与验证记录。</p>
+            </div>
+            <p>
+              <a href="/development/ui-upgrade">独立页面打开 UI 升级记录 →</a>
+            </p>
+            <Code text={records.uiUpgrade} />
+          </section>
+        )}
         {active === 'phase3' && (
           <section>
             <h2>第三期 · 执行引擎与调试</h2>
@@ -134,8 +151,8 @@ export default function Development() {
               dev，再刷新页面或点击“刷新记录”。
             </p>
             <p>
-              DeepSeek 真实服务连通检查已通过；现有 API/Worker
-              需重新启动加载本机配置。浏览器运行全链路仍待验收。
+              DeepSeek
+              浏览器真实运行、输出展示和刷新后历史恢复已验证；供应商取消、超时及运行中重启仍待验收。
             </p>
             <a href="/development/phase-3">独立页面打开第三期记录</a>
             <Code text={records.phase3} />
@@ -149,8 +166,8 @@ export default function Development() {
             </p>
             <a href="/development/phase-2">在独立页面打开第二期记录</a>
             <p>
-              二期已本地分组提交。TypeORM 回归通过；窄屏、Cmd+S、412
-              本地保留和离开确认已检查。断网、401 恢复和远端加载结果待验收，见下方记录。
+              二期已本地分组提交。TypeORM 回归及断网、401 恢复、412
+              冲突保全、远端加载已完成历史验收；本轮 UI 改造后的回归单独记载。
             </p>
             <Code text={records.phase2} />
           </section>
@@ -158,25 +175,25 @@ export default function Development() {
         {active === 'overview' && (
           <>
             <div className={styles.notice}>
-              <strong>当前已实现：注册与登录、个人空间、权限隔离、服务健康检查。</strong>
-              <p>应用编辑、流程执行和知识库入库尚未实现。以下页面将实际实现与后续计划分开呈现。</p>
+              <strong>当前已实现：账号与空间、工作流应用、可视化编辑、真实模型运行。</strong>
+              <p>应用支持保存、校验与历史调试；知识库检索、HTTP 执行和发布仍在后续计划中。</p>
             </div>
             <div className={styles.summary}>
-              <button onClick={() => select('database')}>
+              <Button variant="ghost" onClick={() => select('database')}>
                 <span>已实现业务表</span>
                 <strong>{records.tables.length}</strong>
                 <small>查看字段、主键与关联</small>
-              </button>
-              <button onClick={() => select('api')}>
+              </Button>
+              <Button variant="ghost" onClick={() => select('api')}>
                 <span>已实现 API</span>
                 <strong>{records.apis.length}</strong>
                 <small>查看请求、认证与返回值</small>
-              </button>
-              <button onClick={() => select('startup')}>
+              </Button>
+              <Button variant="ghost" onClick={() => select('startup')}>
                 <span>本地启动</span>
-                <strong>2 步</strong>
+                <strong>1 条命令</strong>
                 <small>首次初始化后日常启动</small>
-              </button>
+              </Button>
             </div>
             <h2>先了解这三个部分</h2>
             <div className={styles.rows}>
@@ -245,7 +262,7 @@ export default function Development() {
             </div>
             <Code text="jdbc:postgresql://127.0.0.1:55432/zhiliu" />
             <h2>业务表与字段</h2>
-            <input
+            <Input
               className={styles.search}
               aria-label="搜索数据库表"
               placeholder="搜索表名或用途，例如 User、会话"
@@ -254,7 +271,8 @@ export default function Development() {
             />
             {tableList.map((t) => (
               <section key={t.name} className={styles.entity}>
-                <button
+                <Button
+                  variant="ghost"
                   className={styles.entityHeading}
                   onClick={() => setExpanded(expanded === t.name ? '' : t.name)}
                   aria-expanded={expanded === t.name}
@@ -264,7 +282,7 @@ export default function Development() {
                     <strong>{t.title}</strong>
                   </span>
                   <span>{expanded === t.name ? '收起字段' : '查看字段'}</span>
-                </button>
+                </Button>
                 <p>{t.description}</p>
                 {expanded === t.name && (
                   <>
@@ -331,7 +349,7 @@ export default function Development() {
               只列当前控制器中已经实现的端点。控制台使用 Bearer JWT 认证；当前尚未实现对外应用调用
               API。
             </div>
-            <input
+            <Input
               className={styles.search}
               aria-label="搜索 API"
               placeholder="搜索路径、方法或用途"
@@ -340,14 +358,14 @@ export default function Development() {
             />
             <label>
               按新增阶段查看{' '}
-              <select value={apiPhase} onChange={(e) => setApiPhase(e.target.value)}>
+              <NativeSelect value={apiPhase} onChange={(e) => setApiPhase(e.target.value)}>
                 <option value="all">全部阶段</option>
                 {records.apiPhases.map((phase) => (
                   <option key={phase.id} value={phase.number}>
                     {phase.label}（新增 {phase.count} 个）
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <p>
               各期文件只含本期新增接口，不重复以前的接口；请求 Body、路径/查询参数、Bearer
@@ -582,7 +600,7 @@ export default function Development() {
                     [
                       'apps/api',
                       '统一业务接口、JWT 认证与权限检查',
-                      `${records.apis.length} 个已编写端点，二期数据库待迁移`,
+                      `${records.apis.length} 个已编写端点，迁移执行情况以本机数据库为准`,
                     ],
                     ['apps/worker', '独立后台处理进程', '本期只有心跳'],
                     ['packages/database', '唯一数据库模型、迁移和初始化', '已实现'],

@@ -128,3 +128,8 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 首个服务采用 DeepSeek，服务端默认 MODEL_BASE_URL=https://api.deepseek.com、MODEL_IDS=deepseek-flash。请将新密钥仅放本机 .env 的 MODEL_API_KEY，不提交、不发聊天。配置后由使用者重启 API 与 Worker；数据库只需 pnpm db:migrate，不必重新 seed。pnpm model:check 是实际服务连通检查，未配置时明确退出；pnpm test:engine 和 pnpm test:execution 使用测试服务验证内部链路。
 
 详细协议、字段、接口和已通过/未验收项见 docs/phases/03-workflow-execution.md，网页 /development/phase-3。当前真实 DeepSeek 调用和浏览器运行全链路仍未验收，不能将 fixture 成功当成真实生成成功。
+
+
+## 前端界面层（2026-12-07）
+
+apps/web 使用 Tailwind CSS v4 + shadcn/ui Radix 组件，基础组件位于 src/components/ui，当前只有一个前端消费者，不额外拆共享 UI 包。业务页面组合基础组件，XYFlow 仍负责画布；执行、自动保存队列及协议独立于展示组件。桌面编辑器 Tabs 保持运行面板挂载，移动端通过 Sheet 访问配置。此轮沿用现有 API 和数据库契约。

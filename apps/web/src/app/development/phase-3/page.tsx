@@ -1,21 +1,17 @@
 import records from '../../../generated/development.json'
-export default function PhaseThree() {
+import { Brand } from '../../../components/brand'
+export default function PhaseRecord() {
   return (
-    <main style={{ maxWidth: 1100, margin: '0 auto', padding: 32 }}>
-      <a href="/development#phase3">← 返回开发记录</a>
+    <main className="doc-page">
+      <div className="flex items-center justify-between gap-4">
+        <Brand />
+        <a href="/development#phase3" className="text-xs">
+          ← 返回开发记录
+        </a>
+      </div>
       <h1>第三期 · 真实工作流执行</h1>
-      <p>执行引擎、运行接口、Worker、模型配置与验证记录。</p>
-      <pre
-        style={{
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          lineHeight: 1.9,
-          fontFamily: 'inherit',
-          fontSize: 14,
-        }}
-      >
-        {records.phase3}
-      </pre>
+      <p>设计、接口与实际验证记录。完整数据库和接口目录见开发记录。</p>
+      <pre>{records.phase3}</pre>
     </main>
   )
 }
