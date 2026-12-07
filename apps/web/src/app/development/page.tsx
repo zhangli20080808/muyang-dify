@@ -123,7 +123,7 @@ export default function Development() {
           </div>
           <span className={styles.badge}>持续更新</span>
         </header>
-        {active === 'phase3' && <section><h2>第三期 · 执行引擎与调试</h2><p>DeepSeek 兼容网关、运行队列和调试面板已接入。真实服务连通和浏览器运行全链路尚待验收。</p><a href="/development/phase-3">独立页面打开第三期记录</a><Code text={records.phase3}/></section>}
+        {active === 'phase3' && <section><h2>第三期 · 执行引擎与调试</h2><p>启动配置已修复：模型变量仅透传给 API/Worker。更新后需重新运行根目录 pnpm dev，再刷新页面或点击“刷新记录”。</p><p>DeepSeek 真实服务连通检查已通过；现有 API/Worker 需重新启动加载本机配置。浏览器运行全链路仍待验收。</p><a href="/development/phase-3">独立页面打开第三期记录</a><Code text={records.phase3}/></section>}
         {active === 'phase2' && (
           <section>
             <h2>第二期 · 设计与实现记录</h2><p>2026-12-07：登录失效恢复、双窗口冲突、下载保全、确认加载远端、保存传输中断重试已完成浏览器验收。二期核心闭环可进入三期，详见下方最新记录。</p>

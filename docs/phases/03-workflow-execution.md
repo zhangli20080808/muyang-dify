@@ -92,3 +92,23 @@ SSE 每批检查空间权限和会话是否仍有效，退出登录后停止推�
 新密钥配置后先运行 model:check，再用新应用配置 deepseek-flash，完成创建运行、真实生成、流式显示、取消、刷新查看历史及服务重启检查。三期完成前保持此记录的未验收项可见。
 
 收尾回归：pnpm test:workflows、pnpm test:api、pnpm test:jwt 均通过；API 与 Worker 的 tsup 构建通过。pnpm model:check 实际退出码 2，原因是本机 MODEL_API_KEY 尚未配置，没有调用 DeepSeek；需配置新密钥后继续真实服务验收。
+
+
+## DeepSeek 本机配置与真实连通检查（2026-12-07）
+
+已按用户明确授权，将用户提供的密钥配置到本机 .env 的 MODEL_API_KEY；原有数据库、认证等设置已保留。.env 被 Git 忽略且未跟踪，文件权限为 600，密钥未写入代码、文档或提交。
+
+`pnpm model:check` 已真实调用 DeepSeek 并成功收到文本响应；本次供应商返回 inputTokens=13、outputTokens=1。此结果只证明模型服务连通，不等同于浏览器 → 运行 API → Worker → SSE 的完整链路已验收。此前“尚未配置密钥”的记录属于本次配置之前的历史状态。
+
+现有 API 与 Worker 进程在启动时读取环境变量，需使用者重新启动后加载新 .env；本次没有启停用户管理的服务。重新启动后，在大模型节点填写 deepseek-flash，先保存，再从测试运行面板输入 Start 参数进行完整运行验收。
+
+
+## 修复：重启后模型密钥仍未生效（2026-12-07）
+
+原因：根目录 dotenv 已加载 .env，但 Turborepo 严格环境过滤没有声明 MODEL_*，API/Worker 子进程收不到模型配置。仅 pnpm model:check 直连成功不能证明 pnpm dev 启动链路正常。
+
+修复：turbo.json 为 @zhiliu/api#dev 和 @zhiliu/worker#dev 显式声明 passThroughEnv: ["MODEL_*"]，前端任务不透传模型密钥。原有数据库/JWT 配置保持不变，不改成宽松模式。
+
+验证：node --test scripts/model-env.test.mjs 通过，检查配置包声明的全部模型变量；在独立 4319 端口经 dotenv → turbo → API 启动并登录，模型目录实际返回 configured=true、deepseek-flash。临时进程已关闭，未启停用户 4300/4301 服务。
+
+操作：停止旧的根目录开发命令，在项目根目录重新运行 pnpm dev。必须重新启动 Turbo 启动器；仅 tsx 自动重载或只刷新网页仍继承旧环境。随后在编辑器点击“刷新记录”，现在会同时刷新模型配置状态，也可整页刷新。

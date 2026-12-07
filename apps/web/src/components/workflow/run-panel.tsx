@@ -54,15 +54,17 @@ export default function RunPanel({
   const fields = definition.nodes.find((n) => n.kind === 'start')?.config.inputs ?? []
   async function refresh() {
     try {
-      setRuns(await request<Run[]>(root))
+      const [history, configured] = await Promise.all([
+        request<Run[]>(root),
+        request<{ configured: boolean; models: string[] }>(`/workspaces/${workspaceId}/models`),
+      ])
+      setRuns(history)
+      setModels(configured)
     } catch (e) {
       setError((e as Error).message)
     }
   }
   useEffect(() => {
-    void request<{ configured: boolean; models: string[] }>(`/workspaces/${workspaceId}/models`)
-      .then(setModels)
-      .catch((e) => setError(e.message))
     void refresh()
   }, [root, workspaceId])
   useEffect(() => {
@@ -145,7 +147,7 @@ export default function RunPanel({
       <p>运行已保存的流程快照，最多等待三分钟；首次支持开始、大模型、条件和结束节点。</p>
       {models && !models.configured && (
         <p className="error">
-          尚未配置服务端 MODEL_API_KEY，无法调用真实模型。请配置后重启 API 与 Worker。
+          当前服务尚未读取到模型密钥。请检查 .env 和启动配置，重启 API 与 Worker 后点击“刷新记录”。
         </p>
       )}
       {models && (

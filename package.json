@@ -30,7 +30,8 @@
     "db:check": "dotenv -e .env -- pnpm --filter @zhiliu/database check",
     "test:engine": "tsx --test packages/workflow-engine/src/*.test.ts",
     "test:execution": "dotenv -e .env -- tsx tests/integration/execution.ts",
-    "model:check": "dotenv -e .env -- tsx scripts/check-model.ts"
+    "model:check": "dotenv -e .env -- tsx scripts/check-model.ts",
+    "test:model-env": "node --test scripts/model-env.test.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

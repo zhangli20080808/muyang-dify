@@ -13,6 +13,16 @@
     "typecheck": {
       "dependsOn": ["^typecheck"],
       "outputs": []
+    },
+    "@zhiliu/api#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["MODEL_*"]
+    },
+    "@zhiliu/worker#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["MODEL_*"]
     }
   },
   "globalPassThroughEnv": [
