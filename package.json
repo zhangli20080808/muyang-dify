@@ -27,7 +27,10 @@
     "dev:stop": "dotenv -e .env -- node scripts/stop-dev.mjs",
     "test:workflow-schema": "tsx --test packages/workflow-schema/src/*.test.ts",
     "test:workflows": "dotenv -e .env -- tsx tests/integration/workflows.ts",
-    "db:check": "dotenv -e .env -- pnpm --filter @zhiliu/database check"
+    "db:check": "dotenv -e .env -- pnpm --filter @zhiliu/database check",
+    "test:engine": "tsx --test packages/workflow-engine/src/*.test.ts",
+    "test:execution": "dotenv -e .env -- tsx tests/integration/execution.ts",
+    "model:check": "dotenv -e .env -- tsx scripts/check-model.ts"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

@@ -1,0 +1,94 @@
+# 第三期：真实工作流执行
+
+记录日期：2026-12-07。状态：执行链路已编码并通过隔离测试；真实 DeepSeek 调用及浏览器运行全链路尚待验收，不宣称已完成三期。
+
+## 需求与本次范围
+
+已保存草稿 → 填写 Start 输入 → 创建不可变运行快照 → Worker 执行 → SSE 实时节点/文本事件 → 最终输出、错误与 Token 统计。
+首批执行 Start、LLM、Condition、End；HTTP 和 Knowledge 仍可编辑保存，但包含这些节点的运行请求明确拒绝，不返回模拟结果。发布不在本批范围。
+
+## 模型选择与配置
+
+已确认采用 OpenAI 兼容接口，首个供应商为 DeepSeek。
+2026-12-07 核对官方文档：https://api-docs.deepseek.com/ 与 https://api-docs.deepseek.com/api/create-chat-completion/。
+默认基地址 https://api.deepseek.com，模型 deepseek-flash，调用 chat/completions，使用 max_tokens。
+密钥仅从本机 .env 的 MODEL_API_KEY 读取；不会从流程节点读取密钥或任意 endpoint。不要将密钥放进提示词、代码、文档或聊天。已在聊天出现过的密钥应撤销后重新生成；本实现不复制该密钥。
+
+| 环境变量 | 默认 / 用途 |
+|---|---|
+| MODEL_BASE_URL | https://api.deepseek.com，服务端可信配置 |
+| MODEL_API_KEY | 无默认值；由使用者填入本机 .env |
+| MODEL_IDS | deepseek-flash，逗号分隔允许的模型标识 |
+| MODEL_TOKEN_PARAMETER | max_tokens；其他兼容服务可设 max_completion_tokens |
+| MODEL_DISABLE_THINKING | true；DeepSeek 使用 thinking.type=disabled，其他不支持 thinking 字段的兼容服务应设 false |
+| MODEL_TIMEOUT_MS | 60000，每次模型请求超时，上限 180000 |
+| MODEL_MAX_TOKENS | 2048，生成 Token 上限，配置上限 8192 |
+
+不自动枚举供应商账号，不把服务地址或密钥返回前端。配置变化后由使用者重启 API 和 Worker；本次未启停用户服务。
+`pnpm model:check` 发送固定的连通性测试提示词，最多生成 16 Token；缺少密钥时明确退出，不伪造成功。
+
+## 架构与目录
+
+- packages/workflow-engine：纯协议执行、输入校验、变量解析、条件分支、模型网关、取消和安全错误码。
+- apps/api/src/runs：运行创建、列表/详情、取消、模型标识目录和 SSE。
+- apps/worker/src/workflow-runner.ts：PostgreSQL 持久队列与任务执行。Worker 每 5 秒检查一次队列，每个进程同时执行一个任务。
+- 编辑器 run-panel.tsx：输入表单、只读历史、取消、SSE 重连、逐步文本输出与 Token 统计。
+
+执行时复制定义，运行固定 revision。条件分支只激活所选出口；汇合节点等待所有前驱完成或跳过，有活动入口即执行。没有活动入口的节点标记 skipped，不删除共享后代。
+引用必须能在当前运行的上游输出中找到，缺失或类型错误会明确失败；条件使用固定运算符，不执行 eval。
+
+## 数据库
+
+新增迁移 Execution1796590000000，只增加三张表及索引，不重置已有数据。
+
+| 表 | 核心字段 / 约束 |
+|---|---|
+| WorkflowRun | id、workspaceId、appId、createdById、revision、definition JSONB、inputs JSONB、output JSONB、status、errorCode、cancelRequested、lastSequence、workerId、leaseExpiresAt、startedAt、finishedAt、createdAt；app/空间/创建者外键 |
+| WorkflowNodeRun | runId+nodeId 复合主键，status、output JSONB、usage JSONB、errorCode、startedAt、finishedAt；run 删除级联 |
+| WorkflowRunEvent | runId+sequence 复合主键，payload JSONB、createdAt；run 删除级联 |
+
+运行状态 queued / running / succeeded / failed / cancelled。运行快照与输入输出是空间内业务数据，仅成员可读。错误日志不存供应商响应正文、密钥或思考内容。
+领取任务使用 FOR UPDATE SKIP LOCKED，防止多 Worker 重复领取。应用行锁串行检查并限制每个应用最多 5 个排队/执行中的任务。单次运行限时 3 分钟。
+Worker 领取后设置 5 分钟租约；进程丢失后由后续 Worker 轮询标记 WORKER_LOST，明确失败，不自动重新调用模型。排队取消立即生效，运行中取消轮询间隔 500ms，并通过 AbortSignal 中止模型传输。
+暂未提供运行清理与历史保留期限配置；历史包含业务内容，部署前需按实际数据要求制定留存策略。
+
+## API
+
+W=/api/v1/workspaces/{workspaceId}，A=W/apps/{appId}，全部复用 Bearer JWT。
+
+| 方法 | 路径 | 请求 / 响应 |
+|---|---|---|
+| GET | W/models | {configured,models}；仅返回本地配置状态与允许的模型标识，不宣称供应商可用 |
+| POST | A/runs | {revision,inputs}；202 运行记录；按当前已保存 revision 创建快照 |
+| GET | A/runs | 最近 20 次运行摘要，创建时间和 ID 降序 |
+| GET | A/runs/{runId} | 运行快照、输入输出、节点执行与错误 |
+| POST | A/runs/{runId}/cancel | 200 当前运行状态，已结束任务保持原状态 |
+| GET | A/runs/{runId}/events?after=0 | SSE，node / complete / auth_error / error 事件；id 为递增 sequence，断线后按 after 回放 |
+
+写操作限 owner/admin/editor，viewer 可查看历史与事件，非成员/资源归属错误返回 404；成员只读写入返回 403。
+其他错误：400 输入或配置错误 / UNSUPPORTED_NODE；409 APP_ARCHIVED / MODEL_NOT_CONFIGURED；412 REVISION_CONFLICT；429 RUN_LIMIT。
+SSE 每批检查空间权限和会话是否仍有效，退出登录后停止推送；连接关闭后清理循环。事件写库与序号递增在同一事务中完成。模型文本聚合后推送，保留最后完整输出；不发送 reasoning_content。
+
+## 前端流程
+
+编辑器右侧展开“测试运行与调试记录”。先保存草稿，按 Start 类型输入参数，创建任务。
+未配置密钥会显示明确提示；模型节点必须填允许列表内的标识。运行结果按实际状态显示，未调用模型时无模拟成功结果。
+查看最近 20 条记录、节点状态、逐步生成内容与 Token 用量；SSE 中断后可重新连接，运行继续在 Worker 执行；切换记录或离开页面会中止客户端流读取。
+
+## 验证证据
+
+- 引擎/网关 10 项测试通过：输入类型、不可变快照、true/false 分支与共享汇合、取消、错误正文隔离、未知节点、网关白名单、本地 HTTP 通信、SSE 文本与 usage 拼接。
+- TypeORM 增量迁移已应用，已有账号和工作空间保留。
+- 隔离 schema 集成检查通过：草稿修订约束、输入、真实数据库持久化、两个 Worker 仅一次领取、运行快照、角色/空间隔离、SSE 回放、运行中与排队取消、丢失 Worker 恢复。测试响应为 fixture，不代表 DeepSeek 真实生成。
+- 全仓类型检查：9 个包通过。
+- 浏览器工具本次连续超时，页面运行链路未验收。
+- 新 MODEL_API_KEY 尚需本机配置；不使用已暴露的聊天密钥。因此尚未完成真实 DeepSeek 连通性验收。
+
+命令：pnpm test:engine；pnpm test:execution；pnpm model:check。
+集成检查创建随机 PostgreSQL schema，并在 finally 删除该测试 schema，不重启数据库，不删除用户业务空间。测试 API 监听随机独立端口。
+
+## 后续验收
+
+新密钥配置后先运行 model:check，再用新应用配置 deepseek-flash，完成创建运行、真实生成、流式显示、取消、刷新查看历史及服务重启检查。三期完成前保持此记录的未验收项可见。
+
+收尾回归：pnpm test:workflows、pnpm test:api、pnpm test:jwt 均通过；API 与 Worker 的 tsup 构建通过。pnpm model:check 实际退出码 2，原因是本机 MODEL_API_KEY 尚未配置，没有调用 DeepSeek；需配置新密钥后继续真实服务验收。

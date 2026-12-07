@@ -21,3 +21,7 @@ README.md 为入口，docs/development.md 记录本地开发操作；apps/api/RE
 ## Context7
 
 用户询问库、框架、SDK、API、CLI 或云服务的用法、配置或调试时，先使用 Context7 的 resolve-library-id，再以完整问题调用 query-docs；优先使用对应版本和官方来源。若服务不可用，明确说明并使用官方文档核对。纯重构、业务逻辑调试、从头编写普通脚本和一般编程概念不需要额外查库文档。
+
+## Git 提交
+
+提交说明使用中文，可保留 feat/fix/refactor 等类型前缀。不擅自改写已有提交历史；提交前保留工作区其他任务的修改。

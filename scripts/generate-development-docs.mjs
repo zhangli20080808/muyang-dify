@@ -9,6 +9,9 @@ const controller = controllerFiles
   .map((path) => readFileSync('apps/api/src/' + path, 'utf8'))
   .join('\n')
 const descriptions = {
+  WorkflowRun: ['工作流运行', '不可变流程快照、持久任务状态、输入输出与归属权限。'],
+  WorkflowNodeRun: ['节点执行', '运行内的节点状态、输出、错误与 Token 用量。'],
+  WorkflowRunEvent: ['运行事件', '递增序号的持久 SSE 事件，支持游标回放。'],
   App: ['工作流应用', '空间内应用资料与归档状态。'],
   WorkflowDraft: ['工作流草稿', 'JSONB 流程定义与原子递增修订号，每个应用一份。'],
   User: ['用户账号', '保存邮箱、昵称和密码摘要；不保存明文密码。'],
@@ -116,6 +119,13 @@ for (const [path, title, request, response] of [
     request,
     response,
   ]
+for(const [path,title,request,response] of [
+ ['workspaces/:workspaceId/models','允许模型目录','无','200 {configured,models}；不返回密钥或服务地址'],
+ ['workspaces/:workspaceId/apps/:appId/runs','创建 / 最近运行记录','POST {revision,inputs}；GET 无','POST 202；GET 200 最近20条；400 输入/节点；409 模型未配置；412 修订冲突；429 配额'],
+ ['workspaces/:workspaceId/apps/:appId/runs/:runId','运行详情','无','200 运行及节点；404 归属不符'],
+ ['workspaces/:workspaceId/apps/:appId/runs/:runId/cancel','取消运行','无','200 当前状态；403 只读角色'],
+ ['workspaces/:workspaceId/apps/:appId/runs/:runId/events','运行事件流','after=0','200 SSE node/complete/auth_error/error；id 为序号'],
+]) endpoints[path]=[title,'Bearer JWT + 空间成员；写操作需 owner/admin/editor',request,response]
 const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/g)].map(
   ([, method, path]) => ({
     method: method.toUpperCase(),
@@ -127,6 +137,7 @@ const apis = [...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\('([^']+)'\)/
   }),
 )
 const data = {
+  phase3: readFileSync('docs/phases/03-workflow-execution.md', 'utf8'),
   phase2: readFileSync('docs/phases/02-apps-workflow-editor.md', 'utf8'),
   schemaSource: 'packages/database/src/entities.ts',
   apiSource: 'apps/api/src/**/*.controller.ts',

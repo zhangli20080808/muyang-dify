@@ -10,6 +10,7 @@ const sections = [
   ['architecture', '架构设计'],
   ['progress', '开发过程'],
   ['phase2', '第二期 · 应用与工作流'],
+  ['phase3', '第三期 · 工作流执行'],
 ] as const
 const fieldNotes: Record<string, string> = {
   id: '主键',
@@ -122,6 +123,7 @@ export default function Development() {
           </div>
           <span className={styles.badge}>持续更新</span>
         </header>
+        {active === 'phase3' && <section><h2>第三期 · 执行引擎与调试</h2><p>DeepSeek 兼容网关、运行队列和调试面板已接入。真实服务连通和浏览器运行全链路尚待验收。</p><a href="/development/phase-3">独立页面打开第三期记录</a><Code text={records.phase3}/></section>}
         {active === 'phase2' && (
           <section>
             <h2>第二期 · 设计与实现记录</h2><p>2026-12-07：登录失效恢复、双窗口冲突、下载保全、确认加载远端、保存传输中断重试已完成浏览器验收。二期核心闭环可进入三期，详见下方最新记录。</p>
