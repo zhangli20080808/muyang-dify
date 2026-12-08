@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
+import { toast } from 'sonner'
 import { request } from '../lib/api'
 import { Brand } from './brand'
 import { Button } from './ui/button'
@@ -43,8 +44,10 @@ export default function PublicationManager({
     [days, setDays] = useState(90),
     [rate, setRate] = useState(20),
     [secret, setSecret] = useState('')
+  const inFlight = useRef(false)
   const admin = ['owner', 'admin'].includes(role)
-  async function load() {
+  async function load(notify = false) {
+    const notification = notify ? toast.loading('正在刷新发布状态…') : undefined
     try {
       const [app, space, draft, list] = await Promise.all([
         request<{ name: string }>(root),
@@ -59,8 +62,10 @@ export default function PublicationManager({
       setCurrent(list.publishedReleaseId)
       setReleaseId((old) => old || list.publishedReleaseId || '')
       if (['owner', 'admin'].includes(space.role)) setKeys(await request<Key[]>(root + '/api-keys'))
+      if (notify) toast.success('发布状态已刷新', { id: notification })
     } catch (e) {
       setError((e as Error).message)
+      toast.error('发布状态加载失败：' + (e as Error).message, { id: notification })
     } finally {
       setLoading(false)
     }
@@ -69,16 +74,22 @@ export default function PublicationManager({
     void load()
   }, [root])
   async function action(fn: () => Promise<unknown>, message: string) {
+    if (inFlight.current) return
+    inFlight.current = true
+    const notification = toast.loading('正在处理，请稍候…')
     setBusy(true)
     setError('')
     setNotice('')
     try {
       await fn()
       setNotice(message)
+      toast.success(message, { id: notification })
       await load()
     } catch (e) {
       setError((e as Error).message)
+      toast.error((e as Error).message, { id: notification })
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
@@ -102,6 +113,11 @@ export default function PublicationManager({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
+      {busy && (
+        <p role="status" aria-live="polite">
+          正在处理，请勿重复提交…
+        </p>
+      )}
       {loading ? (
         <p role="status">正在加载…</p>
       ) : (
@@ -154,7 +170,7 @@ export default function PublicationManager({
                 disabled={busy}
                 onClick={() => {
                   setError('')
-                  void load()
+                  void load(true)
                 }}
               >
                 刷新发布状态
@@ -281,8 +297,14 @@ export default function PublicationManager({
                       onClick={() =>
                         navigator.clipboard
                           .writeText(secret)
-                          .then(() => setNotice('密钥已复制'))
-                          .catch(() => setError('无法复制，请从输入框手动保存'))
+                          .then(() => {
+                            setNotice('密钥已复制')
+                            toast.success('密钥已复制')
+                          })
+                          .catch(() => {
+                            setError('无法复制，请从输入框手动保存')
+                            toast.error('无法复制，请从输入框手动保存')
+                          })
                       }
                     >
                       复制密钥

@@ -82,3 +82,9 @@ DeepSeek 当前官方标识 `deepseek-flash`、地址 `https://api.deepseek.com`
 官方参考：[DeepSeek 首次调用与模型标识](https://api-docs.deepseek.com/)、[Codex 认证](https://developers.openai.com/codex/auth/)。修复后的实际验证结果见四期记录。
 
 实际验证：默认空间 DeepSeek 网页连接修复后通过真实生成；其他已有 DeepSeek 网页连接和旧环境网关也成功。OpenAI 模型目录返回 200 并包含 gpt-6.1-sol，连接目录已改为该标识；未发起 OpenAI 生成。引擎 22 项、全仓 typecheck 10 包通过。
+
+## 操作反馈补充（2026-12-08）
+
+模型服务的测试/保存/启停新增 Sonner 进行中→成功或失败提示，测试按钮显示旋转图标和“测试中”，结果保留在对应卡片，ok:false 使用错误提示；请求期间阻止重复提交，表单禁用。编辑与预设也有确认提示。发布/密钥操作、复制密钥和成员运行提交/完成增加提示，提交与执行成功分开。后续异步按钮遵循 AGENTS.md 的反馈约定。只改前端反馈，不改变接口或自动重复调用模型。
+
+验证：全仓 typecheck 10 包通过；本轮不发起真实模型请求。页面点击验收未执行，不能以类型检查代替浏览器验收。

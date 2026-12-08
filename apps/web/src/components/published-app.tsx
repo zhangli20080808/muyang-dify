@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, useRef, type FormEvent } from 'react'
+import { toast } from 'sonner'
 import { request, ApiError } from '../lib/api'
 import { Brand } from './brand'
 import { Button } from './ui/button'
@@ -48,6 +49,7 @@ export default function PublishedApp({
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0),
     [pollRetry, setPollRetry] = useState(0)
+  const submitting = useRef(false)
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -94,6 +96,8 @@ export default function PublishedApp({
             .slice(0, 20),
         )
         if (['queued', 'running'].includes(r.status)) timer = setTimeout(poll, 1000)
+        else if (r.status === 'succeeded') toast.success('应用运行完成，请查看结果')
+        else toast.error('应用运行未成功，请查看结果中的错误信息')
       } catch (e) {
         if (active)
           setError('运行状态更新失败，输入已保留；请点击刷新运行状态。' + (e as Error).message)
@@ -108,7 +112,9 @@ export default function PublishedApp({
   }, [root, selected?.id, selected?.status, pollRetry])
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!app) return
+    if (!app || submitting.current) return
+    submitting.current = true
+    const notification = toast.loading('正在提交运行…')
     setBusy(true)
     setError('')
     try {
@@ -129,26 +135,32 @@ export default function PublishedApp({
         method: 'POST',
         body: JSON.stringify({ releaseId: app.releaseId, inputs }),
       })
+      toast.success('任务已提交，正在等待执行结果', { id: notification })
       setSelected(run)
       setHistory((rows) => [run, ...rows].slice(0, 20))
     } catch (e) {
+      toast.error((e as Error).message, { id: notification })
       setError(
         e instanceof ApiError && e.status === 412
           ? '发布版本已更新。请先保留当前输入，再点击重新加载应用。'
           : (e as Error).message,
       )
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
   async function refreshRun() {
     if (!selected) return
+    const notification = toast.loading('正在刷新运行状态…')
     try {
       setSelected(await request<Run>(root + '/runs/' + selected.id))
       setError('')
       setPollRetry((x) => x + 1)
+      toast.success('运行状态已刷新', { id: notification })
     } catch (e) {
       setError((e as Error).message)
+      toast.error((e as Error).message, { id: notification })
     }
   }
   return (
