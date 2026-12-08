@@ -43,7 +43,8 @@ export default function PublicationManager({
     [releaseId, setReleaseId] = useState(''),
     [days, setDays] = useState(90),
     [rate, setRate] = useState(20),
-    [secret, setSecret] = useState('')
+    [secret, setSecret] = useState(''),
+    [secretId, setSecretId] = useState('')
   const inFlight = useRef(false)
   const admin = ['owner', 'admin'].includes(role)
   async function load(notify = false) {
@@ -216,16 +217,20 @@ export default function PublicationManager({
                         e.preventDefault()
                         setSecret('')
                         void action(async () => {
-                          const r = await request<{ apiKey: string }>(root + '/api-keys', {
-                            method: 'POST',
-                            body: JSON.stringify({
-                              name: keyName,
-                              releaseId,
-                              expiresInDays: days,
-                              rateLimitPerMinute: rate,
-                            }),
-                          })
+                          const r = await request<{ id: string; apiKey: string }>(
+                            root + '/api-keys',
+                            {
+                              method: 'POST',
+                              body: JSON.stringify({
+                                name: keyName,
+                                releaseId,
+                                expiresInDays: days,
+                                rateLimitPerMinute: rate,
+                              }),
+                            },
+                          )
                           setSecret(r.apiKey)
+                          setSecretId(r.id)
                         }, '密钥已签发，请立即保存；页面仅显示一次')
                       }}
                     >
@@ -286,12 +291,12 @@ export default function PublicationManager({
                     <p role="status">
                       请私下保存。刷新或隐藏后无法再次查看；不要将它填写到工作流节点中。
                     </p>
-                    <Input
-                      aria-label="新签发 API Key（仅本次显示）"
-                      type="password"
-                      readOnly
-                      value={secret}
-                    />
+                    <pre
+                      aria-label="新签发的完整 API Key"
+                      className="whitespace-pre-wrap break-all rounded-lg border bg-muted p-4 font-mono text-sm select-all"
+                    >
+                      {secret}
+                    </pre>
                     <Button
                       variant="outline"
                       onClick={() =>
@@ -321,7 +326,14 @@ export default function PublicationManager({
                     <CardContent className="space-y-2 p-5">
                       <strong>{k.name}</strong>
                       <p className="break-all text-sm">
-                        {k.prefix}•••• · v
+                        {secret && secretId === k.id ? (
+                          <span className="block select-all font-mono">{secret}</span>
+                        ) : (
+                          <span className="block">
+                            密钥前缀：{k.prefix}（完整值仅签发时显示，刷新后无法恢复）
+                          </span>
+                        )}
+                        绑定版本：v
                         {releases.find((r) => r.id === k.releaseId)?.version ?? '历史版本'} ·{' '}
                         {k.rateLimitPerMinute}/分钟
                       </p>
