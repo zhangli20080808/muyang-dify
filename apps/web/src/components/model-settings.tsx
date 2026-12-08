@@ -119,7 +119,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
       setNotice(
         r.ok
           ? `「${row.name}」连接成功，用时 ${r.durationMs}ms`
-          : `「${row.name}」连接失败：${r.errorCode === 'MODEL_QUOTA_EXCEEDED' ? 'OpenAI API 账户余额或配额不足，请检查 API 项目的账单与额度后重试。' : r.errorCode}`,
+          : `「${row.name}」连接失败：${r.errorCode === 'MODEL_QUOTA_EXCEEDED' ? 'OpenAI API 账户余额或配额不足，请检查 API 项目的账单与额度后重试。' : r.errorCode === 'MODEL_AUTHENTICATION_FAILED' ? '供应商拒绝了 API Key（401），请检查密钥是否正确、有效及与服务地址匹配。' : r.errorCode}`,
       )
     } catch (e) {
       setError((e as Error).message)
@@ -203,7 +203,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
                     setName('OpenAI Codex')
                     setUrl('https://api.openai.com/v1')
                     setProtocol('responses')
-                    setModels('gpt-5.3-codex')
+                    setModels('gpt-6.1-sol')
                     setThinking(false)
                   }}
                 >

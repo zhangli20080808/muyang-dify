@@ -295,3 +295,20 @@ test('streaming adapter assembles text and usage without exposing reasoning cont
   assert.equal(deltas.at(-1), 'hello world')
   assert.ok(!JSON.stringify(deltas).includes('internal'))
 })
+
+test('chat adapter classifies supplier 401 without exposing credentials or error body', async () => {
+  const gateway = new OpenAICompatibleGateway(
+    { baseUrl: 'https://provider.invalid', apiKey: 'fixture-only', models: ['test'] },
+    (async () => Response.json({ error: { message: 'private' } }, { status: 401 })) as typeof fetch,
+  )
+  await assert.rejects(
+    gateway.generate({
+      model: 'test',
+      systemPrompt: '',
+      userPrompt: 'test',
+      temperature: 0,
+      signal: new AbortController().signal,
+    }),
+    { message: 'MODEL_AUTHENTICATION_FAILED' },
+  )
+})

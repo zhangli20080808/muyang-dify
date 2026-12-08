@@ -41,7 +41,7 @@ Apifox 增量 /openapi/phase-04.json，详见生成清单 docs/api/phase-04.md�
 
 ## OpenAI / Codex 接入补充（2026-12-08）
 
-第四期模型连接现支持 `apiProtocol: "chat_completions" | "responses"`，默认 `chat_completions` 兼容旧连接。OpenAI / Codex 使用网页“模型服务”的 OpenAI 预设：`https://api.openai.com/v1`、`responses`、`gpt-5.3-codex`。模型能否生成以该项目密钥的真实测试为准，不自动替换模型。密钥通过模型连接表单提交并加密保存，不要用它覆盖原 DeepSeek 的 MODEL_API_KEY。
+第四期模型连接现支持 `apiProtocol: "chat_completions" | "responses"`，默认 `chat_completions` 兼容旧连接。OpenAI / Codex 使用网页“模型服务”的 OpenAI 预设：`https://api.openai.com/v1`、`responses`、`gpt-6.1-sol`。模型能否生成以该项目密钥的真实测试为准，不自动替换模型。密钥通过模型连接表单提交并加密保存，不要用它覆盖原 DeepSeek 的 MODEL_API_KEY。
 
 升级先运行 `pnpm install --frozen-lockfile`、`pnpm db:migrate`，再由使用者重启 API 与 Worker 加载新代码；不要重置或重新 seed 数据库。迁移 Responses1796700000000 只为 ModelConnection 增加协议字段。日常修改连接不需重启。
 
@@ -55,7 +55,7 @@ Responses 使用 instructions/input、max_output_tokens、store:false；不发�
 
 `OpenAIResponsesGateway` 与现有 Chat Completions 适配器实现相同 ModelGateway；model-providers 按数据库协议分流，API 连接测试和 Worker 共用。可选代理使用 Undici ProxyAgent，每次调用完成或失败后销毁，不建立全局代理。
 
-操作：工作台 → 模型服务 → OpenAI / Codex 预设 → 填写项目密钥 → 保存 → 测试连接 → 工作流选择“OpenAI Codex · gpt-5.3-codex” → 保存 → 测试运行。预设仅提供参数，不宣称账户一定具备模型权限。API Key 只在密码输入框写入，编辑时留空保留原值。
+操作：工作台 → 模型服务 → OpenAI / Codex 预设 → 填写项目密钥 → 保存 → 测试连接 → 工作流选择“OpenAI Codex · gpt-6.1-sol” → 保存 → 测试运行。预设仅提供参数，不宣称账户一定具备模型权限。API Key 只在密码输入框写入，编辑时留空保留原值。
 
 示例新增/修改字段：`{"apiProtocol":"responses"}`；新增连接还需原有 name、baseUrl、apiKey、models 字段。无效协议返回 400；旧客户端省略字段仍按 chat_completions 创建。跨空间 404、只读成员写入 403、JWT 认证和密钥脱敏规则保持。
 
@@ -72,3 +72,13 @@ Responses 使用 instructions/input、max_output_tokens、store:false；不发�
 - 增加余额错误分类后，test:engine 最终 21 项通过；test:models 额外验证 Responses 协议实际派发、正确 payload、成功响应和余额不足脱敏响应（fixture，不代表真实生成）。
 - 浏览器工具两次初始化失败（内核重置、超时），本轮未完成点击、窄屏、键盘和真实工作流浏览器验收。临时 API 4319 与前端 4318 已关闭，用户 4300/4301 服务未主动启停。临时前端因隔离目录缺少 workspace 类型依赖未完成编译，未将其记为构建通过。
 - 真实 OpenAI 生成受 API 账户余额限制；页面会显示 MODEL_QUOTA_EXCEEDED 对应提示。补足 API 余额后由使用者重启 API/Worker 加载新代码和代理配置，再在模型服务测试连接、绑定节点运行。没有更改用户现有工作流或伪造成功记录。
+
+## 模型标识与连接排查（2026-12-08）
+
+OpenAI 网页预设更新为 `gpt-6.1-sol`（Responses），对应本机 Codex 默认配置且在此 API 项目模型目录可见；不能把本机默认配置视为当前会话实际路由证明。原 gpt-5.3-codex 是此前选定的接入目标，不是协议限制，也不保证与 Codex 客户端相同。客户端登录额度与 API 项目额度需分别核对，改模型不能修复余额不足；本轮未调用 OpenAI 生成。
+
+DeepSeek 当前官方标识 `deepseek-flash`、地址 `https://api.deepseek.com`。默认空间网页连接失败原因为其密钥与已验证可用的本机环境密钥不同，供应商 GET /models 返回 401 authentication_error。已从现有服务端凭据重新加密写入该连接，原值不回显；模型名无需修改。Chat Completions 适配器现在将供应商 401 映射为 MODEL_AUTHENTICATION_FAILED，页面提示检查密钥，而非笼统连接失败。数据库连接的密钥和目录更新无需重启，错误提示代码需由使用者加载新版 API/前端；不启停用户服务。
+
+官方参考：[DeepSeek 首次调用与模型标识](https://api-docs.deepseek.com/)、[Codex 认证](https://developers.openai.com/codex/auth/)。修复后的实际验证结果见四期记录。
+
+实际验证：默认空间 DeepSeek 网页连接修复后通过真实生成；其他已有 DeepSeek 网页连接和旧环境网关也成功。OpenAI 模型目录返回 200 并包含 gpt-6.1-sol，连接目录已改为该标识；未发起 OpenAI 生成。引擎 22 项、全仓 typecheck 10 包通过。

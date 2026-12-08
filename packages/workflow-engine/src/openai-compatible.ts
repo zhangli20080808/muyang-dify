@@ -56,7 +56,11 @@ export class OpenAICompatibleGateway implements ModelGateway {
       })
       if (!response.ok)
         throw new ExecutionError(
-          response.status === 429 ? 'MODEL_RATE_LIMITED' : 'MODEL_REQUEST_FAILED',
+          response.status === 401
+            ? 'MODEL_AUTHENTICATION_FAILED'
+            : response.status === 429
+              ? 'MODEL_RATE_LIMITED'
+              : 'MODEL_REQUEST_FAILED',
         )
       if (request.onDelta) return await this.readStream(response, request.onDelta)
       const body = await response.json()
