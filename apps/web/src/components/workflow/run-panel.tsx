@@ -11,6 +11,7 @@ import { request, readEventStream } from '../../lib/api'
 type Run = {
   id: string
   revision: number
+  source?: 'draft' | 'published' | 'api'
   status: string
   errorCode: string | null
   output: Record<string, unknown> | null
@@ -296,7 +297,7 @@ export default function RunPanel({
         )}
       </div>
       <label>
-        最近 20 次运行
+        最近 20 次运行（每次执行一条，不是 API Key）
         <NativeSelect
           value={selected}
           onChange={(e) => {
@@ -307,7 +308,9 @@ export default function RunPanel({
           <option value="">选择记录</option>
           {runs.map((r) => (
             <option key={r.id} value={r.id}>
-              {names[r.status] ?? r.status} · r{r.revision} · {r.id.slice(0, 8)}
+              {names[r.status] ?? r.status} ·{' '}
+              {r.source === 'api' ? 'API 调用' : r.source === 'published' ? '成员使用' : '草稿调试'}{' '}
+              · r{r.revision} · {r.id.slice(0, 8)}
             </option>
           ))}
         </NativeSelect>

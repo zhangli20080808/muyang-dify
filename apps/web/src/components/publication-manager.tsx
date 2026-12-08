@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { request } from '../lib/api'
+import ApiCommandGuide from './api-command-guide'
 import { Brand } from './brand'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -363,11 +364,35 @@ export default function PublicationManager({
                   </Card>
                 ))}
               {!admin && <p>当前角色无法查看、签发或撤销应用密钥。</p>}
+              <Card>
+                <CardContent className="space-y-3 p-5">
+                  <h2>版本、密钥和运行记录是什么关系？</h2>
+                  <p>打开“发布与 API”只进入管理页面，不会自动发布、生成 Key 或执行流程。</p>
+                  <p>
+                    保存草稿得到 r56 这样的修订号；发布后得到 v1
+                    这样的固定流程快照。一份发布版本可以签发多把 Key，例如分别交给系统 A 和系统
+                    B，方便单独限流和撤销。
+                  </p>
+                  <p>
+                    只有点击“签发 API Key”才会生成一个新的随机密钥。它不是某次执行的编号；同一把有效
+                    Key 可以重复调用，通常给一个业务系统签发一次即可。
+                  </p>
+                  <p>
+                    每次调用创建接口才会生成一条新运行记录和独立
+                    runId。不同输入可能得到不同结果；即使输入一样，模型生成也可能不同。换 Key
+                    本身不会改变流程内容，真正决定流程的是 Key 绑定的发布版本。
+                  </p>
+                  <p>
+                    例如：草稿 r56 → 发布 v1 → 给系统 A 签发 Key A → 用 Key A 调用三次 → 得到三个
+                    runId。后来发布 v2，Key A 仍使用 v1；要调用 v2，需要明确签发绑定 v2 的密钥。
+                  </p>
+                </CardContent>
+              </Card>
               <h2>业务调用方式</h2>
               <p>
                 使用应用 API Key，不使用登录 JWT。先创建异步任务，再查询结果；两步均需 Bearer 密钥。
               </p>
-              <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-xs">{`curl -X POST http://127.0.0.1:4301/api/v1/invoke/apps/${appId}/runs \\\n  -H "Authorization: Bearer $APP_API_KEY" \\\n  -H 'Content-Type: application/json' \\\n  -d '{"inputs":{"query":"你好"}}'\n\n# 用返回的 data.id 替换 RUN_ID\ncurl http://127.0.0.1:4301/api/v1/invoke/apps/${appId}/runs/RUN_ID \\\n  -H "Authorization: Bearer $APP_API_KEY"`}</pre>
+              <ApiCommandGuide appId={appId} />
               <small>
                 示例 query 请按开始节点字段修改。每个应用最多 5
                 个排队或执行中的任务；失败请求不自动重试，避免重复计费。密钥列表显示最近 100 条。
