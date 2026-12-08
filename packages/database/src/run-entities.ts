@@ -7,6 +7,9 @@ export class WorkflowRun {
   @Column({ type: 'text' }) workspaceId!: string
   @Column({ type: 'text' }) appId!: string
   @Column({ type: 'text' }) createdById!: string
+  @Column({ type: 'text', nullable: true }) releaseId!: string | null
+  @Column({ type: 'text', nullable: true }) apiKeyId!: string | null
+  @Column({ type: 'text', default: 'draft' }) source!: 'draft' | 'published' | 'api'
   @Column({ type: 'integer' }) revision!: number
   @Column({ type: 'jsonb' }) definition!: Record<string, unknown>
   @Column({ type: 'jsonb' }) inputs!: Record<string, unknown>

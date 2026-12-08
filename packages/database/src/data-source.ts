@@ -1,3 +1,4 @@
+import { Publications1796800000000 } from './migrations/Publications1796800000000'
 import { Responses1796700000000 } from './migrations/Responses1796700000000'
 import { Models1796600000000 } from './migrations/Models1796600000000'
 import 'reflect-metadata'
@@ -19,6 +20,7 @@ export function databaseOptions(url = process.env.DATABASE_URL): DataSourceOptio
       Execution1796590000000,
       Models1796600000000,
       Responses1796700000000,
+      Publications1796800000000,
     ],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false,

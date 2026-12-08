@@ -7,6 +7,7 @@ import {
   WorkflowNodeRun,
   WorkflowRunEvent,
   MoreThan,
+  type EntityManager,
 } from '@zhiliu/database'
 import { assertExecutable, ExecutionError, validateInputs } from '@zhiliu/workflow-engine'
 import type { Definition } from '@zhiliu/workflow-schema'
@@ -55,61 +56,100 @@ export class RunsService {
         .findOneOrFail({ where: { appId: id }, lock: { mode: 'pessimistic_read' } })
       if (draft.revision !== input.revision)
         fail(412, 'REVISION_CONFLICT', '草稿已更新，请先保存或重新加载')
-      const d = draft.definition as Definition
-      try {
-        assertExecutable(d)
-        validateInputs(
-          d.nodes.find((n) => n.kind === 'start') as Extract<
-            Definition['nodes'][number],
-            { kind: 'start' }
-          >,
-          input.inputs,
-        )
-      } catch (e) {
-        fail(
-          400,
-          e instanceof ExecutionError ? e.code : 'INVALID_CONFIGURATION',
-          '流程配置或输入不符合执行要求',
-        )
-      }
-      const catalog = await this.models(w)
-      for (const node of d.nodes) {
-        if (node.kind !== 'llm') continue
-        const available = node.config.connectionId
-          ? catalog.connections.some(
-              (c) => c.connectionId === node.config.connectionId && c.model === node.config.model,
-            )
-          : !!this.settings.MODEL_API_KEY && catalog.models.includes(node.config.model)
-        if (!available) fail(409, 'MODEL_NOT_CONFIGURED', '所选模型连接不可用，请检查模型服务设置')
-      }
-      const active = await tx.query(
-        `SELECT COUNT(*)::integer AS count FROM "WorkflowRun" WHERE "appId"=$1 AND status IN ('queued','running')`,
-        [id],
-      )
-      if (active[0].count >= 5) fail(429, 'RUN_LIMIT', '此应用最多允许 5 个排队或执行中的任务')
-      return tx.save(
-        WorkflowRun,
-        tx.create(WorkflowRun, {
-          workspaceId: w,
-          appId: id,
-          createdById: userId,
-          revision: draft.revision,
-          definition: structuredClone(draft.definition),
-          inputs: structuredClone(input.inputs),
-        }),
+      return this.enqueue(
+        tx,
+        userId,
+        w,
+        id,
+        draft.definition as Definition,
+        draft.revision,
+        input.inputs,
       )
     })
+  }
+  async checkDefinition(d: Definition, w: string) {
+    try {
+      assertExecutable(d)
+    } catch (e) {
+      fail(
+        400,
+        e instanceof ExecutionError ? e.code : 'INVALID_CONFIGURATION',
+        '流程不满足执行要求，请先修正配置',
+      )
+    }
+    const catalog = await this.models(w)
+    for (const node of d.nodes) {
+      if (node.kind !== 'llm') continue
+      const available = node.config.connectionId
+        ? catalog.connections.some(
+            (c) => c.connectionId === node.config.connectionId && c.model === node.config.model,
+          )
+        : !!this.settings.MODEL_API_KEY && catalog.models.includes(node.config.model)
+      if (!available) fail(409, 'MODEL_NOT_CONFIGURED', '所选模型连接不可用，请检查模型服务设置')
+    }
+  }
+  // Callers hold the app row lock; all invocation paths share validation and queue limits.
+  async enqueue(
+    tx: EntityManager,
+    userId: string,
+    w: string,
+    appId: string,
+    definition: Definition,
+    revision: number,
+    inputs: Record<string, unknown>,
+    origin: { releaseId?: string; apiKeyId?: string; source?: 'draft' | 'published' | 'api' } = {},
+  ) {
+    await this.checkDefinition(definition, w)
+    try {
+      validateInputs(
+        definition.nodes.find((n) => n.kind === 'start') as Extract<
+          Definition['nodes'][number],
+          { kind: 'start' }
+        >,
+        inputs,
+      )
+    } catch (e) {
+      fail(400, e instanceof ExecutionError ? e.code : 'INVALID_INPUTS', '输入不符合应用字段要求')
+    }
+    const active = await tx.query(
+      `SELECT COUNT(*)::integer AS count FROM "WorkflowRun" WHERE "appId"=$1 AND status IN ('queued','running')`,
+      [appId],
+    )
+    if (active[0].count >= 5) fail(429, 'RUN_LIMIT', '此应用最多允许 5 个排队或执行中的任务')
+    return tx.save(
+      WorkflowRun,
+      tx.create(WorkflowRun, {
+        workspaceId: w,
+        appId,
+        createdById: userId,
+        revision,
+        definition: structuredClone(definition),
+        inputs: structuredClone(inputs),
+        ...origin,
+      }),
+    )
   }
   async find(userId: string, w: string, appId: string, id: string) {
     await this.apps.findOne(userId, w, appId)
     const run = await this.db.getRepository(WorkflowRun).findOneBy({ id, workspaceId: w, appId })
     if (!run) fail(404, 'NOT_FOUND', '运行记录不存在')
+    if (run.source !== 'draft' && run.createdById !== userId) {
+      const space = await this.apps.access(userId, w)
+      if (space.role === 'viewer') fail(404, 'NOT_FOUND', '运行记录不存在')
+    }
     return run
   }
   async list(userId: string, w: string, appId: string) {
     await this.apps.findOne(userId, w, appId)
+    const space = await this.apps.access(userId, w)
     return this.db.getRepository(WorkflowRun).find({
-      where: { workspaceId: w, appId },
+      where:
+        space.role === 'viewer'
+          ? [
+              { workspaceId: w, appId, source: 'draft' },
+              { workspaceId: w, appId, createdById: userId },
+            ]
+          : { workspaceId: w, appId },
       order: { createdAt: 'DESC', id: 'DESC' },
       take: 20,
       select: {
@@ -117,6 +157,8 @@ export class RunsService {
         status: true,
         errorCode: true,
         revision: true,
+        releaseId: true,
+        source: true,
         createdAt: true,
         startedAt: true,
         finishedAt: true,

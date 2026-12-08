@@ -9,5 +9,6 @@ import { RunsService } from './runs.service'
   imports: [AuthModule, InfrastructureModule, AppsModule, ModelsModule],
   controllers: [RunsController],
   providers: [RunsService],
+  exports: [RunsService],
 })
 export class RunsModule {}

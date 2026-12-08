@@ -1,3 +1,4 @@
+import { WorkflowRelease, AppApiKey } from './publication-entities'
 import { ModelConnection } from './model-connection'
 import { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
 import 'reflect-metadata'
@@ -99,6 +100,7 @@ export class App {
   @Column({ type: 'text' }) workspaceId!: string
   @Column({ type: 'text' }) name!: string
   @Column({ type: 'text', default: '' }) description!: string
+  @Column({ type: 'text', nullable: true }) publishedReleaseId!: string | null
   @Column({ type: 'text', default: 'workflow' }) type!: string
   @Column({ type: 'text' }) createdById!: string
   @CreateDateColumn({ type: 'timestamp', precision: 3 }) createdAt!: Date
@@ -139,6 +141,8 @@ export class WorkflowDraft {
 }
 
 export const entities = [
+  WorkflowRelease,
+  AppApiKey,
   ModelConnection,
   WorkflowRun,
   WorkflowNodeRun,
@@ -155,3 +159,5 @@ export const entities = [
 export { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
 
 export { ModelConnection } from './model-connection'
+
+export { WorkflowRelease, AppApiKey } from './publication-entities'

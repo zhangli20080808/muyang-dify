@@ -1,3 +1,4 @@
+import { PublicationsModule } from './publications/publications.module'
 import { ModelsModule } from './models/models.module'
 import { RunsModule } from './runs/runs.module'
 import { AppsModule } from './apps/apps.module'
@@ -19,6 +20,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter'
     WorkflowsModule,
     RunsModule,
     ModelsModule,
+    PublicationsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })

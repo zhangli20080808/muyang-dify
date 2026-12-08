@@ -34,7 +34,8 @@
     "test:model-env": "node --test scripts/model-env.test.mjs",
     "test:openapi": "pnpm docs:generate && tsx --test tests/contracts/openapi.test.ts",
     "test:models": "dotenv -e .env -- tsx tests/integration/models.ts",
-    "test:model-providers": "tsx --test packages/model-providers/src/*.test.ts"
+    "test:model-providers": "tsx --test packages/model-providers/src/*.test.ts",
+    "test:publications": "dotenv -e .env -- tsx tests/integration/publications.ts"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
