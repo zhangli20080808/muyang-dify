@@ -1,3 +1,4 @@
+import { Responses1796700000000 } from './migrations/Responses1796700000000'
 import { Models1796600000000 } from './migrations/Models1796600000000'
 import 'reflect-metadata'
 import { Execution1796590000000 } from './migrations/Execution1796590000000'
@@ -17,6 +18,7 @@ export function databaseOptions(url = process.env.DATABASE_URL): DataSourceOptio
       Applications1796500000001,
       Execution1796590000000,
       Models1796600000000,
+      Responses1796700000000,
     ],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false,

@@ -215,3 +215,5 @@ export async function executeWorkflow(
 export { OpenAICompatibleGateway } from './openai-compatible'
 
 export type { Definition } from '@zhiliu/workflow-schema'
+
+export { OpenAIResponsesGateway } from './openai-responses'

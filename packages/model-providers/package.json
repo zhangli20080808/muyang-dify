@@ -8,8 +8,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@zhiliu/database": "workspace:*",
     "@zhiliu/config": "workspace:*",
-    "@zhiliu/workflow-engine": "workspace:*"
+    "@zhiliu/database": "workspace:*",
+    "@zhiliu/workflow-engine": "workspace:*",
+    "undici": "^7"
   }
 }

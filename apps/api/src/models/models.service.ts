@@ -32,6 +32,7 @@ export class ModelsService {
       workspaceId: row.workspaceId,
       name: row.name,
       baseUrl: row.baseUrl,
+      apiProtocol: row.apiProtocol,
       models: row.models,
       enabled: row.enabled,
       tokenParameter: row.tokenParameter,
@@ -55,7 +56,12 @@ export class ModelsService {
       .getRepository(ModelConnection)
       .findBy({ workspaceId: w, enabled: true })
     return rows.flatMap((c) =>
-      c.models.map((model) => ({ connectionId: c.id, connectionName: c.name, model })),
+      c.models.map((model) => ({
+        connectionId: c.id,
+        connectionName: c.name,
+        apiProtocol: c.apiProtocol,
+        model,
+      })),
     )
   }
   async find(user: string, w: string, id: string) {

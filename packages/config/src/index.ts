@@ -6,6 +6,14 @@ export function config() {
         .string()
         .regex(/^[a-f0-9]{64}$/i)
         .optional(),
+      MODEL_PROXY_URL: z
+        .string()
+        .url()
+        .refine(
+          (value) => ['http:', 'https:'].includes(new URL(value).protocol),
+          '模型代理只支持 HTTP/HTTPS',
+        )
+        .optional(),
       MODEL_ALLOWED_HOSTS: z.string().default('api.deepseek.com,api.openai.com'),
       MODEL_BASE_URL: z.string().url().default('https://api.deepseek.com'),
       MODEL_API_KEY: z.string().optional(),

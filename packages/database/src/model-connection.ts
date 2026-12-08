@@ -15,6 +15,9 @@ export class ModelConnection {
   @Column({ type: 'text' }) workspaceId!: string
   @Column({ type: 'text' }) name!: string
   @Column({ type: 'text' }) baseUrl!: string
+  @Column({ type: 'text', default: 'chat_completions' }) apiProtocol:
+    | 'chat_completions'
+    | 'responses' = 'chat_completions'
   @Column({ type: 'text', select: false }) encryptedKey!: string
   @Column({ type: 'jsonb' }) models!: string[]
   @Column({ type: 'boolean', default: true }) enabled = true

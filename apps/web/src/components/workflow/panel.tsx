@@ -28,7 +28,12 @@ export default function Panel({
   const [catalog, setCatalog] = useState<{
     models: string[]
     legacyConfigured?: boolean
-    connections: { connectionId: string; connectionName: string; model: string }[]
+    connections: {
+      connectionId: string
+      connectionName: string
+      apiProtocol?: string
+      model: string
+    }[]
   } | null>(null)
   const [catalogError, setCatalogError] = useState('')
   const [catalogReload, setCatalogReload] = useState(0)
@@ -259,19 +264,27 @@ export default function Panel({
             (userPrompt) => change({ ...node, config: { ...node.config, userPrompt } }),
             true,
           )}
-          <label>
-            Temperature：{node.config.temperature}
-            <Input
-              type="range"
-              min="0"
-              max="2"
-              step="0.1"
-              value={node.config.temperature}
-              onChange={(e) =>
-                change({ ...node, config: { ...node.config, temperature: Number(e.target.value) } })
-              }
-            />
-          </label>
+          {catalog?.connections?.find((c) => c.connectionId === node.config.connectionId)
+            ?.apiProtocol === 'responses' ? (
+            <small>Responses 连接使用模型默认采样设置，不发送 Temperature。</small>
+          ) : (
+            <label>
+              Temperature：{node.config.temperature}
+              <Input
+                type="range"
+                min="0"
+                max="2"
+                step="0.1"
+                value={node.config.temperature}
+                onChange={(e) =>
+                  change({
+                    ...node,
+                    config: { ...node.config, temperature: Number(e.target.value) },
+                  })
+                }
+              />
+            </label>
+          )}
         </>
       )}
       {node.kind === 'http' && (

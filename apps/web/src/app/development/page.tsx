@@ -145,7 +145,7 @@ export default function Development() {
             <Code text={records.uiUpgrade} />
           </section>
         )}
-        {active === 'phase4' && <section><p><a href="/development/phase-4">独立打开模型管理记录 →</a></p><Code text={records.phase4}/></section>}
+        {active === 'phase4' && <section><p><a href="/development/phase-4">独立打开模型管理记录 →</a></p><p>2026-12-08：新增 OpenAI Responses / Codex 协议与预设；API 字段增量和升级步骤见下方记录。</p><Code text={records.phase4}/></section>}
         {active === 'phase3' && (
           <section>
             <h2>第三期 · 执行引擎与调试</h2>

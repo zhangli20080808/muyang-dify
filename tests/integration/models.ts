@@ -90,6 +90,7 @@ async function main() {
     r = await call(root, owner.token, 'POST', input)
     assert.equal(r.status, 201, JSON.stringify(r.body))
     const connection = r.body.data
+    assert.equal(connection.apiProtocol, 'chat_completions')
     assert.equal(connection.keyMask, '••••••••')
     assert.equal(connection.apiKey, undefined)
     assert.equal(connection.encryptedKey, undefined)
@@ -165,6 +166,60 @@ async function main() {
       assert.ok(detail.body.data.output)
       console.log('PASS real encrypted-connection test and API → Worker → DeepSeek run.')
     }
+    r = await call(root, owner.token, 'POST', { ...input, apiProtocol: 'unknown' })
+    assert.equal(r.status, 400)
+    r = await call(root + '/' + connection.id, owner.token, 'PATCH', { apiProtocol: 'responses' })
+    assert.equal(r.status, 200)
+    assert.equal(r.body.data.apiProtocol, 'responses')
+    const changed = await db
+      .getRepository(ModelConnection)
+      .createQueryBuilder('c')
+      .addSelect('c.encryptedKey')
+      .where('c.id=:id', { id: connection.id })
+      .getOneOrFail()
+    assert.equal(changed.encryptedKey, stored.encryptedKey)
+    r = await call(`/workspaces/${owner.w}/models`, owner.token)
+    assert.equal(r.body.data.connections[0].apiProtocol, 'responses')
+    const originalFetch = globalThis.fetch
+    try {
+      let captured = false
+      globalThis.fetch = (async (url, init) => {
+        if (String(url).startsWith('https://api.deepseek.com/')) {
+          captured = true
+          assert.equal(String(url), 'https://api.deepseek.com/responses')
+          const payload = JSON.parse(init!.body as string)
+          assert.equal(payload.store, false)
+          assert.equal(payload.temperature, undefined)
+          return Response.json({
+            status: 'completed',
+            output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }],
+          })
+        }
+        return originalFetch(url, init)
+      }) as typeof fetch
+      r = await call(root + '/' + connection.id + '/test', owner.token, 'POST', {
+        model: 'deepseek-flash',
+      })
+      assert.equal(r.status, 200)
+      assert.equal(r.body.data.ok, true)
+      assert.equal(captured, true)
+      globalThis.fetch = (async (url, init) =>
+        String(url).startsWith('https://api.deepseek.com/')
+          ? Response.json(
+              { error: { type: 'insufficient_quota', message: 'private' } },
+              { status: 429 },
+            )
+          : originalFetch(url, init)) as typeof fetch
+      r = await call(root + '/' + connection.id + '/test', owner.token, 'POST', {
+        model: 'deepseek-flash',
+      })
+      assert.equal(r.body.data.ok, false)
+      assert.equal(r.body.data.errorCode, 'MODEL_QUOTA_EXCEEDED')
+      assert.ok(!JSON.stringify(r.body).includes('private'))
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+
     r = await call(root + '/' + connection.id, owner.token, 'PATCH', { enabled: false })
     assert.equal(r.status, 200)
     r = await call(`/workspaces/${owner.w}/models`, owner.token)

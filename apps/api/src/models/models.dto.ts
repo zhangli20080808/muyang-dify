@@ -10,6 +10,10 @@ export const createConnectionSchema = z
       .max(50)
       .refine((x) => new Set(x).size === x.length)
       .describe('允许的模型标识列表，不自动发现'),
+    apiProtocol: z
+      .enum(['chat_completions', 'responses'])
+      .default('chat_completions')
+      .describe('调用协议；旧连接默认 chat_completions'),
     enabled: z.boolean().default(true).describe('启用状态'),
     tokenParameter: z
       .enum(['max_tokens', 'max_completion_tokens'])

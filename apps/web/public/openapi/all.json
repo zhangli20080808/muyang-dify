@@ -1441,6 +1441,15 @@
                             "format": "date-time",
                             "title": "更新时间",
                             "description": "更新时间，UTC ISO 8601 格式"
+                          },
+                          "apiProtocol": {
+                            "type": "string",
+                            "enum": [
+                              "chat_completions",
+                              "responses"
+                            ],
+                            "title": "调用协议",
+                            "description": "chat_completions 或 responses，默认兼容旧连接"
                           }
                         },
                         "required": [
@@ -1455,7 +1464,8 @@
                           "tokenParameter",
                           "disableThinking",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "apiProtocol"
                         ]
                       },
                       "title": "业务数据",
@@ -1627,6 +1637,15 @@
                           "format": "date-time",
                           "title": "更新时间",
                           "description": "更新时间，UTC ISO 8601 格式"
+                        },
+                        "apiProtocol": {
+                          "type": "string",
+                          "enum": [
+                            "chat_completions",
+                            "responses"
+                          ],
+                          "title": "调用协议",
+                          "description": "chat_completions 或 responses，默认兼容旧连接"
                         }
                       },
                       "required": [
@@ -1641,7 +1660,8 @@
                         "tokenParameter",
                         "disableThinking",
                         "createdAt",
-                        "updatedAt"
+                        "updatedAt",
+                        "apiProtocol"
                       ],
                       "title": "业务数据",
                       "description": "业务数据，响应的主体内容"
@@ -1825,6 +1845,15 @@
                           "format": "date-time",
                           "title": "更新时间",
                           "description": "更新时间，UTC ISO 8601 格式"
+                        },
+                        "apiProtocol": {
+                          "type": "string",
+                          "enum": [
+                            "chat_completions",
+                            "responses"
+                          ],
+                          "title": "调用协议",
+                          "description": "chat_completions 或 responses，默认兼容旧连接"
                         }
                       },
                       "required": [
@@ -1839,7 +1868,8 @@
                         "tokenParameter",
                         "disableThinking",
                         "createdAt",
-                        "updatedAt"
+                        "updatedAt",
+                        "apiProtocol"
                       ],
                       "title": "业务数据",
                       "description": "业务数据，响应的主体内容"
@@ -2119,12 +2149,22 @@
                                 "type": "string",
                                 "title": "模型标识",
                                 "description": "模型标识，必须匹配服务端配置的可用模型"
+                              },
+                              "apiProtocol": {
+                                "type": "string",
+                                "enum": [
+                                  "chat_completions",
+                                  "responses"
+                                ],
+                                "title": "调用协议",
+                                "description": "chat_completions 或 responses，默认兼容旧连接"
                               }
                             },
                             "required": [
                               "connectionId",
                               "connectionName",
-                              "model"
+                              "model",
+                              "apiProtocol"
                             ]
                           },
                           "title": "连接目录",
@@ -3781,6 +3821,16 @@
             "default": true,
             "description": "是否发送禁用思考参数，DeepSeek 可开启，其他服务按兼容性设置",
             "title": "是否发送禁用思考"
+          },
+          "apiProtocol": {
+            "type": "string",
+            "enum": [
+              "chat_completions",
+              "responses"
+            ],
+            "default": "chat_completions",
+            "description": "调用协议；旧连接默认 chat_completions",
+            "title": "调用协议"
           }
         },
         "required": [
@@ -3852,6 +3902,16 @@
             "default": true,
             "description": "是否发送禁用思考参数，DeepSeek 可开启，其他服务按兼容性设置",
             "title": "是否发送禁用思考"
+          },
+          "apiProtocol": {
+            "type": "string",
+            "enum": [
+              "chat_completions",
+              "responses"
+            ],
+            "default": "chat_completions",
+            "description": "调用协议；旧连接默认 chat_completions",
+            "title": "调用协议"
           }
         },
         "additionalProperties": false,

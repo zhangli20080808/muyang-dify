@@ -70,7 +70,7 @@ const routes = [
 const methodDescriptions = {
   ['GET ' + W + '/model-connections']: ['无', '200：脱敏连接列表'],
   ['POST ' + W + '/model-connections']: [
-    '{name,baseUrl,apiKey,models,enabled?,tokenParameter?,disableThinking?}',
+    '{name,baseUrl,apiKey,models,enabled?,apiProtocol?,tokenParameter?,disableThinking?}',
     '201：脱敏连接；400：地址或参数错误；503：加密配置缺失',
   ],
   ['PATCH ' + W + '/model-connections/:connectionId']: [
@@ -162,6 +162,7 @@ const fieldNotes = {
   baseUrl: ['服务地址', '管理员配置的允许域名 HTTPS 地址'],
   apiKey: ['模型密钥', '仅写入，加密存储，不返回明文'],
   enabled: ['启用状态', '是否允许节点运行使用此连接'],
+  apiProtocol: ['调用协议', 'chat_completions 或 responses，默认兼容旧连接'],
   tokenParameter: ['令牌参数', '供应商支持的 Token 参数名'],
   disableThinking: ['思考参数', '是否发送禁用思考参数'],
   email: ['邮箱地址', '邮箱地址，去除首尾空白后按邮箱格式校验，最多 254 字符'],
@@ -471,6 +472,7 @@ const successData = {
       enabled: { type: 'boolean' },
       keyConfigured: { type: 'boolean' },
       keyMask: str(),
+      apiProtocol: { type: 'string', enum: ['chat_completions', 'responses'] },
       tokenParameter: str(),
       disableThinking: { type: 'boolean' },
       createdAt: date(),
@@ -486,6 +488,7 @@ const successData = {
     enabled: { type: 'boolean' },
     keyConfigured: { type: 'boolean' },
     keyMask: str(),
+    apiProtocol: { type: 'string', enum: ['chat_completions', 'responses'] },
     tokenParameter: str(),
     disableThinking: { type: 'boolean' },
     createdAt: date(),
@@ -500,6 +503,7 @@ const successData = {
     enabled: { type: 'boolean' },
     keyConfigured: { type: 'boolean' },
     keyMask: str(),
+    apiProtocol: { type: 'string', enum: ['chat_completions', 'responses'] },
     tokenParameter: str(),
     disableThinking: { type: 'boolean' },
     createdAt: date(),
@@ -539,7 +543,14 @@ const successData = {
     configured: { type: 'boolean' },
     legacyConfigured: { type: 'boolean' },
     models: array(str()),
-    connections: array(obj({ connectionId: str(), connectionName: str(), model: str() })),
+    connections: array(
+      obj({
+        connectionId: str(),
+        connectionName: str(),
+        apiProtocol: { type: 'string', enum: ['chat_completions', 'responses'] },
+        model: str(),
+      }),
+    ),
   }),
   ['POST ' + J]: ref('Run'),
   ['GET ' + J]: array(

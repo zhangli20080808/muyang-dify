@@ -1,7 +1,13 @@
+import { ProxyAgent } from 'undici'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { ModelConnection, type DataSource } from '@zhiliu/database'
 import type { config } from '@zhiliu/config'
-import { ExecutionError, OpenAICompatibleGateway, type ModelGateway } from '@zhiliu/workflow-engine'
+import {
+  ExecutionError,
+  OpenAICompatibleGateway,
+  OpenAIResponsesGateway,
+  type ModelGateway,
+} from '@zhiliu/workflow-engine'
 type Settings = ReturnType<typeof config>
 function encryptionKey(value?: string) {
   if (!value || !/^[a-f0-9]{64}$/i.test(value))
@@ -70,7 +76,8 @@ export async function connectionGateway(
     .getOne()
   if (!row || !row.enabled) throw new ExecutionError('MODEL_CONNECTION_UNAVAILABLE')
   assertEndpoint(row.baseUrl, s.MODEL_ALLOWED_HOSTS)
-  return new OpenAICompatibleGateway({
+  const Gateway = row.apiProtocol === 'responses' ? OpenAIResponsesGateway : OpenAICompatibleGateway
+  const options = {
     baseUrl: row.baseUrl,
     apiKey: decryptKey(row.encryptedKey, s.MODEL_ENCRYPTION_KEY, workspaceId + ':' + id),
     models: row.models,
@@ -78,7 +85,21 @@ export async function connectionGateway(
     maxTokens: s.MODEL_MAX_TOKENS,
     tokenParameter: row.tokenParameter,
     disableThinking: row.disableThinking,
-  })
+  }
+  if (!s.MODEL_PROXY_URL) return new Gateway(options)
+  // Scope the proxy to model calls; never change the global fetch dispatcher.
+  return {
+    async generate(request: Parameters<ModelGateway['generate']>[0]) {
+      const agent = new ProxyAgent(s.MODEL_PROXY_URL!)
+      const fetcher: typeof fetch = (url, init) =>
+        fetch(url, { ...init, dispatcher: agent } as RequestInit)
+      try {
+        return await new Gateway(options, fetcher).generate(request)
+      } finally {
+        await agent.destroy().catch(() => {})
+      }
+    },
+  }
 }
 export function workspaceGateway(
   db: DataSource,

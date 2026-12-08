@@ -15,6 +15,7 @@ type Connection = {
   models: string[]
   enabled: boolean
   keyMask: string
+  apiProtocol: 'chat_completions' | 'responses'
   tokenParameter: string
   disableThinking: boolean
 }
@@ -30,6 +31,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
     [url, setUrl] = useState('https://api.deepseek.com'),
     [key, setKey] = useState(''),
     [models, setModels] = useState('deepseek-flash'),
+    [protocol, setProtocol] = useState<'chat_completions' | 'responses'>('chat_completions'),
     [token, setToken] = useState('max_tokens'),
     [thinking, setThinking] = useState(true),
     [notice, setNotice] = useState(''),
@@ -58,6 +60,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
     setName(row?.name ?? 'DeepSeek')
     setUrl(row?.baseUrl ?? 'https://api.deepseek.com')
     setModels(row?.models.join('\n') ?? 'deepseek-flash')
+    setProtocol(row?.apiProtocol ?? 'chat_completions')
     setToken(row?.tokenParameter ?? 'max_tokens')
     setThinking(row?.disableThinking ?? true)
   }
@@ -75,6 +78,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
             .split(/[\n,]/)
             .map((x) => x.trim())
             .filter(Boolean),
+          apiProtocol: protocol,
           tokenParameter: token,
           disableThinking: thinking,
           ...(key ? { apiKey: key } : {}),
@@ -115,7 +119,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
       setNotice(
         r.ok
           ? `「${row.name}」连接成功，用时 ${r.durationMs}ms`
-          : `「${row.name}」连接失败：${r.errorCode}`,
+          : `「${row.name}」连接失败：${r.errorCode === 'MODEL_QUOTA_EXCEEDED' ? 'OpenAI API 账户余额或配额不足，请检查 API 项目的账单与额度后重试。' : r.errorCode}`,
       )
     } catch (e) {
       setError((e as Error).message)
@@ -146,7 +150,9 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
                 <strong>{row.name}</strong>
                 <Badge variant="secondary">{row.enabled ? '已启用' : '已停用'}</Badge>
               </div>
-              <p className="break-all text-xs">{row.baseUrl}</p>
+              <p className="break-all text-xs">
+                {row.baseUrl} · {row.apiProtocol === 'responses' ? 'Responses' : 'Chat Completions'}
+              </p>
               <p className="text-xs">
                 密钥：{row.keyMask} · 模型：{row.models.join('、')}
               </p>
@@ -189,6 +195,31 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
           <CardContent className="p-6">
             <h2>{editing ? '编辑连接' : '新增连接'}</h2>
             <form className="grid gap-5" onSubmit={save}>
+              {!editing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setName('OpenAI Codex')
+                    setUrl('https://api.openai.com/v1')
+                    setProtocol('responses')
+                    setModels('gpt-5.3-codex')
+                    setThinking(false)
+                  }}
+                >
+                  使用 OpenAI / Codex 预设
+                </Button>
+              )}
+              <label>
+                调用协议
+                <NativeSelect
+                  value={protocol}
+                  onChange={(e) => setProtocol(e.target.value as typeof protocol)}
+                >
+                  <option value="chat_completions">Chat Completions</option>
+                  <option value="responses">Responses（OpenAI / Codex）</option>
+                </NativeSelect>
+              </label>
               <label>
                 连接名称
                 <Input
@@ -219,25 +250,35 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
                 模型标识（每行一个或逗号分隔）
                 <Textarea required value={models} onChange={(e) => setModels(e.target.value)} />
               </label>
-              <label>
-                输出 Token 参数
-                <NativeSelect
-                  className="ml-3"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                >
-                  <option>max_tokens</option>
-                  <option>max_completion_tokens</option>
-                </NativeSelect>
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={thinking}
-                  onChange={(e) => setThinking(e.target.checked)}
-                />
-                发送禁用思考参数（DeepSeek）
-              </label>
+              {protocol === 'chat_completions' && (
+                <>
+                  <label>
+                    输出 Token 参数
+                    <NativeSelect
+                      className="ml-3"
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                    >
+                      <option>max_tokens</option>
+                      <option>max_completion_tokens</option>
+                    </NativeSelect>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={thinking}
+                      onChange={(e) => setThinking(e.target.checked)}
+                    />
+                    发送禁用思考参数（DeepSeek）
+                  </label>
+                </>
+              )}
+              {protocol === 'responses' && (
+                <small>
+                  使用 max_output_tokens；不发送 Temperature 或 DeepSeek Thinking
+                  参数。模型可用性以真实连接测试为准。
+                </small>
+              )}
               <small>
                 测试连接会发起一次真实模型请求，可能产生少量费用；不将返回文本保存为业务记录。
               </small>

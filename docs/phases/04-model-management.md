@@ -38,3 +38,37 @@ Apifox 增量 /openapi/phase-04.json，详见生成清单 docs/api/phase-04.md�
 - 测试工作空间保留“DeepSeek（网页配置）”加密连接，便于查看。截图位于 docs/screenshots/model-management。
 
 尚未覆盖：本轮 UI 改造后的断网、401、双窗口冲突回归未补齐，模型管理页新连接完整表单提交及手机布局未做浏览器验收；创建和权限已由 API 集成测试覆盖。浏览器绑定流程未在用户 Worker 上再次调用，因为新加密变量需用户先重启；真实执行已在隔离集成测试验证。暂不提供连接硬删除和主密钥轮换。
+
+## OpenAI / Codex 接入补充（2026-12-08）
+
+第四期模型连接现支持 `apiProtocol: "chat_completions" | "responses"`，默认 `chat_completions` 兼容旧连接。OpenAI / Codex 使用网页“模型服务”的 OpenAI 预设：`https://api.openai.com/v1`、`responses`、`gpt-5.3-codex`。模型能否生成以该项目密钥的真实测试为准，不自动替换模型。密钥通过模型连接表单提交并加密保存，不要用它覆盖原 DeepSeek 的 MODEL_API_KEY。
+
+升级先运行 `pnpm install --frozen-lockfile`、`pnpm db:migrate`，再由使用者重启 API 与 Worker 加载新代码；不要重置或重新 seed 数据库。迁移 Responses1796700000000 只为 ModelConnection 增加协议字段。日常修改连接不需重启。
+
+若浏览器/系统代理能访问 OpenAI，但 Node 直连超时，可在服务端 .env 设置可选 `MODEL_PROXY_URL=http://127.0.0.1:7890`（端口按部署环境修改），然后重启 API 与 Worker。该配置仅用于数据库管理的模型连接，不改变全局 fetch、不代理数据库/JWT 请求、不返回页面，也不改变旧 MODEL_* 网关。未配置时直连；容器内不能使用宿主机 localhost。代理必须是部署者可信的 HTTP/HTTPS CONNECT 服务；不关闭 TLS 验证。
+
+Responses 使用 instructions/input、max_output_tokens、store:false；不发送 Temperature、Chat Completions Token 参数或 DeepSeek Thinking。节点配置仍兼容原 temperature 字段，Responses 模式界面隐藏且网关忽略。流式事件转换为原有文本进度和 inputTokens/outputTokens；失败、未完成、拒绝或中断不会计为成功。当前仅文本/代码生成，不执行终端或文件工具。
+
+接口数量不变：第四期 GET/POST model-connections、PATCH model-connections/{connectionId} 增加 apiProtocol（请求可选、响应必含）；连接测试地址和请求不变。第三期 GET models 的 connections 项增加 apiProtocol。Apifox 重新导入 `/openapi/phase-04.json` 和 `/openapi/phase-03.json`；没有新增路由。详细字段仍由源码生成。
+
+### 实现结构与操作
+
+`OpenAIResponsesGateway` 与现有 Chat Completions 适配器实现相同 ModelGateway；model-providers 按数据库协议分流，API 连接测试和 Worker 共用。可选代理使用 Undici ProxyAgent，每次调用完成或失败后销毁，不建立全局代理。
+
+操作：工作台 → 模型服务 → OpenAI / Codex 预设 → 填写项目密钥 → 保存 → 测试连接 → 工作流选择“OpenAI Codex · gpt-5.3-codex” → 保存 → 测试运行。预设仅提供参数，不宣称账户一定具备模型权限。API Key 只在密码输入框写入，编辑时留空保留原值。
+
+示例新增/修改字段：`{"apiProtocol":"responses"}`；新增连接还需原有 name、baseUrl、apiKey、models 字段。无效协议返回 400；旧客户端省略字段仍按 chat_completions 创建。跨空间 404、只读成员写入 403、JWT 认证和密钥脱敏规则保持。
+
+官方参考：[Responses 流式事件](https://developers.openai.com/api/docs/guides/streaming-responses)、[GPT-5.3-Codex](https://developers.openai.com/api/docs/models/gpt-5.3-codex)。Context7 当日连接失败，已使用官方资料核对。
+
+### 本轮实际验证（2026-12-08）
+
+- 全仓 typecheck：10 个包通过；引擎原有 Chat Completions 与新增 Responses 测试均通过（最终 21 项通过）。
+- test:models：隔离 schema 验证旧连接默认协议、非法协议拒绝、修改协议保留密钥、目录协议、空间隔离和 viewer 权限通过。
+- test:model-providers：2 项加密与出站策略通过；test:model-env：1 项透传通过；test:openapi：3 项契约通过。
+- 用户数据库已执行增量迁移，只新增 apiProtocol，保留用户数据；默认空间已创建 OpenAI Codex 加密连接，原 DeepSeek 环境配置保留。
+- OpenAI GET models 可达，包含 gpt-5.3-codex。Node 初次直连超时；增加服务端可选 CONNECT 代理后可达。真实 Responses 请求返回 HTTP 429，安全分类为 insufficient_quota / credit_balance_exhausted。真实文本生成、真实流式成功与工作流成功尚未验收；需账户补充 API 余额或额度后重试，不能以模型目录可见或 fixture 测试代替。
+
+- 增加余额错误分类后，test:engine 最终 21 项通过；test:models 额外验证 Responses 协议实际派发、正确 payload、成功响应和余额不足脱敏响应（fixture，不代表真实生成）。
+- 浏览器工具两次初始化失败（内核重置、超时），本轮未完成点击、窄屏、键盘和真实工作流浏览器验收。临时 API 4319 与前端 4318 已关闭，用户 4300/4301 服务未主动启停。临时前端因隔离目录缺少 workspace 类型依赖未完成编译，未将其记为构建通过。
+- 真实 OpenAI 生成受 API 账户余额限制；页面会显示 MODEL_QUOTA_EXCEEDED 对应提示。补足 API 余额后由使用者重启 API/Worker 加载新代码和代理配置，再在模型服务测试连接、绑定节点运行。没有更改用户现有工作流或伪造成功记录。
