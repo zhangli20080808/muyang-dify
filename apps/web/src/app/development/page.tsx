@@ -15,6 +15,7 @@ const sections = [
   ['progress', '开发过程'],
   ['phase2', '第二期 · 应用与工作流'],
   ['phase3', '第三期 · 工作流执行'],
+  ['phase5', '第五期 · 发布与调用'],
   ['phase4', '第四期 · 模型服务'],
   ['ui', '前端 UI 升级'],
 ] as const
@@ -145,6 +146,7 @@ export default function Development() {
             <Code text={records.uiUpgrade} />
           </section>
         )}
+        {active === 'phase5' && <section><a href="/development/phase-5">独立打开第五期（左侧章节切换） →</a><Code text={records.phase5}/></section>}
         {active === 'phase4' && <section><p><a href="/development/phase-4">独立打开模型管理记录 →</a></p><p>2026-12-08：新增 OpenAI Responses / Codex 协议与预设；API 字段增量和升级步骤见下方记录。</p><Code text={records.phase4}/></section>}
         {active === 'phase3' && (
           <section>
@@ -341,8 +343,7 @@ export default function Development() {
             />
             <h2>后续计划，尚未建表</h2>
             <p>
-              发布版本、发布记录、知识库、文档、分段、模型连接管理和对外 API
-              Key。应用、草稿、运行与节点记录已经接入，详见当前表目录。
+              知识库、文档和分段尚未接入。应用、草稿、运行、模型连接、发布版本与应用 API Key 已接入，详见当前表目录。
             </p>
           </>
         )}
@@ -664,7 +665,7 @@ export default function Development() {
               <li>第二期：应用管理与工作流编辑。</li>
               <li>第三期：流程执行、分支与调试事件。</li>
               <li>第四期：模型调用与知识库入库检索。</li>
-              <li>第五期：发布版本与开放 API。</li>
+              <li>第五期：发布版本与开放 API（已实现，验收见第五期记录）。</li>
               <li>第六期：部署、恢复与完整验收。</li>
             </ol>
             <h2>更新记录的方法</h2>

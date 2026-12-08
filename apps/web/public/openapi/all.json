@@ -17,6 +17,10 @@
   ],
   "tags": [
     {
+      "name": "五期 · 应用发布与调用",
+      "description": "发布快照、成员应用页、固定版本 API Key、异步调用与结果查询；复用前期认证和 Worker。"
+    },
+    {
       "name": "四期 · 模型服务管理",
       "description": "新增模型连接列表、创建、修改及真实连接测试；沿用三期模型目录和运行接口。"
     },
@@ -3751,6 +3755,2282 @@
           }
         }
       }
+    },
+    "/api/v1/invoke/apps/{appId}/runs": {
+      "post": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "post_invoke_apps_appId_runs",
+        "summary": "业务系统创建运行",
+        "description": "【第5期新增】Bearer 应用 API Key；固定版本与应用范围。{inputs}；Bearer 应用 API Key，不是 JWT。202：固定版本任务；401：失效密钥；409：停止/归档；429：限流。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "AppApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Invoke"
+              },
+              "example": {
+                "inputs": {
+                  "query": "你好"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "成功；202：固定版本任务；401：失效密钥；409：停止/归档；429：限流",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "releaseId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "发布版本标识",
+                          "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                        },
+                        "source": {
+                          "type": "string",
+                          "title": "源节点标识",
+                          "description": "源节点标识，连线起点对应的节点 ID"
+                        },
+                        "status": {
+                          "type": "string",
+                          "title": "处理状态",
+                          "description": "处理状态，具体枚举或含义由对应接口决定"
+                        },
+                        "inputs": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "title": "输入参数",
+                          "description": "输入参数，开始节点的变量声明或本次运行的变量取值"
+                        },
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "nullable": true,
+                          "title": "输出结果",
+                          "description": "输出结果，未产生输出时为 null，键值由节点或流程定义决定"
+                        },
+                        "errorCode": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "失败代码",
+                          "description": "失败代码，没有错误时为 null"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "开始时间",
+                          "description": "开始时间，尚未开始时为 null"
+                        },
+                        "finishedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "结束时间",
+                          "description": "结束时间，尚未结束时为 null"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "releaseId",
+                        "source",
+                        "status",
+                        "inputs",
+                        "output",
+                        "errorCode",
+                        "createdAt",
+                        "startedAt",
+                        "finishedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoke/apps/{appId}/runs/{runId}": {
+      "get": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "get_invoke_apps_appId_runs_runId",
+        "summary": "业务系统查询结果",
+        "description": "【第5期新增】Bearer 应用 API Key；固定版本与应用范围。Bearer 应用 API Key。200：仅此密钥创建的运行；404：其他密钥记录。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "AppApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{runId}}"
+            },
+            "example": "{{runId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{runId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：仅此密钥创建的运行；404：其他密钥记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "releaseId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "发布版本标识",
+                          "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                        },
+                        "source": {
+                          "type": "string",
+                          "title": "源节点标识",
+                          "description": "源节点标识，连线起点对应的节点 ID"
+                        },
+                        "status": {
+                          "type": "string",
+                          "title": "处理状态",
+                          "description": "处理状态，具体枚举或含义由对应接口决定"
+                        },
+                        "inputs": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "title": "输入参数",
+                          "description": "输入参数，开始节点的变量声明或本次运行的变量取值"
+                        },
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "nullable": true,
+                          "title": "输出结果",
+                          "description": "输出结果，未产生输出时为 null，键值由节点或流程定义决定"
+                        },
+                        "errorCode": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "失败代码",
+                          "description": "失败代码，没有错误时为 null"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "开始时间",
+                          "description": "开始时间，尚未开始时为 null"
+                        },
+                        "finishedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "结束时间",
+                          "description": "结束时间，尚未结束时为 null"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "releaseId",
+                        "source",
+                        "status",
+                        "inputs",
+                        "output",
+                        "errorCode",
+                        "createdAt",
+                        "startedAt",
+                        "finishedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/releases": {
+      "get": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "get_workspaces_workspaceId_apps_appId_releases",
+        "summary": "发布版本列表",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。无；最近50个版本。200：当前发布版本 ID 和历史版本摘要。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：当前发布版本 ID 和历史版本摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "publishedReleaseId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "当前发布版本",
+                          "description": "当前供成员使用的发布版本 ID，未发布为 null"
+                        },
+                        "releases": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "title": "资源标识",
+                                "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "title": "发布版本号",
+                                "description": "应用内串行递增版本号"
+                              },
+                              "sourceRevision": {
+                                "type": "integer",
+                                "title": "来源修订号",
+                                "description": "发布时读取的草稿修订号"
+                              },
+                              "schemaVersion": {
+                                "type": "integer",
+                                "title": "协议版本",
+                                "description": "协议版本，目前固定为 1"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "title": "创建时间",
+                                "description": "创建时间，UTC ISO 8601 格式"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "version",
+                              "sourceRevision",
+                              "schemaVersion",
+                              "createdAt"
+                            ]
+                          },
+                          "title": "发布历史",
+                          "description": "最近50个不可变发布版本摘要"
+                        }
+                      },
+                      "required": [
+                        "publishedReleaseId",
+                        "releases"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "post_workspaces_workspaceId_apps_appId_releases",
+        "summary": "发布已保存草稿",
+        "description": "【第5期新增】Bearer JWT + owner/admin。{revision}；必须是已保存修订号。201：不可变发布版本；400：流程不可执行；412：草稿变化。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publish"
+              },
+              "example": {
+                "revision": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功；201：不可变发布版本；400：流程不可执行；412：草稿变化",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "title": "发布版本号",
+                          "description": "应用内串行递增版本号"
+                        },
+                        "sourceRevision": {
+                          "type": "integer",
+                          "title": "来源修订号",
+                          "description": "发布时读取的草稿修订号"
+                        },
+                        "schemaVersion": {
+                          "type": "integer",
+                          "title": "协议版本",
+                          "description": "协议版本，目前固定为 1"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "sourceRevision",
+                        "schemaVersion",
+                        "createdAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/published": {
+      "delete": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "delete_workspaces_workspaceId_apps_appId_published",
+        "summary": "停止发布",
+        "description": "【第5期新增】Bearer JWT + owner/admin。无。204：阻止成员页及 API Key 新调用，已接受任务继续。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "成功，无响应体"
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "get_workspaces_workspaceId_apps_appId_published",
+        "summary": "成员应用输入输出定义",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。无。200：应用名、版本、输入与输出；不含节点配置；404：未发布。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：应用名、版本、输入与输出；不含节点配置；404：未发布",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "title": "应用标识",
+                          "description": "应用标识，必须属于目标工作空间"
+                        },
+                        "name": {
+                          "type": "string",
+                          "title": "应用名称",
+                          "description": "应用名称，1–60 字符，首尾空白自动去除"
+                        },
+                        "description": {
+                          "type": "string",
+                          "title": "应用描述",
+                          "description": "应用描述，最多 500 字符，省略时为空字符串"
+                        },
+                        "releaseId": {
+                          "type": "string",
+                          "title": "发布版本标识",
+                          "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "title": "发布版本号",
+                          "description": "应用内串行递增版本号"
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "title": "应用名称",
+                                "description": "应用名称，1–60 字符，首尾空白自动去除"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "text",
+                                  "number",
+                                  "boolean"
+                                ],
+                                "title": "应用类型",
+                                "description": "应用类型，目前只支持 workflow"
+                              },
+                              "required": {
+                                "type": "boolean",
+                                "title": "是否必填",
+                                "description": "是否必填，声明输入变量是否必须提供"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "type",
+                              "required"
+                            ]
+                          },
+                          "title": "输入参数",
+                          "description": "输入参数，开始节点的变量声明或本次运行的变量取值"
+                        },
+                        "outputs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "title": "应用名称",
+                                "description": "应用名称，1–60 字符，首尾空白自动去除"
+                              },
+                              "type": {
+                                "type": "string",
+                                "title": "应用类型",
+                                "description": "应用类型，目前只支持 workflow"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "type"
+                            ]
+                          },
+                          "title": "输出字段",
+                          "description": "输出字段，声明结束节点输出的名称、类型和变量引用"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "name",
+                        "description",
+                        "releaseId",
+                        "version",
+                        "inputs",
+                        "outputs"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/published/runs": {
+      "post": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "post_workspaces_workspaceId_apps_appId_published_runs",
+        "summary": "成员创建应用运行",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。{releaseId,inputs}；成员可调用。202：异步任务；412：版本变化；429：应用队列上限。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishedRun"
+              },
+              "example": {
+                "releaseId": "{{releaseId}}",
+                "inputs": {
+                  "query": "你好"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "成功；202：异步任务；412：版本变化；429：应用队列上限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "releaseId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "发布版本标识",
+                          "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                        },
+                        "source": {
+                          "type": "string",
+                          "title": "源节点标识",
+                          "description": "源节点标识，连线起点对应的节点 ID"
+                        },
+                        "status": {
+                          "type": "string",
+                          "title": "处理状态",
+                          "description": "处理状态，具体枚举或含义由对应接口决定"
+                        },
+                        "inputs": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "title": "输入参数",
+                          "description": "输入参数，开始节点的变量声明或本次运行的变量取值"
+                        },
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "nullable": true,
+                          "title": "输出结果",
+                          "description": "输出结果，未产生输出时为 null，键值由节点或流程定义决定"
+                        },
+                        "errorCode": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "失败代码",
+                          "description": "失败代码，没有错误时为 null"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "开始时间",
+                          "description": "开始时间，尚未开始时为 null"
+                        },
+                        "finishedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "结束时间",
+                          "description": "结束时间，尚未结束时为 null"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "releaseId",
+                        "source",
+                        "status",
+                        "inputs",
+                        "output",
+                        "errorCode",
+                        "createdAt",
+                        "startedAt",
+                        "finishedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "get_workspaces_workspaceId_apps_appId_published_runs",
+        "summary": "我的应用运行历史",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。无。200：当前用户最近20次成员应用运行。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：当前用户最近20次成员应用运行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "title": "资源标识",
+                            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                          },
+                          "releaseId": {
+                            "type": "string",
+                            "nullable": true,
+                            "title": "发布版本标识",
+                            "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                          },
+                          "source": {
+                            "type": "string",
+                            "title": "源节点标识",
+                            "description": "源节点标识，连线起点对应的节点 ID"
+                          },
+                          "status": {
+                            "type": "string",
+                            "title": "处理状态",
+                            "description": "处理状态，具体枚举或含义由对应接口决定"
+                          },
+                          "inputs": {
+                            "type": "object",
+                            "additionalProperties": true,
+                            "title": "输入参数",
+                            "description": "输入参数，开始节点的变量声明或本次运行的变量取值"
+                          },
+                          "output": {
+                            "type": "object",
+                            "additionalProperties": true,
+                            "nullable": true,
+                            "title": "输出结果",
+                            "description": "输出结果，未产生输出时为 null，键值由节点或流程定义决定"
+                          },
+                          "errorCode": {
+                            "type": "string",
+                            "nullable": true,
+                            "title": "失败代码",
+                            "description": "失败代码，没有错误时为 null"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "创建时间",
+                            "description": "创建时间，UTC ISO 8601 格式"
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "title": "开始时间",
+                            "description": "开始时间，尚未开始时为 null"
+                          },
+                          "finishedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "title": "结束时间",
+                            "description": "结束时间，尚未结束时为 null"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "releaseId",
+                          "source",
+                          "status",
+                          "inputs",
+                          "output",
+                          "errorCode",
+                          "createdAt",
+                          "startedAt",
+                          "finishedAt"
+                        ]
+                      },
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/published/runs/{runId}": {
+      "get": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "get_workspaces_workspaceId_apps_appId_published_runs_runId",
+        "summary": "我的应用运行结果",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。无。200：当前用户应用运行结果；404：其他用户记录。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{runId}}"
+            },
+            "example": "{{runId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{runId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：当前用户应用运行结果；404：其他用户记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "releaseId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "发布版本标识",
+                          "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                        },
+                        "source": {
+                          "type": "string",
+                          "title": "源节点标识",
+                          "description": "源节点标识，连线起点对应的节点 ID"
+                        },
+                        "status": {
+                          "type": "string",
+                          "title": "处理状态",
+                          "description": "处理状态，具体枚举或含义由对应接口决定"
+                        },
+                        "inputs": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "title": "输入参数",
+                          "description": "输入参数，开始节点的变量声明或本次运行的变量取值"
+                        },
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "nullable": true,
+                          "title": "输出结果",
+                          "description": "输出结果，未产生输出时为 null，键值由节点或流程定义决定"
+                        },
+                        "errorCode": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "失败代码",
+                          "description": "失败代码，没有错误时为 null"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "开始时间",
+                          "description": "开始时间，尚未开始时为 null"
+                        },
+                        "finishedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "结束时间",
+                          "description": "结束时间，尚未结束时为 null"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "releaseId",
+                        "source",
+                        "status",
+                        "inputs",
+                        "output",
+                        "errorCode",
+                        "createdAt",
+                        "startedAt",
+                        "finishedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys": {
+      "get": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "get_workspaces_workspaceId_apps_appId_api-keys",
+        "summary": "应用密钥列表",
+        "description": "【第5期新增】Bearer JWT + owner/admin。无；最近100条。200：密钥摘要，不返回原值或散列。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：密钥摘要，不返回原值或散列",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "title": "资源标识",
+                            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                          },
+                          "name": {
+                            "type": "string",
+                            "title": "应用名称",
+                            "description": "应用名称，1–60 字符，首尾空白自动去除"
+                          },
+                          "prefix": {
+                            "type": "string",
+                            "title": "密钥前缀",
+                            "description": "用于识别密钥，不可作为凭据"
+                          },
+                          "releaseId": {
+                            "type": "string",
+                            "title": "发布版本标识",
+                            "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "到期时间",
+                            "description": "凭据有效期截止时间"
+                          },
+                          "revokedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "title": "撤销时间",
+                            "description": "密钥撤销时间，未撤销为 null"
+                          },
+                          "rateLimitPerMinute": {
+                            "type": "integer",
+                            "title": "创建任务限额",
+                            "description": "数据库原子计数；每分钟1–60次，默认20"
+                          },
+                          "lastUsedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "title": "最近调用时间",
+                            "description": "最近成功创建任务时间，未调用为 null"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "创建时间",
+                            "description": "创建时间，UTC ISO 8601 格式"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "prefix",
+                          "releaseId",
+                          "expiresAt",
+                          "revokedAt",
+                          "rateLimitPerMinute",
+                          "lastUsedAt",
+                          "createdAt"
+                        ]
+                      },
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "post_workspaces_workspaceId_apps_appId_api-keys",
+        "summary": "签发固定版本应用密钥",
+        "description": "【第5期新增】Bearer JWT + owner/admin。{name,releaseId,expiresInDays?,rateLimitPerMinute?}。201：密钥仅返回一次；默认90天、20次创建/分钟。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppKey"
+              },
+              "example": {
+                "name": "业务系统",
+                "releaseId": "{{releaseId}}",
+                "expiresInDays": 90,
+                "rateLimitPerMinute": 20
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功；201：密钥仅返回一次；默认90天、20次创建/分钟",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "name": {
+                          "type": "string",
+                          "title": "应用名称",
+                          "description": "应用名称，1–60 字符，首尾空白自动去除"
+                        },
+                        "prefix": {
+                          "type": "string",
+                          "title": "密钥前缀",
+                          "description": "用于识别密钥，不可作为凭据"
+                        },
+                        "releaseId": {
+                          "type": "string",
+                          "title": "发布版本标识",
+                          "description": "不可变发布版本 ID，API Key 固定绑定此版本"
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "到期时间",
+                          "description": "凭据有效期截止时间"
+                        },
+                        "revokedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "撤销时间",
+                          "description": "密钥撤销时间，未撤销为 null"
+                        },
+                        "rateLimitPerMinute": {
+                          "type": "integer",
+                          "title": "创建任务限额",
+                          "description": "数据库原子计数；每分钟1–60次，默认20"
+                        },
+                        "lastUsedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "title": "最近调用时间",
+                          "description": "最近成功创建任务时间，未调用为 null"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "apiKey": {
+                          "type": "string",
+                          "title": "应用调用密钥",
+                          "description": "仅签发时返回一次，列表中不可恢复，请私下保存"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "prefix",
+                        "releaseId",
+                        "expiresAt",
+                        "revokedAt",
+                        "rateLimitPerMinute",
+                        "lastUsedAt",
+                        "createdAt",
+                        "apiKey"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys/{keyId}": {
+      "delete": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "delete_workspaces_workspaceId_apps_appId_api-keys_keyId",
+        "summary": "撤销应用密钥",
+        "description": "【第5期新增】Bearer JWT + owner/admin。无。204：立即撤销，后续创建和查询拒绝。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{keyId}}"
+            },
+            "example": "{{keyId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{keyId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "成功，无响应体"
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3759,6 +6039,12 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "AppApiKeyAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "App API Key",
+        "description": "签发时返回的 zlk_ 开头密钥，不是登录 JWT"
       }
     },
     "schemas": {
@@ -5812,6 +8098,12 @@
             "nullable": true,
             "title": "归档时间",
             "description": "归档时间，未归档时为 null"
+          },
+          "publishedReleaseId": {
+            "type": "string",
+            "nullable": true,
+            "title": "当前发布版本",
+            "description": "当前供成员使用的发布版本 ID，未发布为 null"
           }
         },
         "required": [
@@ -5823,7 +8115,8 @@
           "createdById",
           "createdAt",
           "updatedAt",
-          "archivedAt"
+          "archivedAt",
+          "publishedReleaseId"
         ],
         "title": "应用信息",
         "description": "工作流应用的基本资料、所属空间和创建归档时间"
@@ -6091,6 +8384,28 @@
             "nullable": true,
             "title": "结束时间",
             "description": "结束时间，尚未结束时为 null"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "api"
+            ],
+            "title": "源节点标识",
+            "description": "源节点标识，连线起点对应的节点 ID"
+          },
+          "apiKeyId": {
+            "type": "string",
+            "nullable": true,
+            "title": "签发密钥标识",
+            "description": "发起任务的应用密钥 ID；非密钥调用为 null"
+          },
+          "releaseId": {
+            "type": "string",
+            "nullable": true,
+            "title": "发布版本标识",
+            "description": "不可变发布版本 ID，API Key 固定绑定此版本"
           }
         },
         "required": [
@@ -6110,10 +8425,157 @@
           "leaseExpiresAt",
           "createdAt",
           "startedAt",
-          "finishedAt"
+          "finishedAt",
+          "source",
+          "apiKeyId",
+          "releaseId"
         ],
         "title": "运行记录",
         "description": "工作流执行快照、状态、输出及执行器租约信息"
+      },
+      "Publish": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "已保存草稿修订号，发布前必须匹配",
+            "title": "已保存草稿修订号"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "发布已保存草稿，必须匹配当前修订号",
+        "title": "发布请求"
+      },
+      "PublishedRun": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "当前发布版本标识，变更后返回 412",
+            "title": "当前发布版本标识"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20000,
+                  "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+                  "title": "输入参数"
+                },
+                {
+                  "type": "number",
+                  "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+                  "title": "输入参数"
+                },
+                {
+                  "type": "boolean",
+                  "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+                  "title": "输入参数"
+                }
+              ],
+              "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+              "title": "输入参数"
+            },
+            "description": "开始节点输入字段值",
+            "title": "开始节点输入字段"
+          }
+        },
+        "required": [
+          "releaseId",
+          "inputs"
+        ],
+        "additionalProperties": false,
+        "description": "固定当前发布版本提交输入",
+        "title": "成员运行请求"
+      },
+      "Invoke": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20000,
+                  "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+                  "title": "输入参数"
+                },
+                {
+                  "type": "number",
+                  "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+                  "title": "输入参数"
+                },
+                {
+                  "type": "boolean",
+                  "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+                  "title": "输入参数"
+                }
+              ],
+              "description": "输入参数，开始节点的变量声明或本次运行的变量取值；此处定义动态键对应的值",
+              "title": "输入参数"
+            },
+            "description": "开始节点输入字段值",
+            "title": "开始节点输入字段"
+          }
+        },
+        "required": [
+          "inputs"
+        ],
+        "additionalProperties": false,
+        "description": "模型与流程来自密钥绑定版本，不能从请求覆盖",
+        "title": "业务调用请求"
+      },
+      "CreateAppKey": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "密钥名称",
+            "title": "密钥名称"
+          },
+          "releaseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "此密钥固定绑定的发布版本",
+            "title": "此密钥固定绑定的"
+          },
+          "expiresInDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "default": 90,
+            "description": "有效天数，默认 90，最多 365",
+            "title": "有效天数"
+          },
+          "rateLimitPerMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 20,
+            "description": "每分钟最多创建运行数，默认 20",
+            "title": "每分钟最多创建运"
+          }
+        },
+        "required": [
+          "name",
+          "releaseId"
+        ],
+        "additionalProperties": false,
+        "description": "仅管理员可签发固定版本密钥",
+        "title": "签发密钥请求"
       }
     }
   }

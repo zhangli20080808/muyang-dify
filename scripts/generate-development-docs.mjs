@@ -10,6 +10,8 @@ const controller = controllerFiles
   .map((path) => readFileSync('apps/api/src/' + path, 'utf8'))
   .join('\n')
 const descriptions = {
+ WorkflowRelease:['发布版本','不可变定义快照与应用内版本号，数据库触发器禁止更新。'],
+ AppApiKey:['应用调用密钥','固定版本、SHA-256摘要、有效期、撤销状态与数据库原子限流窗口。'],
  ModelConnection:['模型连接','空间内 OpenAI 兼容连接；密钥 AES-256-GCM 加密，普通查询隐藏密文。'],
   WorkflowRun: ['工作流运行', '不可变流程快照、持久任务状态、输入输出与归属权限。'],
   WorkflowNodeRun: ['节点执行', '运行内的节点状态、输出、错误与 Token 用量。'],
@@ -181,6 +183,7 @@ writeFileSync(
   JSON.stringify(openApiDocument(apis), null, 2) + '\n',
 )
 const data = {
+  phase5: readFileSync('docs/phases/05-publications.md','utf8'),
   phase4: readFileSync('docs/phases/04-model-management.md','utf8'),
   apiPhases,
   uiUpgrade: readFileSync('docs/phases/03-ui-upgrade.md', 'utf8'),

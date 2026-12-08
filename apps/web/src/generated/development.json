@@ -2,6 +2,14 @@
   "phase4": "# 四期：模型服务管理\n\n日期：2026-12-07。核心模型管理闭环已实现并完成下列验收；尚未覆盖项目单独注明。\n\n## 闭环与权限\n\n工作台“模型服务” → 新增连接 → 真实测试 → 工作流节点下拉选择 → 保存并运行。owner/admin 管理，editor/viewer 可读取连接和目录，跨空间返回 404。沿用 Passport JWT。\n\n## 数据与安全\n\n新增 ModelConnection：id、workspaceId、name、baseUrl、encryptedKey、models（JSONB）、enabled、tokenParameter、disableThinking、createdAt、updatedAt。所属空间外键级联，按空间建立索引。迁移 Models1796600000000 只新增表，不重置数据，synchronize 保持 false。\n\n密钥 AES-256-GCM 加密，使用独立 MODEL_ENCRYPTION_KEY，随机 IV，并将空间/连接 ID 作为认证数据。密文列 select:false，响应显式白名单投影，不返回密钥或密文。省略 apiKey 表示保留，不能用空串清空。日志不记录供应商响应正文。加密主密钥要私下备份，不能随意旋转；本版尚不提供自动主密钥轮换。\n\nMODEL_ALLOWED_HOSTS 默认 api.deepseek.com,api.openai.com。网页只接受允许域名的 HTTPS Base URL，无账号密码、非默认端口、查询、fragment；不跟随重定向。首次扩展供应商域名需由部署者修改白名单并重启，已有允许域名下的连接和模型修改不需重启。本版不支持自托管 HTTP/内网模型。\n\n## 配置与兼容\n\n运行 pnpm setup:env 为现有 .env 补充主密钥，保留原密码；运行 pnpm db:migrate 增量迁移。主密钥首次配置后 API 与 Worker 都需由使用者重启，未重启时可能提示加密配置未就绪。日常编辑连接无需重启。\n\nLLM config 新增可选 connectionId。旧草稿省略它时，继续使用服务端 MODEL_* 配置；新草稿只保存连接 ID 和模型标识，不写入凭据。运行创建校验空间和连接，Worker 每次模型调用重新检查连接归属及启用状态、解密密钥；排队后修改连接会使用执行时配置，停用后后续调用明确失败，不自动回退到旧模型。\n\n## 接口增量\n\nW=/api/v1/workspaces/{workspaceId}。本期新增 4 个：GET/POST W/model-connections、PATCH W/model-connections/{connectionId}、POST W/model-connections/{connectionId}/test。更新三期 GET W/models，追加 connections 目录，旧 configured/models 保留。测试 Body 为 {model}，返回 ok、model、durationMs 和失败时 errorCode；真实测试可能产生少量费用，不保存生成文本。\n\nApifox 增量 /openapi/phase-04.json，详见生成清单 docs/api/phase-04.md。旧阶段接口复用，不重复加入本期增量。\n\n## 验证记录\n\n- 增量迁移通过，保留已有数据；pnpm typecheck 10 个包通过。\n- pnpm test:model-providers：2 项，通过随机 IV、认证篡改、空间绑定及地址策略。\n- LIVE_MODEL_TEST=true pnpm test:models：通过加密/响应脱敏、更新保留密钥、跨空间隔离、viewer 拒绝写入、目录及停用；真实连接测试成功，绑定连接的 API → Worker → DeepSeek 流程成功。最终测试使用随机隔离 schema，完成后删除该测试 schema，不触碰用户数据。\n- pnpm test:openapi 3 项通过；8 项协议/保存队列/撤销重做测试及模型变量透传测试通过。\n- pnpm test:engine 10 项通过；pnpm test:execution 隔离 schema 回归通过快照、双 Worker 领取、权限、事件回放、取消及进程丢失恢复。\n- 临时目录 next build --webpack 成功，生成 9 个静态页面，包含新模型设置动态路由。\n- 独立 API 4319 / 前端 4318 浏览器验收：登录、脱敏列表、真实测试连接成功（559ms）、不填新密钥保存、节点下拉绑定、保存与刷新恢复。临时服务已关闭；用户 4300/4301 服务未启停。\n- 测试工作空间保留“DeepSeek（网页配置）”加密连接，便于查看。截图位于 docs/screenshots/model-management。\n\n尚未覆盖：本轮 UI 改造后的断网、401、双窗口冲突回归未补齐，模型管理页新连接完整表单提交及手机布局未做浏览器验收；创建和权限已由 API 集成测试覆盖。浏览器绑定流程未在用户 Worker 上再次调用，因为新加密变量需用户先重启；真实执行已在隔离集成测试验证。暂不提供连接硬删除和主密钥轮换。\n\n## OpenAI / Codex 接入补充（2026-12-08）\n\n第四期模型连接现支持 `apiProtocol: \"chat_completions\" | \"responses\"`，默认 `chat_completions` 兼容旧连接。OpenAI / Codex 使用网页“模型服务”的 OpenAI 预设：`https://api.openai.com/v1`、`responses`、`gpt-5.3-codex`。模型能否生成以该项目密钥的真实测试为准，不自动替换模型。密钥通过模型连接表单提交并加密保存，不要用它覆盖原 DeepSeek 的 MODEL_API_KEY。\n\n升级先运行 `pnpm install --frozen-lockfile`、`pnpm db:migrate`，再由使用者重启 API 与 Worker 加载新代码；不要重置或重新 seed 数据库。迁移 Responses1796700000000 只为 ModelConnection 增加协议字段。日常修改连接不需重启。\n\n若浏览器/系统代理能访问 OpenAI，但 Node 直连超时，可在服务端 .env 设置可选 `MODEL_PROXY_URL=http://127.0.0.1:7890`（端口按部署环境修改），然后重启 API 与 Worker。该配置仅用于数据库管理的模型连接，不改变全局 fetch、不代理数据库/JWT 请求、不返回页面，也不改变旧 MODEL_* 网关。未配置时直连；容器内不能使用宿主机 localhost。代理必须是部署者可信的 HTTP/HTTPS CONNECT 服务；不关闭 TLS 验证。\n\nResponses 使用 instructions/input、max_output_tokens、store:false；不发送 Temperature、Chat Completions Token 参数或 DeepSeek Thinking。节点配置仍兼容原 temperature 字段，Responses 模式界面隐藏且网关忽略。流式事件转换为原有文本进度和 inputTokens/outputTokens；失败、未完成、拒绝或中断不会计为成功。当前仅文本/代码生成，不执行终端或文件工具。\n\n接口数量不变：第四期 GET/POST model-connections、PATCH model-connections/{connectionId} 增加 apiProtocol（请求可选、响应必含）；连接测试地址和请求不变。第三期 GET models 的 connections 项增加 apiProtocol。Apifox 重新导入 `/openapi/phase-04.json` 和 `/openapi/phase-03.json`；没有新增路由。详细字段仍由源码生成。\n\n### 实现结构与操作\n\n`OpenAIResponsesGateway` 与现有 Chat Completions 适配器实现相同 ModelGateway；model-providers 按数据库协议分流，API 连接测试和 Worker 共用。可选代理使用 Undici ProxyAgent，每次调用完成或失败后销毁，不建立全局代理。\n\n操作：工作台 → 模型服务 → OpenAI / Codex 预设 → 填写项目密钥 → 保存 → 测试连接 → 工作流选择“OpenAI Codex · gpt-5.3-codex” → 保存 → 测试运行。预设仅提供参数，不宣称账户一定具备模型权限。API Key 只在密码输入框写入，编辑时留空保留原值。\n\n示例新增/修改字段：`{\"apiProtocol\":\"responses\"}`；新增连接还需原有 name、baseUrl、apiKey、models 字段。无效协议返回 400；旧客户端省略字段仍按 chat_completions 创建。跨空间 404、只读成员写入 403、JWT 认证和密钥脱敏规则保持。\n\n官方参考：[Responses 流式事件](https://developers.openai.com/api/docs/guides/streaming-responses)、[GPT-5.3-Codex](https://developers.openai.com/api/docs/models/gpt-5.3-codex)。Context7 当日连接失败，已使用官方资料核对。\n\n### 本轮实际验证（2026-12-08）\n\n- 全仓 typecheck：10 个包通过；引擎原有 Chat Completions 与新增 Responses 测试均通过（最终 21 项通过）。\n- test:models：隔离 schema 验证旧连接默认协议、非法协议拒绝、修改协议保留密钥、目录协议、空间隔离和 viewer 权限通过。\n- test:model-providers：2 项加密与出站策略通过；test:model-env：1 项透传通过；test:openapi：3 项契约通过。\n- 用户数据库已执行增量迁移，只新增 apiProtocol，保留用户数据；默认空间已创建 OpenAI Codex 加密连接，原 DeepSeek 环境配置保留。\n- OpenAI GET models 可达，包含 gpt-5.3-codex。Node 初次直连超时；增加服务端可选 CONNECT 代理后可达。真实 Responses 请求返回 HTTP 429，安全分类为 insufficient_quota / credit_balance_exhausted。真实文本生成、真实流式成功与工作流成功尚未验收；需账户补充 API 余额或额度后重试，不能以模型目录可见或 fixture 测试代替。\n\n- 增加余额错误分类后，test:engine 最终 21 项通过；test:models 额外验证 Responses 协议实际派发、正确 payload、成功响应和余额不足脱敏响应（fixture，不代表真实生成）。\n- 浏览器工具两次初始化失败（内核重置、超时），本轮未完成点击、窄屏、键盘和真实工作流浏览器验收。临时 API 4319 与前端 4318 已关闭，用户 4300/4301 服务未主动启停。临时前端因隔离目录缺少 workspace 类型依赖未完成编译，未将其记为构建通过。\n- 真实 OpenAI 生成受 API 账户余额限制；页面会显示 MODEL_QUOTA_EXCEEDED 对应提示。补足 API 余额后由使用者重启 API/Worker 加载新代码和代理配置，再在模型服务测试连接、绑定节点运行。没有更改用户现有工作流或伪造成功记录。\n",
   "apiPhases": [
     {
+      "number": 5,
+      "id": "phase-05",
+      "label": "五期 · 应用发布与调用",
+      "description": "发布快照、成员应用页、固定版本 API Key、异步调用与结果查询；复用前期认证和 Worker。",
+      "count": 12,
+      "openapiUrl": "/openapi/phase-05.json"
+    },
+    {
       "number": 4,
       "id": "phase-04",
       "label": "四期 · 模型服务管理",
@@ -40,6 +48,171 @@
   "schemaSource": "packages/database/src/entities.ts",
   "apiSource": "apps/api/src/**/*.controller.ts",
   "tables": [
+    {
+      "name": "WorkflowRelease",
+      "title": "发布版本",
+      "description": "不可变定义快照与应用内版本号，数据库触发器禁止更新。",
+      "constraints": [
+        "UNIQUE WorkflowRelease_app_version_key"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "text",
+          "attributes": "PRIMARY KEY NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "workspaceId",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "appId",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "sourceRevision",
+          "type": "integer",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "schemaVersion",
+          "type": "integer",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "definition",
+          "type": "jsonb",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "createdById",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "createdAt",
+          "type": "timestamp",
+          "attributes": "NOT NULL",
+          "relation": false
+        }
+      ]
+    },
+    {
+      "name": "AppApiKey",
+      "title": "应用调用密钥",
+      "description": "固定版本、SHA-256摘要、有效期、撤销状态与数据库原子限流窗口。",
+      "constraints": [
+        "AppApiKey_app_idx",
+        "UNIQUE AppApiKey_tokenHash_key"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "text",
+          "attributes": "PRIMARY KEY NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "workspaceId",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "appId",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "releaseId",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "tokenHash",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "prefix",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "createdById",
+          "type": "text",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "rateLimitPerMinute",
+          "type": "integer",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "windowStart",
+          "type": "timestamp",
+          "attributes": "NULL",
+          "relation": false
+        },
+        {
+          "name": "windowCount",
+          "type": "integer",
+          "attributes": "NOT NULL DEFAULT 0",
+          "relation": false
+        },
+        {
+          "name": "lastUsedAt",
+          "type": "timestamp",
+          "attributes": "NULL",
+          "relation": false
+        },
+        {
+          "name": "expiresAt",
+          "type": "timestamp",
+          "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "revokedAt",
+          "type": "timestamp",
+          "attributes": "NULL",
+          "relation": false
+        },
+        {
+          "name": "createdAt",
+          "type": "timestamp",
+          "attributes": "NOT NULL",
+          "relation": false
+        }
+      ]
+    },
     {
       "name": "ModelConnection",
       "title": "模型连接",
@@ -152,6 +325,24 @@
           "name": "createdById",
           "type": "text",
           "attributes": "NOT NULL",
+          "relation": false
+        },
+        {
+          "name": "releaseId",
+          "type": "text",
+          "attributes": "NULL",
+          "relation": false
+        },
+        {
+          "name": "apiKeyId",
+          "type": "text",
+          "attributes": "NULL",
+          "relation": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "attributes": "NOT NULL DEFAULT draft",
           "relation": false
         },
         {
@@ -570,6 +761,12 @@
           "relation": false
         },
         {
+          "name": "publishedReleaseId",
+          "type": "text",
+          "attributes": "NULL",
+          "relation": false
+        },
+        {
           "name": "type",
           "type": "text",
           "attributes": "NOT NULL DEFAULT workflow",
@@ -981,6 +1178,139 @@
       "phase": 1,
       "change": "新增",
       "openapiPath": "/api/v1/workspaces/{id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invoke/apps/:appId/runs",
+      "title": "业务系统创建运行",
+      "auth": "Bearer 应用 API Key；固定版本与应用范围",
+      "request": "{inputs}；Bearer 应用 API Key，不是 JWT",
+      "response": "202：固定版本任务；401：失效密钥；409：停止/归档；429：限流",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/invoke/apps/{appId}/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invoke/apps/:appId/runs/:runId",
+      "title": "业务系统查询结果",
+      "auth": "Bearer 应用 API Key；固定版本与应用范围",
+      "request": "Bearer 应用 API Key",
+      "response": "200：仅此密钥创建的运行；404：其他密钥记录",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/invoke/apps/{appId}/runs/{runId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/releases",
+      "title": "发布版本列表",
+      "auth": "Bearer JWT + 空间成员；运行记录仅本人",
+      "request": "无；最近50个版本",
+      "response": "200：当前发布版本 ID 和历史版本摘要",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/releases"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/releases",
+      "title": "发布已保存草稿",
+      "auth": "Bearer JWT + owner/admin",
+      "request": "{revision}；必须是已保存修订号",
+      "response": "201：不可变发布版本；400：流程不可执行；412：草稿变化",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/releases"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/published",
+      "title": "停止发布",
+      "auth": "Bearer JWT + owner/admin",
+      "request": "无",
+      "response": "204：阻止成员页及 API Key 新调用，已接受任务继续",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/published"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/published",
+      "title": "成员应用输入输出定义",
+      "auth": "Bearer JWT + 空间成员；运行记录仅本人",
+      "request": "无",
+      "response": "200：应用名、版本、输入与输出；不含节点配置；404：未发布",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/published"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/published/runs",
+      "title": "成员创建应用运行",
+      "auth": "Bearer JWT + 空间成员；运行记录仅本人",
+      "request": "{releaseId,inputs}；成员可调用",
+      "response": "202：异步任务；412：版本变化；429：应用队列上限",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/published/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/published/runs",
+      "title": "我的应用运行历史",
+      "auth": "Bearer JWT + 空间成员；运行记录仅本人",
+      "request": "无",
+      "response": "200：当前用户最近20次成员应用运行",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/published/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/published/runs/:runId",
+      "title": "我的应用运行结果",
+      "auth": "Bearer JWT + 空间成员；运行记录仅本人",
+      "request": "无",
+      "response": "200：当前用户应用运行结果；404：其他用户记录",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/published/runs/{runId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/api-keys",
+      "title": "应用密钥列表",
+      "auth": "Bearer JWT + owner/admin",
+      "request": "无；最近100条",
+      "response": "200：密钥摘要，不返回原值或散列",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/api-keys",
+      "title": "签发固定版本应用密钥",
+      "auth": "Bearer JWT + owner/admin",
+      "request": "{name,releaseId,expiresInDays?,rateLimitPerMinute?}",
+      "response": "201：密钥仅返回一次；默认90天、20次创建/分钟",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/workspaces/:workspaceId/apps/:appId/api-keys/:keyId",
+      "title": "撤销应用密钥",
+      "auth": "Bearer JWT + owner/admin",
+      "request": "无",
+      "response": "204：立即撤销，后续创建和查询拒绝",
+      "phase": 5,
+      "change": "新增",
+      "openapiPath": "/api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys/{keyId}"
     }
-  ]
+  ],
+  "phase5": "# 第五期：应用发布与调用\n\n日期：2026-12-08。OpenAI 验收暂缓；本期以 DeepSeek 为实际调用目标。以下为当前实现，实际验证结果在文末单列，不把 fixture 当作真实供应商生成。\n\n## 需求与验收\n\n管理员在编辑器保存草稿 → 发布与 API → 发布已保存修订号 → 成员打开使用页面 → 输入 → 提交 → 查看结果和自己的历史。管理员可签发固定版本 API Key，业务系统异步提交并查询结果；可撤销或停止发布。\n\n发布管理 `/w/{workspaceId}/apps/{appId}/publish`；成员使用 `/w/{workspaceId}/apps/{appId}/use`。两页需要登录 JWT。外部业务 API 使用独立应用密钥，不接受 JWT。网页沿用 Tailwind / shadcn 和现有明暗主题。\n\n验收标准：修改草稿不影响已发布流程，v2 发布不改变已有 API Key 的 v1 绑定；非成员 404；viewer 可运行但不可发布、签发或撤销；密钥只在创建时显示一次；停用和限流不会静默绕过。没有匿名公共分享、付费套餐、知识库、对话记忆、工具执行或 OpenAI 真实验收。\n\n## 架构与目录\n\n新增 NestJS publications feature module，Controller 负责路由/校验/响应；PublicationsService 负责发布、权限、固定版本调用和事务；AppKeyGuard 校验高熵应用令牌。沿用 Passport JWT，不修改 main.ts。RunsModule 导出 RunsService，共享模型与输入校验、最多 5 个排队/执行任务的上限以及持久化队列。Worker 不需要另一套执行引擎。\n\n管理请求 → JWT Guard → Zod Pipe → Service → TypeORM 事务 → App 行锁 → 发布快照或签发密钥。成员/API 调用 → 选择已发布快照 → 共用 enqueue → WorkflowRun → 现有 Worker → 持久结果。应用密钥调用在 App 锁之后获取密钥行锁，避免并发计数、撤销和创建任务互相覆盖。\n\n快照冻结流程定义、schemaVersion 和来源修订号；连接只保存 ID，服务端模型凭据、环境配置和供应商模型行为不冻结。排队后的连接停用仍可能使任务失败，不承诺模型层面的完全可重现。改名只改变应用显示名称。\n\n## 数据库\n\n本期新增两张表，业务表合计 13 张；增加字段、不重置数据，synchronize=false。迁移 Publications1796800000000 在同一迁移事务创建结构。\n\n| 模型 | 字段 / 索引 / 约束 |\n|---|---|\n| WorkflowRelease | id；workspaceId→Workspace；appId→App；version 正整数；sourceRevision；schemaVersion；definition JSONB；createdById→User；createdAt。UNIQUE(appId, version)。数据库 BEFORE UPDATE 触发器拒绝修改快照，无编辑/删除版本 API。 |\n| AppApiKey | id；workspaceId→Workspace；appId→App；releaseId→WorkflowRelease；name；tokenHash（SHA-256，select:false，唯一）；prefix；createdById→User；rateLimitPerMinute（1–60）；windowStart；windowCount；lastUsedAt；expiresAt；revokedAt；createdAt。appId 索引。 |\n| App 增量 | publishedReleaseId→WorkflowRelease，可空；停止发布时置空，不删除历史快照。 |\n| WorkflowRun 增量 | releaseId、apiKeyId 可空外键；source=draft/published/api，旧记录默认 draft。索引(appId, createdById, source, createdAt)。revision 仍为来源草稿修订号，发布身份以 releaseId 追踪。 |\n\n归档阻止新的发布和调用；恢复后保留当前发布指针和历史。停止发布会阻止成员/API 新调用，API 结果查询也停止；已经接受的 Worker 任务继续执行，不自动取消。无硬删除入口；迁移回滚需先备份并人工处理版本历史。\n\n发布在 App 行锁下分配递增版本，同一当前发布的来源修订号重复提交返回同一快照；草稿修订变化返回 412。停止后重新发布相同草稿仍可生成新发布号。发布读取服务端已保存版本，编辑器未保存内容不会被悄悄发布。\n\n## 接口与 Apifox\n\n第五期新增 **12 个接口**，全量 **39 个**。`W=/api/v1/workspaces/{workspaceId}/apps/{appId}`。前四期端点不重复计为新增。二期 App 响应追加 publishedReleaseId，三期 Run 响应追加 releaseId/apiKeyId/source；如需刷新旧端点的响应 Schema，可重新导入 phase-02/phase-03 或全量文件。可导入 `/openapi/phase-05.json`，全量 `/openapi/all.json`。生成来源是 Controller、DTO/Zod 与 scripts/api-catalog.mjs，运行 `pnpm docs:generate`。\n\n| 方法 | 路径 | 输入和结果 |\n|---|---|---|\n| GET | W/releases | 最近 50 个版本摘要与 publishedReleaseId；无节点配置 |\n| POST | W/releases | `{revision}` → 201 发布摘要；来源修订变化 412 |\n| GET | W/published | 当前应用名称、版本、输入/输出字段；未发布 404 |\n| DELETE | W/published | 停止发布，204 |\n| POST | W/published/runs | `{releaseId,inputs}` → 202；当前版本已换 412 |\n| GET | W/published/runs | 本人最近 20 条成员应用运行 |\n| GET | W/published/runs/{runId} | 本人运行状态、输入、输出、错误、时间；不返回流程定义 |\n| GET | W/api-keys | 管理员最近 100 条密钥摘要 |\n| POST | W/api-keys | `{name,releaseId,expiresInDays?,rateLimitPerMinute?}` → 201，原值 apiKey 只出现一次 |\n| DELETE | W/api-keys/{keyId} | 撤销，204 |\n| POST | /api/v1/invoke/apps/{appId}/runs | 应用 Key；`{inputs}` → 202 任务，不接受 releaseId、模型或流程覆盖 |\n| GET | /api/v1/invoke/apps/{appId}/runs/{runId} | 应用 Key；仅查询此密钥创建的任务 |\n\n响应沿用 `{data,requestId}`，204 无响应体；错误 `{error:{code,message},requestId}`。未登录/密钥错误 401，成员权限不足 403，空间或资源不符 404，输入/流程不合法 400，归档/停止/模型不可用 409，修订或当前发布版本变化 412，队列满或密钥限流 429。\n\n请求示例：先 POST W/releases `{\"revision\":2}`，取得 data.id；POST W/api-keys `{\"name\":\"业务系统\",\"releaseId\":\"实际版本ID\",\"expiresInDays\":90,\"rateLimitPerMinute\":20}`。仅签发时私下保存 data.apiKey，然后：\n\n```sh\ncurl -X POST http://127.0.0.1:4301/api/v1/invoke/apps/APP_ID/runs \\\n  -H \"Authorization: Bearer $APP_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"inputs\":{\"query\":\"请用三句话介绍工作流\"}}'\n\ncurl http://127.0.0.1:4301/api/v1/invoke/apps/APP_ID/runs/RUN_ID \\\n  -H \"Authorization: Bearer $APP_API_KEY\"\n```\n\n创建返回 queued，定期 GET 直到 succeeded/failed/cancelled；succeeded 时读取 output。网络错误不应直接盲目重发 POST，本版没有 Idempotency-Key；GET 不消耗创建配额，但本版没有独立的全局查询流量限制。业务 API 暂不提供 SSE/取消端点；管理界面仍复用三期监控与取消。\n\n## 前端与权限\n\n工作台卡片和编辑器新增“发布与 API”入口。管理页分“发布版本”和“API Key 与调用”标签：显示服务端已保存修订号，发布与停止均需页面确认；新密钥显示为密码框，可复制或隐藏，刷新无法找回。不会写入 localStorage、文档或日志。第五期接口统一 Cache-Control: no-store，避免缓存密钥或个人结果。\n\n成员使用页按 Start 字段生成文本/数字/布尔表单，保留 false 和 0，跳过未填选填值，服务端重复校验。提交后每秒查询所选运行，终态停止轮询；切换、卸载时取消旧请求，避免旧响应覆盖新选择。失败不自动重提 POST；版本变化保留输入，明确提示先保存输入再重新加载。窄屏单列，桌面输入/结果双列。\n\nowner/admin 可发布、停止、管理密钥；editor/viewer 可读版本、使用成员页。非成员资源隐藏为 404。成员使用端点仅能读自己的历史；原三期管理端点 owner/admin/editor 可排查运行，viewer 对其他人的成员/API 运行返回 404，原草稿只读行为保留。\n\n应用密钥由 32 个随机字节生成，数据库仅存 SHA-256 摘要与识别前缀。默认有效期 90 天，可选 1–365 天；默认每分钟创建 20 个任务，可选 1–60。固定 UTC 分钟窗口使用数据库时间和行锁，多个 API 进程共享计数，只有成功创建任务才计数，边界分钟可出现突发。此限额不是供应商 Token/费用预算。密钥撤销、过期或签发者失去 owner/admin 身份后拒绝新请求；无法读取其他密钥的运行。\n\n## 启动与操作\n\n1. 运行 `pnpm install --frozen-lockfile`、`pnpm db:migrate`，不必重新 seed。\n2. 由使用者手动重启 API、Worker 和前端，加载新增结构与代码。开发代理配置未改，不要求新增服务。\n3. 首先选用已有 DeepSeek 环境模型或网页连接，不需要 OpenAI 余额。\n4. 编辑器保存可执行的 Start→LLM→End 流程，管理员发布。\n5. 成员通过使用页输入并运行；业务系统用固定版本 API Key 调用。\n\n独立开发记录 `/development/phase-5`，开发总页左侧新增第五期。命令 `pnpm test:publications` 使用随机隔离 schema、随机本地 API 端口和 fixture，不调用供应商，不启停用户服务；`LIVE_PUBLISH_TEST=true pnpm test:publications` 另加一次真实 DeepSeek 请求，可能产生少量费用。测试结束删除隔离 schema。真实密钥不写文档。\n\n## 开发过程与验证\n\n按“数据与快照 → 模块化 API 与 Guard → 发布/成员页面 → 权限和并发测试 → 文档生成”实现。\n- `pnpm db:migrate`：用户数据库增量迁移成功，保留已有记录；不重新 seed。\n- `pnpm typecheck`：10 个包通过。\n- `pnpm test:publications`：隔离 schema 下通过不可变发布触发器、并发重复发布、草稿隔离、viewer 使用、个人历史、412 版本冲突、密钥散列/仅一次原值、版本绑定、并发创建限流、撤销、过期、停止/归档和签发者降权；API→Worker→结果 fixture 成功。\n- `LIVE_PUBLISH_TEST=true pnpm test:publications`：在上述验收之外，真实 DeepSeek 的已发布应用创建→Worker→结果 succeeded，通过；不输出密钥或模型正文，测试 schema 已清理。本轮未调用 OpenAI。\n- `pnpm test:workflows`、`pnpm test:execution`：原草稿与执行/事件回放/取消/Worker 丢失恢复回归通过；`pnpm test:jwt` 2 项通过；`pnpm test:engine` 21 项通过（Responses 仅离线 fixture）。\n- `pnpm test:openapi`：4 项通过，39 个端点逐期不重叠，JWT 与 AppApiKeyAuth 分离、发布条件和请求 Schema 存在。\n- 隔离临时目录执行 `next build --webpack`，编译、TypeScript、页面生成通过；包含 publish/use 和 phase-5 路由。未占用用户 .next 或端口。\n- 浏览器控制初始化 15 秒超时，本轮未做点击、移动端布局、键盘、刷新后的历史恢复验收，不能将类型检查/构建等同于页面验收。没有启停用户手动管理的服务。\n"
 }

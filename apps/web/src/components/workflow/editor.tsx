@@ -664,6 +664,7 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
             <Play />
             <span className="toolbar-label">测试运行</span>
           </Button>
+          <Button asChild variant="outline" size="sm"><a href={`/w/${workspaceId}/apps/${appId}/publish`}>发布与 API</a></Button>
           <ThemeToggle />
         </header>
         <div className="editor-mobile-tools">

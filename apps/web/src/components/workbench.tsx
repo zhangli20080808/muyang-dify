@@ -380,6 +380,7 @@ export default function Workbench({
                         </a>
                       </h2>
                       <p>{item.description || '连接节点与模型，开始构建你的工作流。'}</p>
+                      {!item.archivedAt && <nav className="my-3 flex gap-4 text-xs"><a href={`/w/${w}/apps/${item.id}/publish`}>发布与 API</a><a href={`/w/${w}/apps/${item.id}/use`}>使用应用 ↗</a></nav>}
                       <div className="app-card-bottom">
                         <Badge variant="secondary" className="font-normal text-[10px]">
                           工作流{item.archivedAt ? ' · 已归档' : ''}

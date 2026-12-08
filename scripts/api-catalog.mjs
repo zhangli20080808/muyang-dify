@@ -1,3 +1,4 @@
+import publications from '../apps/api/src/publications/publications.dto.ts'
 import models from '../apps/api/src/models/models.dto.ts'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import auth from '../apps/api/src/auth/dto/auth.schema.ts'
@@ -6,6 +7,13 @@ import workflows from '../apps/api/src/workflows/workflows.dto.ts'
 import runs from '../apps/api/src/runs/runs.dto.ts'
 import protocol from '../packages/workflow-schema/src/index.ts'
 export const phases = [
+  {
+    number: 5,
+    id: 'phase-05',
+    label: '五期 · 应用发布与调用',
+    description:
+      '发布快照、成员应用页、固定版本 API Key、异步调用与结果查询；复用前期认证和 Worker。',
+  },
   {
     number: 4,
     id: 'phase-04',
@@ -39,6 +47,18 @@ const W = 'workspaces/:workspaceId',
   J = R + '/runs'
 // Explicit introduction phase prevents a newly added route from silently falling into an old phase.
 const routes = [
+  [5, 'GET', R + '/releases', '发布版本列表'],
+  [5, 'POST', R + '/releases', '发布已保存草稿'],
+  [5, 'GET', R + '/published', '成员应用输入输出定义'],
+  [5, 'DELETE', R + '/published', '停止发布'],
+  [5, 'POST', R + '/published/runs', '成员创建应用运行'],
+  [5, 'GET', R + '/published/runs', '我的应用运行历史'],
+  [5, 'GET', R + '/published/runs/:runId', '我的应用运行结果'],
+  [5, 'GET', R + '/api-keys', '应用密钥列表'],
+  [5, 'POST', R + '/api-keys', '签发固定版本应用密钥'],
+  [5, 'DELETE', R + '/api-keys/:keyId', '撤销应用密钥'],
+  [5, 'POST', 'invoke/apps/:appId/runs', '业务系统创建运行'],
+  [5, 'GET', 'invoke/apps/:appId/runs/:runId', '业务系统查询结果'],
   [4, 'GET', W + '/model-connections', '模型连接列表'],
   [4, 'POST', W + '/model-connections', '创建模型连接'],
   [4, 'PATCH', W + '/model-connections/:connectionId', '修改模型连接'],
@@ -68,6 +88,33 @@ const routes = [
   [3, 'GET', J + '/:runId/events', '运行事件流与回放'],
 ]
 const methodDescriptions = {
+  ['GET ' + R + '/releases']: ['无；最近50个版本', '200：当前发布版本 ID 和历史版本摘要'],
+  ['POST ' + R + '/releases']: [
+    '{revision}；必须是已保存修订号',
+    '201：不可变发布版本；400：流程不可执行；412：草稿变化',
+  ],
+  ['GET ' + R + '/published']: ['无', '200：应用名、版本、输入与输出；不含节点配置；404：未发布'],
+  ['DELETE ' + R + '/published']: ['无', '204：阻止成员页及 API Key 新调用，已接受任务继续'],
+  ['POST ' + R + '/published/runs']: [
+    '{releaseId,inputs}；成员可调用',
+    '202：异步任务；412：版本变化；429：应用队列上限',
+  ],
+  ['GET ' + R + '/published/runs']: ['无', '200：当前用户最近20次成员应用运行'],
+  ['GET ' + R + '/published/runs/:runId']: ['无', '200：当前用户应用运行结果；404：其他用户记录'],
+  ['GET ' + R + '/api-keys']: ['无；最近100条', '200：密钥摘要，不返回原值或散列'],
+  ['POST ' + R + '/api-keys']: [
+    '{name,releaseId,expiresInDays?,rateLimitPerMinute?}',
+    '201：密钥仅返回一次；默认90天、20次创建/分钟',
+  ],
+  ['DELETE ' + R + '/api-keys/:keyId']: ['无', '204：立即撤销，后续创建和查询拒绝'],
+  ['POST invoke/apps/:appId/runs']: [
+    '{inputs}；Bearer 应用 API Key，不是 JWT',
+    '202：固定版本任务；401：失效密钥；409：停止/归档；429：限流',
+  ],
+  ['GET invoke/apps/:appId/runs/:runId']: [
+    'Bearer 应用 API Key',
+    '200：仅此密钥创建的运行；404：其他密钥记录',
+  ],
   ['GET ' + W + '/model-connections']: ['无', '200：脱敏连接列表'],
   ['POST ' + W + '/model-connections']: [
     '{name,baseUrl,apiKey,models,enabled?,apiProtocol?,tokenParameter?,disableThinking?}',
@@ -129,15 +176,23 @@ export function enrichApis(apis) {
       ...api,
       request: methodDescriptions[api.method + ' ' + raw]?.[0] ?? api.request,
       response: methodDescriptions[api.method + ' ' + raw]?.[1] ?? api.response,
-      auth: raw.includes('/model-connections')
-        ? api.method === 'GET'
-          ? 'Bearer JWT + 空间成员'
-          : 'Bearer JWT + owner/admin'
-        : raw.startsWith('workspaces/') && route[0] >= 2
-          ? api.method === 'GET' || raw.endsWith('/validate')
-            ? 'Bearer JWT + 空间成员；viewer 可读取'
-            : 'Bearer JWT + owner/admin/editor'
-          : api.auth,
+      auth:
+        route[0] === 5
+          ? raw.startsWith('invoke/')
+            ? 'Bearer 应用 API Key；固定版本与应用范围'
+            : raw.includes('/api-keys') ||
+                (api.method !== 'GET' && !raw.endsWith('/published/runs'))
+              ? 'Bearer JWT + owner/admin'
+              : 'Bearer JWT + 空间成员；运行记录仅本人'
+          : raw.includes('/model-connections')
+            ? api.method === 'GET'
+              ? 'Bearer JWT + 空间成员'
+              : 'Bearer JWT + owner/admin'
+            : raw.startsWith('workspaces/') && route[0] >= 2
+              ? api.method === 'GET' || raw.endsWith('/validate')
+                ? 'Bearer JWT + 空间成员；viewer 可读取'
+                : 'Bearer JWT + owner/admin/editor'
+              : api.auth,
       title: route[3],
       phase: route[0],
       change: '新增',
@@ -150,6 +205,19 @@ const str = () => ({ type: 'string' })
 const integer = () => ({ type: 'integer' })
 const date = () => ({ type: 'string', format: 'date-time' })
 const fieldNotes = {
+  expiresAt: ['到期时间', '凭据有效期截止时间'],
+  publishedReleaseId: ['当前发布版本', '当前供成员使用的发布版本 ID，未发布为 null'],
+  releases: ['发布历史', '最近50个不可变发布版本摘要'],
+  releaseId: ['发布版本标识', '不可变发布版本 ID，API Key 固定绑定此版本'],
+  version: ['发布版本号', '应用内串行递增版本号'],
+  sourceRevision: ['来源修订号', '发布时读取的草稿修订号'],
+  prefix: ['密钥前缀', '用于识别密钥，不可作为凭据'],
+  revokedAt: ['撤销时间', '密钥撤销时间，未撤销为 null'],
+  lastUsedAt: ['最近调用时间', '最近成功创建任务时间，未调用为 null'],
+  expiresInDays: ['有效天数', '默认90天，1–365天'],
+  rateLimitPerMinute: ['创建任务限额', '数据库原子计数；每分钟1–60次，默认20'],
+  source: ['运行来源', 'draft 草稿调试、published 成员调用、api 密钥调用'],
+  apiKeyId: ['签发密钥标识', '发起任务的应用密钥 ID；非密钥调用为 null'],
   legacyConfigured: ['旧配置状态', '服务端环境模型密钥是否就绪'],
   connections: ['连接目录', '已启用的工作空间模型连接及模型标识'],
   connectionName: ['连接名称', '用于节点模型选择的连接显示名称'],
@@ -253,6 +321,10 @@ const fieldNotes = {
   after: ['回放游标', '回放游标，仅接收此序号之后的运行事件，默认从 0 开始'],
 }
 const schemaNotes = {
+  Publish: ['发布请求', '发布已保存草稿，必须匹配当前修订号'],
+  PublishedRun: ['成员运行请求', '固定当前发布版本提交输入'],
+  Invoke: ['业务调用请求', '模型与流程来自密钥绑定版本，不能从请求覆盖'],
+  CreateAppKey: ['签发密钥请求', '仅管理员可签发固定版本密钥'],
   CreateConnection: ['创建模型连接', '创建工作空间连接，密钥仅写入'],
   UpdateConnection: ['修改模型连接', '省略密钥保留原值，可启停连接'],
   TestConnection: ['连接测试请求', '实际调用所选模型一次'],
@@ -344,6 +416,10 @@ const converted = (schema, name) =>
     name,
   )
 const bodySources = {
+  Publish: publications.publishSchema,
+  PublishedRun: publications.publishedRunSchema,
+  Invoke: publications.invokeSchema,
+  CreateAppKey: publications.createKeySchema,
   CreateConnection: models.createConnectionSchema,
   UpdateConnection: models.updateConnectionSchema,
   TestConnection: models.testConnectionSchema,
@@ -386,6 +462,7 @@ const components = {
     createdAt: date(),
     updatedAt: date(),
     archivedAt: { ...date(), nullable: true },
+    publishedReleaseId: { ...str(), nullable: true },
   }),
   Draft: obj({
     definition: ref('Definition'),
@@ -420,6 +497,9 @@ const components = {
   }),
   Run: obj({
     id: documented(str(), '运行标识', '运行标识，本次工作流执行的唯一标识'),
+    releaseId: { ...str(), nullable: true },
+    apiKeyId: { ...str(), nullable: true },
+    source: { type: 'string', enum: ['draft', 'published', 'api'] },
     workspaceId: str(),
     appId: str(),
     createdById: str(),
@@ -450,6 +530,10 @@ for (const [name, schema] of Object.entries(components)) {
   addSchemaMetadata(schema, note, name)
 }
 const bodies = {
+  ['POST ' + R + '/releases']: 'Publish',
+  ['POST ' + R + '/published/runs']: 'PublishedRun',
+  ['POST ' + R + '/api-keys']: 'CreateAppKey',
+  ['POST invoke/apps/:appId/runs']: 'Invoke',
   ['POST ' + W + '/model-connections']: 'CreateConnection',
   ['PATCH ' + W + '/model-connections/:connectionId']: 'UpdateConnection',
   ['POST ' + W + '/model-connections/:connectionId/test']: 'TestConnection',
@@ -461,7 +545,67 @@ const bodies = {
   ['POST ' + R + '/workflow/validate']: 'Definition',
   ['POST ' + J]: 'RunInput',
 }
+const releaseInfo = obj({
+  id: str(),
+  version: integer(),
+  sourceRevision: integer(),
+  schemaVersion: integer(),
+  createdAt: date(),
+})
+const consumerRun = obj({
+  id: str(),
+  releaseId: { ...str(), nullable: true },
+  source: str(),
+  status: str(),
+  inputs: { type: 'object', additionalProperties: true },
+  output: { type: 'object', additionalProperties: true, nullable: true },
+  errorCode: { ...str(), nullable: true },
+  createdAt: date(),
+  startedAt: { ...date(), nullable: true },
+  finishedAt: { ...date(), nullable: true },
+})
+const keyProperties = {
+  id: str(),
+  name: str(),
+  prefix: str(),
+  releaseId: str(),
+  expiresAt: date(),
+  revokedAt: { ...date(), nullable: true },
+  rateLimitPerMinute: integer(),
+  lastUsedAt: { ...date(), nullable: true },
+  createdAt: date(),
+}
 const successData = {
+  ['GET ' + R + '/releases']: obj({
+    publishedReleaseId: { ...str(), nullable: true },
+    releases: array(releaseInfo),
+  }),
+  ['POST ' + R + '/releases']: releaseInfo,
+  ['GET ' + R + '/published']: obj({
+    appId: str(),
+    name: str(),
+    description: str(),
+    releaseId: str(),
+    version: integer(),
+    inputs: array(
+      obj({
+        name: str(),
+        type: { type: 'string', enum: ['text', 'number', 'boolean'] },
+        required: { type: 'boolean' },
+      }),
+    ),
+    outputs: array(obj({ name: str(), type: str() })),
+  }),
+  ['POST ' + R + '/published/runs']: consumerRun,
+  ['GET ' + R + '/published/runs']: array(consumerRun),
+  ['GET ' + R + '/published/runs/:runId']: consumerRun,
+  ['GET ' + R + '/api-keys']: array(obj(keyProperties)),
+  ['POST ' + R + '/api-keys']: obj({
+    ...keyProperties,
+    apiKey: documented(str(), '应用调用密钥', '仅签发时返回一次，列表中不可恢复，请私下保存'),
+  }),
+  ['POST invoke/apps/:appId/runs']: consumerRun,
+  ['GET invoke/apps/:appId/runs/:runId']: consumerRun,
   ['GET ' + W + '/model-connections']: array(
     obj({
       id: str(),
@@ -568,6 +712,15 @@ const successData = {
   ['POST ' + J + '/:runId/cancel']: ref('Run'),
 }
 const examples = {
+  ['POST ' + R + '/releases']: { revision: 2 },
+  ['POST ' + R + '/published/runs']: { releaseId: '{{releaseId}}', inputs: { query: '你好' } },
+  ['POST ' + R + '/api-keys']: {
+    name: '业务系统',
+    releaseId: '{{releaseId}}',
+    expiresInDays: 90,
+    rateLimitPerMinute: 20,
+  },
+  ['POST invoke/apps/:appId/runs']: { inputs: { query: '你好' } },
   'POST auth/login': { email: 'demo@example.com', password: '请填写自己的密码' },
   'POST auth/register': {
     name: '演示用户',
@@ -594,10 +747,18 @@ function successCode(method, path) {
   if (method === 'DELETE' || path === 'auth/logout') return '204'
   if (
     method === 'POST' &&
-    (path === A || path === 'auth/register' || path === W + '/model-connections')
+    (path === A ||
+      path === 'auth/register' ||
+      path === W + '/model-connections' ||
+      path === R + '/releases' ||
+      path === R + '/api-keys')
   )
     return '201'
-  if (method === 'POST' && path === J) return '202'
+  if (
+    method === 'POST' &&
+    (path === J || path === R + '/published/runs' || path === 'invoke/apps/:appId/runs')
+  )
+    return '202'
   return '200'
 }
 function operation(api) {
@@ -664,6 +825,11 @@ function operation(api) {
     errorCodes.add('412')
     errorCodes.add('429')
   }
+  if (api.phase === 5) {
+    errorCodes.add('409')
+    errorCodes.add('429')
+    if (api.method === 'POST') errorCodes.add('412')
+  }
   const errors = Object.fromEntries(
     [...errorCodes].map((status) => [
       status,
@@ -689,7 +855,11 @@ function operation(api) {
     operationId: api.method.toLowerCase() + '_' + path.replaceAll(':', '').replaceAll('/', '_'),
     summary: api.title,
     description: `【第${api.phase}期新增】${api.auth}。${api.request}。${api.response}。图校验、变量依赖及权限校验以服务端为准。`,
-    security: isPublic ? [] : [{ BearerAuth: [] }],
+    security: isPublic
+      ? []
+      : path.startsWith('invoke/')
+        ? [{ AppApiKeyAuth: [] }]
+        : [{ BearerAuth: [] }],
     parameters,
     ...(body
       ? {
@@ -722,7 +892,15 @@ export function openApiDocument(apis, phase) {
     tags: (phase ? [phase] : phases).map((p) => ({ name: p.label, description: p.description })),
     paths,
     components: {
-      securitySchemes: { BearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+      securitySchemes: {
+        BearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        AppApiKeyAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'App API Key',
+          description: '签发时返回的 zlk_ 开头密钥，不是登录 JWT',
+        },
+      },
       schemas: components,
     },
   }

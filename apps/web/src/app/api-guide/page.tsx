@@ -65,6 +65,7 @@ export default function ApiGuide() {
       </p>
       <h2>几个容易出错的地方</h2>
       <ul>
+        <li>第五期新增 12 个接口：发布管理使用 JWT，invoke 路径使用应用 API Key；独立增量文件 /openapi/phase-05.json。不可混用两种令牌。</li>
         <li>创建应用必须传 type: workflow；名称和描述限制已写入请求 Schema。</li>
         <li>
           保存草稿需要完整 definition、schemaVersion: 1，以及读取草稿响应的 ETag。将 ETag 原样放进
