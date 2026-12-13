@@ -1,3 +1,4 @@
+import { KnowledgeBase, KnowledgeDocument, KnowledgeChunk } from './knowledge-entities'
 import { WorkflowRelease, AppApiKey } from './publication-entities'
 import { ModelConnection } from './model-connection'
 import { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
@@ -141,6 +142,9 @@ export class WorkflowDraft {
 }
 
 export const entities = [
+  KnowledgeBase,
+  KnowledgeDocument,
+  KnowledgeChunk,
   WorkflowRelease,
   AppApiKey,
   ModelConnection,
@@ -161,3 +165,5 @@ export { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent } from './run-entities'
 export { ModelConnection } from './model-connection'
 
 export { WorkflowRelease, AppApiKey } from './publication-entities'
+
+export { KnowledgeBase, KnowledgeDocument, KnowledgeChunk } from './knowledge-entities'

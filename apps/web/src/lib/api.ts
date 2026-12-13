@@ -19,7 +19,7 @@ export async function response<T>(
 ): Promise<{ data: T; headers: Headers; page?: { nextCursor: string | null; hasMore: boolean } }> {
   const token = sessionStorage.getItem(TOKEN_KEY)
   const headers = new Headers(init?.headers)
-  headers.set('Content-Type', 'application/json')
+  if (!(init?.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const res = await fetch('/api/v1' + path, { ...init, headers, credentials: 'omit' })
   if (res.status === 204) return { data: undefined as T, headers: res.headers }
@@ -33,6 +33,25 @@ export async function response<T>(
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response<T>(path, init)).data
+}
+
+export function isUnauthorized(error: unknown) {
+  return error instanceof ApiError && error.status === 401
+}
+export function isNotFound(error: unknown) {
+  return error instanceof ApiError && error.status === 404
+}
+// 只接受站内 /w/ 路径，登录后不能跳到外部地址。
+export function safeNext(value: string | null | undefined) {
+  return value && /^\/w\/[A-Za-z0-9_-]+(?:\/[^\s\\#?]*)?$/.test(value) ? value : ''
+}
+export function returnPath() {
+  return safeNext(new URLSearchParams(window.location.search).get('next'))
+}
+// 令牌按标签页保存；新标签页或登录失效时带回跳地址去登录。
+export function goToLogin(next = window.location.pathname) {
+  const target = safeNext(next)
+  window.location.assign(target ? '/?next=' + encodeURIComponent(target) : '/')
 }
 
 export async function readEventStream(

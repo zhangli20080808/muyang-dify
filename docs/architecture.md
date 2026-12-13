@@ -1,10 +1,12 @@
 # 当前版本架构基线
 
-更新：2026-12-06。第一期工程基础、注册登录、工作空间与健康检查已实现；下文工作流、知识库等仍为后续设计，不代表已经实现。
+更新：2026-12-10。基础认证、工作流编辑与执行、模型连接、发布 API 及本地知识库已实现；早期设计段落保留作历史背景，实际能力与验收见各阶段记录。下一版在现有系统内自建类似火山截图的知识库产品能力，复用本地入库、检索和工作流引擎，详见[知识库最小闭环方案](knowledge-mvp-design.md)，不将方案当成已实现能力。
+
+新人可从[登录全链路样板](../apps/api/src/auth/README.md#架构设计)入手，网页入口为 `/development#auth-login`。
 
 ## 当前已实现结构
 
-API 使用 NestJS feature modules：auth、workspaces、health；公共层提供异常过滤器、请求中间件、Zod Pipe 和配置/数据库依赖注入。Passport LocalStrategy 验证邮箱密码，JwtStrategy 验证 Bearer JWT，认证结果放在 req.user。JWT 新令牌有效期为 365 天（31536000 秒）；Session 表保存令牌摘要与失效时间，保证注销即时撤销。前端在当前标签页 sessionStorage 保存令牌，不使用 Cookie/CSRF。详细接口见 [API 设计](api-design.md)。
+API 使用 NestJS feature modules：auth、workspaces、health、apps、workflows、runs、models、publications、knowledge；公共层提供异常过滤器、请求中间件、Zod Pipe 和配置/数据库依赖注入。Passport LocalStrategy 验证邮箱密码，JwtStrategy 验证 Bearer JWT，认证结果放在 req.user。JWT 新令牌有效期为 365 天（31536000 秒）；Session 表保存令牌摘要与失效时间，保证注销即时撤销。前端在当前标签页 sessionStorage 保存令牌，不使用 Cookie/CSRF。详细接口见 [API 设计](api-design.md)。
 
 日常 `pnpm dev` 先清理本项目旧进程，再启动或复用数据库、刷新文档目录并启动 Web/API/Worker；单独清理使用 `pnpm dev:stop`。配置中 JWT_SECRET 必须经过 Turbo globalPassThroughEnv 传递。完整步骤见 [开发指南](development.md)。
 
@@ -127,12 +129,14 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 
 首个服务采用 DeepSeek，服务端默认 MODEL_BASE_URL=https://api.deepseek.com、MODEL_IDS=deepseek-flash。请将新密钥仅放本机 .env 的 MODEL_API_KEY，不提交、不发聊天。配置后由使用者重启 API 与 Worker；数据库只需 pnpm db:migrate，不必重新 seed。pnpm model:check 是实际服务连通检查，未配置时明确退出；pnpm test:engine 和 pnpm test:execution 使用测试服务验证内部链路。
 
-详细协议、字段、接口和已通过/未验收项见 docs/phases/03-workflow-execution.md，网页 /development/phase-3。当前真实 DeepSeek 调用和浏览器运行全链路仍未验收，不能将 fixture 成功当成真实生成成功。
+详细协议、字段、接口和已通过/未验收项见 docs/phases/03-workflow-execution.md，网页 /development/phase-3。2026-12-07 已验证真实 DeepSeek 浏览器运行及刷新后历史恢复；真实供应商取消、超时和运行中重启仍待验收。
 
 
 ## 前端界面层（2026-12-07）
 
 apps/web 使用 Tailwind CSS v4 + shadcn/ui Radix 组件，基础组件位于 src/components/ui，当前只有一个前端消费者，不额外拆共享 UI 包。业务页面组合基础组件，XYFlow 仍负责画布；执行、自动保存队列及协议独立于展示组件。桌面编辑器 Tabs 保持运行面板挂载，移动端通过 Sheet 访问配置。此轮沿用现有 API 和数据库契约。
+
+2026-12-10 补充：工作台与知识库页面共用 `components/workspace` 的外壳（侧栏、顶栏、移动端抽屉），「构建」分组依次为模型服务、知识库、应用工作台、开发记录。登录令牌按标签页保存：页面请求遇到 401 时跳转登录并携带 `/?next=站内 /w/ 路径`，登录后回到原页；`next` 只接受站内路径，站内入口不再用新标签页打开。知识库页面按 `components/knowledge` 的 `list/`、`detail/` 组织，说明见[知识库页面模块](../apps/web/src/components/knowledge/README.md)。
 
 
 ## 前端主题状态（2026-12-07）
@@ -158,11 +162,11 @@ Responses 使用 instructions/input、max_output_tokens、store:false；不发�
 
 ## 第五期：发布与业务调用（2026-12-08）
 
-已实现不可变发布快照、空间成员使用页、固定版本应用 API Key、数据库原子限流和撤销。当前为 13 张业务表、39 个接口；第五期新增 12 个，Apifox 导入 `/openapi/phase-05.json`，前期接口仍沿用。新表 WorkflowRelease、AppApiKey；App 增加 publishedReleaseId，WorkflowRun 增加 releaseId/apiKeyId/source。增量迁移保留数据，不重新 seed。
+已实现不可变发布快照、空间成员使用页、固定版本应用 API Key、数据库原子限流和撤销。第五期原有 13 张业务表、12 个接口；新增密钥查看后第五期共 13 个接口，全仓数量见生成目录。Apifox 导入 `/openapi/phase-05.json`，前期接口仍沿用。新表 WorkflowRelease、AppApiKey；App 增加 publishedReleaseId，WorkflowRun 增加 releaseId/apiKeyId/source。增量迁移保留数据，不重新 seed。
 
 操作：`pnpm install --frozen-lockfile` → `pnpm db:migrate` → 由使用者重启 API/Worker/前端。工作台或编辑器进入“发布与 API”，发布已保存草稿；空间成员通过 `/w/{workspaceId}/apps/{appId}/use` 使用；管理员签发应用 Key 后业务系统 POST `/api/v1/invoke/apps/{appId}/runs`，再 GET 同路径 `/{runId}` 查询。成员页使用 JWT，业务接口使用独立应用 Key，不接受 JWT。
 
-本期先用已有 DeepSeek，OpenAI 验收暂缓。发布只冻结流程定义，不冻结服务端模型凭据。停止发布/归档阻止新调用，已经接受的任务继续执行。API Key 默认 90 天、20 次成功创建/分钟，可撤销且明文仅签发时显示一次。成员页展示本人历史，管理权限与更多限制见 [第五期记录](phases/05-publications.md)（网页 `/development/phase-5`）。测试 `pnpm test:publications` 默认不调用模型；`LIVE_PUBLISH_TEST=true pnpm test:publications` 会真实调用 DeepSeek。验证结论以阶段记录为准。
+本期先用已有 DeepSeek，OpenAI 验收暂缓。发布只冻结流程定义，不冻结服务端模型凭据。停止发布/归档阻止新调用，已经接受的任务继续执行。API Key 默认 90 天、20 次成功创建/分钟，可撤销；新密钥支持管理员再次查看，历史仅哈希密钥无法恢复。成员页展示本人历史，管理权限与更多限制见 [第五期记录](phases/05-publications.md)（网页 `/development/phase-5`）。测试 `pnpm test:publications` 默认不调用模型；`LIVE_PUBLISH_TEST=true pnpm test:publications` 会真实调用 DeepSeek。验证结论以阶段记录为准。
 
 ## 模型标识与连接排查（2026-12-08）
 
@@ -171,3 +175,36 @@ OpenAI 网页预设更新为 `gpt-6.1-sol`（Responses），对应本机 Codex �
 DeepSeek 当前官方标识 `deepseek-flash`、地址 `https://api.deepseek.com`。默认空间网页连接失败原因为其密钥与已验证可用的本机环境密钥不同，供应商 GET /models 返回 401 authentication_error。已从现有服务端凭据重新加密写入该连接，原值不回显；模型名无需修改。Chat Completions 适配器现在将供应商 401 映射为 MODEL_AUTHENTICATION_FAILED，页面提示检查密钥，而非笼统连接失败。数据库连接的密钥和目录更新无需重启，错误提示代码需由使用者加载新版 API/前端；不启停用户服务。
 
 官方参考：[DeepSeek 首次调用与模型标识](https://api-docs.deepseek.com/)、[Codex 认证](https://developers.openai.com/codex/auth/)。修复后的实际验证结果见四期记录。
+
+## 第六期知识库（2026-12-08）
+
+新增 KnowledgeModule、共享 packages/knowledge 与显式 TypeORM 迁移，原文持久化 PostgreSQL、向量存 Qdrant。执行 pnpm db:migrate 后 API/Worker 加载新代码；工作台知识库支持 TXT/Markdown 上传、状态、失败重试、重建、删除和检索。工作流知识节点输出 content/sources/count，可接大模型、结束并通过原发布 API 调用。配置、权限、接口、限制和验收详见 docs/phases/06-knowledge.md，网页 /development/phase-6；OpenAPI 由脚本生成 phase-06.json。
+
+### 本地嵌入模式（2026-12-08）
+
+知识库支持 provider=ollama：本地 embeddinggemma / 768 维，DeepSeek 生成答案、Qdrant 检索，无需 OpenAI 余额。服务端 OLLAMA_BASE_URL 默认 http://127.0.0.1:11434。首次执行 pnpm embedding:serve 与 pnpm embedding:pull；也可 pnpm embedding:up 启动可选 Docker 服务。新增显式迁移后执行 pnpm db:migrate，重启 API / Worker。默认 pnpm dev 不负责启动原生 Ollama。完整配置、操作和验收见 docs/phases/06-knowledge.md 与 /development/phase-6。
+
+2026-12-09 验收更新：本地 Ollama embeddinggemma（768 维）+ Qdrant + DeepSeek 已通过真实上传、语义检索、发布、应用 API Key 调用与结果/来源返回的闭环测试。首次真实运行失败，完整重跑通过；细节及局限见第六期记录 docs/phases/06-knowledge.md（网页 /development/phase-6）。原生 Ollama 需在独立终端用 pnpm embedding:serve 启动，当前本机已运行、模型已下载，勿重复启动。
+
+2026-12-09：模型服务新增智谱标准 API 预设与 open.bigmodel.cn 域名许可。用户 Lite Coding 包月不能直接充当本项目业务调用额度，需标准 API 凭据；本轮最小请求返回 401，未保存无效连接、未通过真实生成验收。详见 docs/phases/04-model-management.md 与 /development/phase-4。
+
+智谱验收更新（2026-12-09，新完整凭据）：通用 API glm-5.3 已实际返回“连接成功”，项目 ModelsService.test 同样 ok=true（约 4.4 秒）。默认空间已有加密保存的“智谱 GLM”连接，工作流可从目录选择；预设禁用思考开关须关闭（不发送 disabled）。此前 401 为旧凭据历史结果，当前连接已通过模型服务验收，尚未单独验收智谱发布工作流端到端调用；详情见 docs/phases/04-model-management.md。
+
+## 2026-12-09：应用 API Key 再次查看
+
+“发布与 API → API Key 与调用”的密钥卡片新增“查看密钥”，查看后可复制或隐藏。一个应用仍可签发多把 Key，各自绑定发布版本、有效期和限额。新密钥在 AppApiKey.encryptedToken 保存 AES-256-GCM 密文，使用现有 MODEL_ENCRYPTION_KEY，认证仍只比对 tokenHash；列表不返回明文、密文或散列。不要更换或丢失加密主密钥。
+
+新增 `POST /api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys/{keyId}/reveal`：登录 JWT 且 owner/admin；200 返回 `{data:{apiKey},requestId}`，Cache-Control: no-store。旧记录仅有哈希时返回409 KEY_NOT_RECOVERABLE，不自动替换或撤销旧 Key；已过期或撤销返回409 KEY_INACTIVE；解密失败503。跨空间404，普通成员403。前端不保存到 localStorage。
+
+先执行 `pnpm db:migrate` 增加可空 encryptedToken 列，再由使用者重启 API 加载代码；不重置数据、不自动启动或停止服务。历史 Key 继续正常鉴权，但无法恢复原值，需要重新签发并手动更新业务系统。
+
+本地生成更新（2026-12-09）：服务端 OLLAMA_CHAT_MODELS=qwen3.5:0.8b 允许 Qwen 进入模型目录。API/Worker 重启加载环境后，大模型节点可选择“本地 Ollama · qwen3.5:0.8b”，无需云 Key；本地 chat 目前整段返回，嵌入仍用知识库原模型。Qwen 的真实知识库→发布→API Key→结果链路通过。两条 OpenAI 连接均复测额度不足、且无活动引用，已按用户要求删除；DeepSeek、智谱和本地文件保留。完整过程见第四/六期记录及开发记录网页。
+
+第六期第一批复用既有 PostgreSQL 文档和切片表。列表按文档当前有效索引代次统计切片数，切片详情在同一数据库快照中读取有效代次及分页数据。原文接口按空间、库和文档校验成员身份，读取内容以纯文本展示。索引重新生效后，旧分页游标返回 409。
+
+
+## 前端功能目录
+
+`apps/web/src/app` 放路由入口，`components` 按业务组织。工作流下的 `canvas/` 放画布和节点库，`controls/` 放编辑器工具栏和弹窗，`draft/` 管草稿保存、快捷键和历史，`inspector/` 放配置区和六类节点表单，`execution/` 放测试运行及事件流。知识库按 `list/`、`detail/` 和 `detail/documents/` 组织。工作空间外壳与身份读取放在 `components/workspace`。开发记录栏目在 `app/development/sections`，阅读组件在 `app/development/reader`。完整映射见[前端 UI 记录](phases/03-ui-upgrade.md)。
+
+模块学习目录新增应用、草稿、运行、模型、发布、空间和健康检查入口，按架构、NestJS、数据、API 和验证组织。表与接口来自生成目录，详细接口契约见 OpenAPI。

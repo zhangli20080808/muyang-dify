@@ -1,3 +1,4 @@
+import { KnowledgeStore } from '@zhiliu/knowledge'
 import { WorkflowRunner } from './workflow-runner'
 import { OpenAICompatibleGateway } from '@zhiliu/workflow-engine'
 import { createDatabase, WorkerHeartbeat } from '@zhiliu/database'
@@ -28,6 +29,7 @@ async function tick() {
     if (!stopping && !activeRun) {
       activeRun = runner
         .runOnce()
+        .then(() => new KnowledgeStore(db, settings).runOnce())
         .catch(() => console.error('Workflow worker failed; retrying queue poll.'))
         .finally(() => {
           activeRun = undefined

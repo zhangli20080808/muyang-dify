@@ -12,15 +12,15 @@ const keys = (doc: any) =>
       .map((method) => method.toUpperCase() + ' ' + path),
   )
 test('all controller routes appear exactly once in the incremental phase documents', () => {
-  const docs = [1, 2, 3, 4, 5].map((n) => load('phase-0' + n)),
+  const docs = [1, 2, 3, 4, 5, 6].map((n) => load('phase-0' + n)),
     all = load('all'),
     actual = docs.flatMap(keys)
-  assert.equal(actual.length, 39)
-  assert.equal(new Set(actual).size, 39)
+  assert.equal(actual.length, 49)
+  assert.equal(new Set(actual).size, 49)
   assert.deepEqual([...actual].sort(), keys(all).sort())
   assert.deepEqual(
     docs.map((d) => keys(d).length),
-    [8, 9, 6, 4, 12],
+    [8, 9, 6, 4, 13, 9],
   )
   assert.deepEqual(
     keys(all).sort(),
@@ -46,7 +46,15 @@ test('JWT, If-Match, revision, request schemas and SSE survive OpenAPI generatio
   assert.ok(third.components.schemas.RunInput.required.includes('revision'))
 })
 test('all OpenAPI references and path placeholders resolve', () => {
-  for (const name of ['phase-01', 'phase-02', 'phase-03', 'phase-04', 'phase-05', 'all']) {
+  for (const name of [
+    'phase-01',
+    'phase-02',
+    'phase-03',
+    'phase-04',
+    'phase-05',
+    'phase-06',
+    'all',
+  ]) {
     const doc = load(name)
     const ids = new Set()
     function visit(value: any) {
@@ -88,4 +96,25 @@ test('phase five distinguishes app keys from JWT and documents release precondit
     doc.paths['/api/v1/workspaces/{workspaceId}/apps/{appId}/releases'].post.responses['412'],
   )
   assert.ok(doc.components.schemas.PublishedRun.required.includes('releaseId'))
+})
+
+test('knowledge uploads and searches have explicit schemas and status codes', () => {
+  const doc = load('phase-06'),
+    root = '/api/v1/workspaces/{workspaceId}/knowledge-bases'
+  assert.equal(keys(doc).length, 9)
+  assert.ok(doc.paths[root].post.responses['201'])
+  const upload = doc.paths[root + '/{knowledgeBaseId}/documents'].post
+  assert.ok(upload.responses['202'])
+  assert.ok(upload.requestBody.content['multipart/form-data'].schema.required.includes('file'))
+  assert.ok(doc.components.schemas.CreateKnowledge.required.includes('dimensions'))
+  assert.ok(doc.paths[root + '/{knowledgeBaseId}/search'].post.requestBody)
+  const documentPath = root + '/{knowledgeBaseId}/documents/{documentId}'
+  const original = doc.paths[documentPath + '/source'].get
+  assert.deepEqual(original.security, [{ BearerAuth: [] }])
+  const chunks = doc.paths[documentPath + '/chunks'].get
+  assert.ok(chunks.responses['409'])
+  const limit = chunks.parameters.find((p: any) => p.name === 'limit')
+  assert.equal(limit.schema.maximum, 50)
+  assert.equal(limit.schema.default, 20)
+  assert.ok(chunks.parameters.some((p: any) => p.name === 'cursor' && p.in === 'query'))
 })

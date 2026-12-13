@@ -26,6 +26,7 @@ export class AppApiKey {
   @Column({ type: 'text' }) releaseId!: string
   @Column({ type: 'text' }) name!: string
   @Column({ type: 'text', select: false }) tokenHash!: string
+  @Column({ type: 'text', nullable: true, select: false }) encryptedToken!: string | null
   @Column({ type: 'text' }) prefix!: string
   @Column({ type: 'text' }) createdById!: string
   @Column({ type: 'integer' }) rateLimitPerMinute!: number

@@ -35,7 +35,11 @@
     "test:openapi": "pnpm docs:generate && tsx --test tests/contracts/openapi.test.ts",
     "test:models": "dotenv -e .env -- tsx tests/integration/models.ts",
     "test:model-providers": "tsx --test packages/model-providers/src/*.test.ts",
-    "test:publications": "dotenv -e .env -- tsx tests/integration/publications.ts"
+    "test:publications": "dotenv -e .env -- tsx tests/integration/publications.ts",
+    "test:knowledge": "dotenv -e .env -- tsx tests/integration/knowledge.ts",
+    "embedding:serve": "dotenv -e .env -- node scripts/embedding-serve.mjs",
+    "embedding:up": "docker compose --env-file .env -f infra/compose.dev.yml up -d ollama",
+    "embedding:pull": "dotenv -e .env -- node scripts/embedding-pull.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

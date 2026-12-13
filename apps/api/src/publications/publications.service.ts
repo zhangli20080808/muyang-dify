@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { randomBytes, createHash } from 'node:crypto'
+import { encryptKey, decryptKey } from '@zhiliu/model-providers'
+import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import {
   App,
   AppApiKey,
@@ -11,7 +12,12 @@ import {
 } from '@zhiliu/database'
 import type { Definition } from '@zhiliu/workflow-schema'
 import type { z } from 'zod'
-import { DATABASE, type Database } from '../infrastructure/infrastructure.module'
+import {
+  API_CONFIG,
+  type ApiConfig,
+  DATABASE,
+  type Database,
+} from '../infrastructure/infrastructure.module'
 import { AppsService } from '../apps/apps.service'
 import { RunsService } from '../runs/runs.service'
 import { fail } from '../common/http/api-error'
@@ -21,6 +27,7 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
 export class PublicationsService {
   constructor(
     @Inject(DATABASE) private db: Database,
+    @Inject(API_CONFIG) private settings: ApiConfig,
     @Inject(AppsService) private apps: AppsService,
     @Inject(RunsService) private runs: RunsService,
   ) {}
@@ -221,6 +228,9 @@ export class PublicationsService {
         workspaceId: w,
       })
       if (!release) fail(404, 'NOT_FOUND', '发布版本不存在')
+      const id = randomUUID()
+      if (!this.settings.MODEL_ENCRYPTION_KEY)
+        fail(503, 'KEY_ENCRYPTION_UNAVAILABLE', '请先配置服务端加密主密钥')
       const token = 'zlk_' + randomBytes(32).toString('base64url')
       const k = await tx.save(
         AppApiKey,
@@ -231,6 +241,12 @@ export class PublicationsService {
           workspaceId: w,
           appId: a,
           createdById: user,
+          id,
+          encryptedToken: encryptKey(
+            token,
+            this.settings.MODEL_ENCRYPTION_KEY,
+            `app-key:${w}:${a}:${id}`,
+          ),
           tokenHash: digest(token),
           prefix: token.slice(0, 12),
           expiresAt: new Date(Date.now() + input.expiresInDays * 86400000),
@@ -238,6 +254,31 @@ export class PublicationsService {
       )
       return { ...this.keyInfo(k), apiKey: token }
     })
+  }
+  async revealKey(user: string, w: string, a: string, id: string) {
+    await this.admin(user, w, a)
+    const k = await this.db
+      .getRepository(AppApiKey)
+      .createQueryBuilder('key')
+      .addSelect('key.encryptedToken')
+      .where('key.id = :id AND key.workspaceId = :w AND key.appId = :a', { id, w, a })
+      .getOne()
+    if (!k) fail(404, 'NOT_FOUND', '密钥不存在')
+    if (k.revokedAt || k.expiresAt <= new Date())
+      fail(409, 'KEY_INACTIVE', '已撤销或过期的密钥不可查看')
+    if (!k.encryptedToken)
+      fail(409, 'KEY_NOT_RECOVERABLE', '旧密钥仅保存哈希，无法找回；请签发新密钥并更新业务系统')
+    try {
+      return {
+        apiKey: decryptKey(
+          k.encryptedToken,
+          this.settings.MODEL_ENCRYPTION_KEY,
+          `app-key:${w}:${a}:${id}`,
+        ),
+      }
+    } catch {
+      fail(503, 'KEY_DECRYPTION_UNAVAILABLE', '密钥暂时无法解密，请检查服务端加密主密钥')
+    }
   }
   async revoke(user: string, w: string, a: string, id: string) {
     await this.admin(user, w, a)

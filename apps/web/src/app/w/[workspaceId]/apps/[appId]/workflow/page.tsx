@@ -1,4 +1,4 @@
-import Editor from '../../../../../../components/workflow/editor'
+import Editor from '../../../../../../components/workflow'
 export default async function Page({
   params,
 }: {

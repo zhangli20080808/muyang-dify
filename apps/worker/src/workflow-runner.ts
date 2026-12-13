@@ -1,3 +1,4 @@
+import { KnowledgeStore } from '@zhiliu/knowledge'
 import { workspaceGateway } from '@zhiliu/model-providers'
 import { config } from '@zhiliu/config'
 import { WorkflowRun, WorkflowNodeRun, WorkflowRunEvent, type DataSource } from '@zhiliu/database'
@@ -15,6 +16,7 @@ export class WorkflowRunner {
   constructor(
     private db: DataSource,
     private model: ModelGateway,
+    private knowledge = new KnowledgeStore(db, config()),
   ) {}
   stop() {
     this.controller?.abort()
@@ -57,6 +59,8 @@ export class WorkflowRunner {
         workspaceGateway(this.db, run.workspaceId, config(), this.model),
         controller.signal,
         (event) => this.record(id, event),
+        (kb, query, topK, signal) =>
+          this.knowledge.context(run.workspaceId, kb, query, topK, signal),
       )
       await this.db.query(
         `UPDATE "WorkflowRun" SET status=CASE WHEN "cancelRequested" THEN 'cancelled' ELSE 'succeeded' END,output=CASE WHEN "cancelRequested" THEN NULL ELSE $3::jsonb END,"finishedAt"=NOW() WHERE id=$1 AND "workerId"=$2 AND status='running'`,

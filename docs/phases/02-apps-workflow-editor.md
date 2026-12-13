@@ -15,14 +15,75 @@
 - WorkspacesService 复用成员查询；owner/admin/editor 可写、viewer 只读、非成员 404。
 - 后续前端使用 XYFlow，路由 /w/{workspaceId}/apps/{appId}/workflow。
 
-## 数据库
+## 本期新增库表
 
-新增 App：id、workspaceId、name、description、type、createdById、createdAt、updatedAt、archivedAt。
-新增 WorkflowDraft：id、appId（唯一）、schemaVersion、definition（JSONB）、revision（初始 1）、updatedById、updatedAt。
-App 关联 Workspace 和创建者，WorkflowDraft 关联 App 和更新者。
-App 索引为 workspaceId + archivedAt + updatedAt + id。按更新时间和 ID 降序分页。
-迁移目录：20261206000100_apps_workflow，只增加表、索引及外键，无重置或删除现有数据。
-归档保留草稿，禁止保存；恢复重新出现在正常列表。
+本期新增 2 张表，没有给一期的表加列。迁移文件是 `packages/database/src/migrations/Applications1796500000001.ts`，只建表、索引和外键，不改动已有数据。本期最初用 Prisma 时的迁移目录名 `20261206000100_apps_workflow` 已不再使用。
+
+| 表 | 用途 |
+| --- | --- |
+| `App` | 应用资料：名称、描述、归属空间、是否归档 |
+| `WorkflowDraft` | 工作流草稿：画布上的节点和连线，每个应用一份 |
+
+五期给 `App` 追加了一列 `publishedReleaseId`，见[第五期记录](05-publications.md)的“已有表的结构变更”。
+
+### `App`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `id` | TEXT | 应用标识，程序生成 UUID | 主键 |
+| `workspaceId` | TEXT | 属于哪个空间 | 非空；外键 → `Workspace.id`，删除时 CASCADE |
+| `name` | TEXT | 应用名称 | 非空 |
+| `description` | TEXT | 应用描述 | 非空；默认空字符串 |
+| `type` | TEXT | 应用类型，目前只有 `workflow` | 非空；默认 `workflow` |
+| `createdById` | TEXT | 创建者 | 非空；外键 → `User.id`，删除时 RESTRICT |
+| `createdAt` | TIMESTAMP(3) | 创建时间 | 非空；默认当前时间 |
+| `updatedAt` | TIMESTAMP(3) | 最近更新时间。保存草稿、修改资料时都会刷新，应用列表按它倒序 | 非空；由程序自动更新 |
+| `archivedAt` | TIMESTAMP(3) | 归档时间。为 NULL 表示正常使用，有值表示已归档 | 可空 |
+
+另有索引 `App_workspaceId_archivedAt_updatedAt_id_idx`，列为 workspaceId、archivedAt、updatedAt、id，正好覆盖“某空间下按归档状态列出、按更新时间排序分页”这个查询。
+
+### `WorkflowDraft`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `id` | TEXT | 草稿标识 | 主键 |
+| `appId` | TEXT | 属于哪个应用 | 非空；唯一索引 `WorkflowDraft_appId_key`，一个应用只有一份草稿；外键 → `App.id`，删除时 CASCADE |
+| `schemaVersion` | INTEGER | 流程协议版本，目前为 1 | 非空；默认 1 |
+| `definition` | JSONB | 流程定义 `{nodes, edges}` | 非空 |
+| `revision` | INTEGER | 修订号，每次保存成功加 1；保存时用它检查有没有别人先改过 | 非空；默认 1 |
+| `updatedById` | TEXT | 最后保存的人 | 非空；外键 → `User.id`，删除时 RESTRICT |
+| `updatedAt` | TIMESTAMP(3) | 最后保存时间 | 非空；由程序自动更新 |
+
+### 这一期新出现的词
+
+| 词 | 含义 | 在本项目里 |
+| --- | --- | --- |
+| JSONB | PostgreSQL 的一种列类型，把 JSON 当作结构化数据保存，可以整体读写。它不是关系型的“子表”，列里面的内容数据库不逐字段检查。 | `WorkflowDraft.definition` 保存整张画布 |
+| 限制删除（RESTRICT） | 一期讲过 CASCADE：被引用的行删除时，引用它的行跟着删。RESTRICT 相反：只要还有行引用，就不允许删除被引用的行。 | 有应用的用户不能被直接删除 |
+| 软删除（归档） | 不真的删行，只写一个时间标记，查询时跳过有标记的行。好处是可以恢复，历史数据不丢。 | `App.archivedAt` |
+| 修订号与乐观锁 | 每行记一个每次修改都加 1 的数字。保存时带上“我读到的是第几版”，数据库只在该版本没变时才更新，变了就拒绝。不用锁住整张表，所以叫“乐观”。 | `WorkflowDraft.revision` |
+| ETag 与 If-Match | 浏览器缓存里的标准做法，这里借来表达修订号：读草稿时响应头 ETag 返回 `"3"`，保存时请求头 If-Match 原样带回 `"3"`。 | 缺少返回 428，对不上返回 412 |
+| 行锁 | 事务里先锁住某一行，其他事务要改这一行就得排队等着。 | 保存草稿前先锁住对应的 `App` 行 |
+| 游标分页 | 翻页时不用“第几页”，而是记住“上一页最后一行在哪”，下一页从它之后取。数据在翻页中途有增删时，结果不会重复或漏掉。 | 应用列表的 `cursor` 参数 |
+
+### 实现细节：一次“保存草稿”怎样防止互相覆盖
+
+两个人（或两个标签页）同时编辑同一份草稿时，后保存的不应该悄悄盖掉先保存的。`WorkflowsService.save` 的顺序是：
+
+| 步骤 | 做什么 | 涉及的表 |
+| --- | --- | --- |
+| 1 | 检查登录用户是这个空间的成员，且角色可写；不是成员返回 404，只读成员返回 403 | `WorkspaceMember` |
+| 2 | 检查请求头 If-Match：没带返回 428，格式不对返回 412 | 无 |
+| 3 | 开启事务，更新对应 `App` 行的 `updatedAt`。这一步会锁住该行，同时确认应用没被归档；已归档则回滚并返回 409 | `App` |
+| 4 | 执行“revision 等于 If-Match 里的数字时才更新”的更新语句，同时把 revision 加 1 | `WorkflowDraft` |
+| 5 | 如果第 4 步一行都没更新，说明别人已经先保存过：回滚并返回 412，本次内容不落库 | `WorkflowDraft` |
+| 6 | 读回最新草稿返回，响应头 ETag 是新的修订号 | `WorkflowDraft` |
+
+两个标签页都读到 `"3"`：先保存的把 revision 变成 4；后保存的带着 `"3"` 来，第 4 步找不到 revision 为 3 的行，于是得到 412，由页面提示“保留本地编辑”还是“加载远端版本”。
+
+创建应用（`AppsService.create`）也是同样思路：在同一个事务里先写 `App`，再写一份带默认节点（开始、大模型、结束）的 `WorkflowDraft`，任何一步失败则两步都不生效。
+
+归档只是写入 `App.archivedAt`：草稿和运行记录都还在，恢复时把它改回 NULL。归档期间保存、运行、发布都会被第 3 步那样的检查拦下。
 
 ## 协议
 
@@ -163,10 +224,10 @@ Apifox：先登录取 data.accessToken，配置 Bearer；创建应用后读取�
 
 ## 前端实现补充（2026-12-06）
 
-- 工作台组件：apps/web/src/components/workbench.tsx；支持空间选择、搜索、分页、创建弹窗、修改资料、归档恢复。
-- 编辑器：apps/web/src/components/workflow/editor.tsx；独立动态路由，服务端数据校验所属空间和角色。
-- 配置面板：panel.tsx；六类节点独立表单，结构化引用选择器只展示上游声明的输出。
-- state.ts：50 次快照历史；串行保存队列仅保留最新排队快照；失败暂停，重试保留本地编辑。
+- 工作台组件：apps/web/src/components/workbench/index.tsx（2026-12-10 拆分后的入口）；支持空间选择、搜索、分页、创建弹窗、修改资料、归档恢复。
+- 编辑器：apps/web/src/components/workflow/index.tsx；独立动态路由，服务端数据校验所属空间和角色。
+- 配置面板：workflow/inspector/panel.tsx；六类节点独立表单，结构化引用选择器只展示上游声明的输出。
+- workflow/draft/state.ts：50 次快照历史；串行保存队列仅保留最新排队快照；失败暂停，重试保留本地编辑。
 - 位置和连线使用协议转换，XYFlow 内部测量/选中状态不存入接口。
 - Cmd/Ctrl+S 保存；Cmd/Ctrl+Z 撤销；Cmd/Ctrl+Shift+Z 重做；字段内保留浏览器原生文本撤销。
 - 401：暂停自动保存，在编辑器内重新登录，继续保存时仍使用旧 ETag 检查并发。
@@ -177,7 +238,7 @@ Apifox：先登录取 data.accessToken，配置 Bearer；创建应用后读取�
 ### 本次验证记录
 
 `pnpm db:migrate`：成功应用新增迁移；`pnpm test:workflows`：通过。
-`pnpm exec tsx --test apps/web/src/components/workflow/state.test.ts`：3 项通过（历史上限、保存串行与最新快照、失败恢复）。
+`pnpm exec tsx --test apps/web/src/components/workflow/draft/state.test.ts`：3 项通过（历史上限、保存串行与最新快照、失败恢复）。
 历史上数据库不可达记录保留，仅描述第一次尝试；当前数据库已可用。
 启动方式继续使用原本指引，无需重新初始化账号或重新 seed。
 
@@ -202,17 +263,31 @@ Apifox：先登录取 data.accessToken，配置 Bearer；创建应用后读取�
 
 浏览器使用单独的“二期异常验收 1206”应用：
 
-| 场景 | 实际结果 |
-|---|---|
-| 390×844 窄屏 | 页面宽度与 scrollWidth 均为 390，无横向溢出；仅验收该尺寸 |
-| Cmd+S | 模型标识修改后保存，页面显示已保存 |
-| 修订冲突 | 在专用验收草稿制造远端修订变化；本地保存返回 412，页面显示版本冲突、禁用保存并保留本地标识 |
-| 离开未保存页 | 出现确认框；取消后本地标识仍在 |
-| 下载本地流程 | 已点击下载；是否生成文件以下载目录核验结果为准 |
-| 加载远端确认 | 确认框已出现；确认时浏览器控制超时，恢复结果未验收 |
-| 断网后重试、401 后登录恢复、两个真实编辑器冲突全流程 | 尚未浏览器验收；已有 API/队列测试不能替代页面验收 |
+| 场景                                                 | 实际结果                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 390×844 窄屏                                         | 页面宽度与 scrollWidth 均为 390，无横向溢出；仅验收该尺寸                                  |
+| Cmd+S                                                | 模型标识修改后保存，页面显示已保存                                                         |
+| 修订冲突                                             | 在专用验收草稿制造远端修订变化；本地保存返回 412，页面显示版本冲突、禁用保存并保留本地标识 |
+| 离开未保存页                                         | 出现确认框；取消后本地标识仍在                                                             |
+| 下载本地流程                                         | 已点击下载；是否生成文件以下载目录核验结果为准                                             |
+| 加载远端确认                                         | 确认框已出现；确认时浏览器控制超时，恢复结果未验收                                         |
+| 断网后重试、401 后登录恢复、两个真实编辑器冲突全流程 | 尚未浏览器验收；已有 API/队列测试不能替代页面验收                                          |
 
 三期建议见 [真实工作流执行方案草案](03-workflow-execution-plan.md)。三期尚未实施，不会调用真实模型。
+
+### Apifox 创建应用参数
+
+`POST /api/v1/workspaces/{workspaceId}/apps` 携带 `Authorization: Bearer <accessToken>`，Body 选择 JSON：
+
+```json
+{
+  "name": "测试",
+  "description": "xxxx",
+  "type": "workflow"
+}
+```
+
+name 必填，去首尾空白后为 1–60 字符；description 可省略（默认空字符串），最多 500 字符；type 必填，目前仅接受 workflow，不允许额外字段。省略 type 即使名称和描述长度正确也返回 400 INVALID_INPUT；并不是名称过长。需在目标工作空间具有 owner/admin/editor 权限。成功返回 201，并创建初始工作流草稿。
 
 ## 二期剩余验收完成（2026-12-07）
 

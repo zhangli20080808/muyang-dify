@@ -2078,7 +2078,7 @@
                         "apiKey": {
                           "type": "string",
                           "title": "应用调用密钥",
-                          "description": "仅签发时返回一次，列表中不可恢复，请私下保存"
+                          "description": "签发时返回；新密钥可通过管理员 reveal 接口再次获取，列表不返回原值"
                         }
                       },
                       "required": [
@@ -2091,6 +2091,164 @@
                         "rateLimitPerMinute",
                         "lastUsedAt",
                         "createdAt",
+                        "apiKey"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys/{keyId}/reveal": {
+      "post": {
+        "tags": [
+          "五期 · 应用发布与调用"
+        ],
+        "operationId": "post_workspaces_workspaceId_apps_appId_api-keys_keyId_reveal",
+        "summary": "管理员查看应用密钥",
+        "description": "【第5期新增】Bearer JWT + owner/admin。无；owner/admin，登录 JWT。200：apiKey；旧密钥或失效密钥409；解密不可用503。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{workspaceId}}"
+            },
+            "example": "{{workspaceId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{workspaceId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{appId}}"
+            },
+            "example": "{{appId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{keyId}}"
+            },
+            "example": "{{keyId}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{keyId}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；200：apiKey；旧密钥或失效密钥409；解密不可用503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "apiKey": {
+                          "type": "string",
+                          "title": "模型密钥",
+                          "description": "仅写入，加密存储，不返回明文"
+                        }
+                      },
+                      "required": [
                         "apiKey"
                       ],
                       "title": "业务数据",
@@ -2314,6 +2472,280 @@
       }
     },
     "schemas": {
+      "KnowledgeBase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "资源标识",
+            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+          },
+          "workspaceId": {
+            "type": "string",
+            "title": "空间标识",
+            "description": "工作空间标识，必须属于当前用户可访问的空间"
+          },
+          "name": {
+            "type": "string",
+            "title": "知识库名称",
+            "description": "知识库显示名称，1–60 字符"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "ollama"
+            ],
+            "title": "嵌入来源",
+            "description": "嵌入来源，openai 为云端连接，ollama 为服务端本地模型"
+          },
+          "connectionId": {
+            "type": "string",
+            "nullable": true,
+            "title": "嵌入连接",
+            "description": "云端嵌入模型连接 ID；本地 Ollama 为 null"
+          },
+          "model": {
+            "type": "string",
+            "title": "模型标识",
+            "description": "模型标识，必须匹配服务端配置的可用模型"
+          },
+          "dimensions": {
+            "type": "integer",
+            "title": "向量维度",
+            "description": "向量维度，必须与嵌入模型实际输出一致"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "创建时间",
+            "description": "创建时间，UTC ISO 8601 格式"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "name",
+          "provider",
+          "connectionId",
+          "model",
+          "dimensions",
+          "createdAt"
+        ],
+        "title": "知识库配置",
+        "description": "知识库所属空间和不可变嵌入配置"
+      },
+      "KnowledgeDocument": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "资源标识",
+            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+          },
+          "knowledgeBaseId": {
+            "type": "string",
+            "title": "知识库标识",
+            "description": "知识库标识，指定检索的知识库；执行可用性以服务端为准"
+          },
+          "name": {
+            "type": "string",
+            "title": "应用名称",
+            "description": "应用名称，1–60 字符，首尾空白自动去除"
+          },
+          "checksum": {
+            "type": "string",
+            "title": "原文校验",
+            "description": "原文 SHA-256 校验和"
+          },
+          "status": {
+            "type": "string",
+            "title": "处理状态",
+            "description": "处理状态，具体枚举或含义由对应接口决定"
+          },
+          "activeGeneration": {
+            "type": "string",
+            "nullable": true,
+            "title": "有效代次",
+            "description": "当前可检索的索引代次，未入库时为空"
+          },
+          "processingGeneration": {
+            "type": "string",
+            "nullable": true,
+            "title": "处理代次",
+            "description": "当前后台处理代次，未处理时为空"
+          },
+          "leaseExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "租约到期时间",
+            "description": "租约到期时间，执行器租约的失效时间，可为空"
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "title": "失败代码",
+            "description": "失败代码，没有错误时为 null"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "删除时间",
+            "description": "逻辑删除时间，未删除时为空"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "创建时间",
+            "description": "创建时间，UTC ISO 8601 格式"
+          }
+        },
+        "required": [
+          "id",
+          "knowledgeBaseId",
+          "name",
+          "checksum",
+          "status",
+          "activeGeneration",
+          "processingGeneration",
+          "leaseExpiresAt",
+          "errorCode",
+          "deletedAt",
+          "createdAt"
+        ],
+        "title": "知识文档",
+        "description": "文档状态和索引代次，不返回原文"
+      },
+      "KnowledgeHit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "资源标识",
+            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+          },
+          "documentId": {
+            "type": "string",
+            "title": "文档标识",
+            "description": "来源文档唯一标识"
+          },
+          "documentName": {
+            "type": "string",
+            "title": "文档名称",
+            "description": "上传文档的名称"
+          },
+          "content": {
+            "type": "string",
+            "title": "片段正文",
+            "description": "检索命中的原文片段"
+          },
+          "startLine": {
+            "type": "integer",
+            "title": "起始行号",
+            "description": "片段在原文中的起始行号，从 1 开始"
+          },
+          "endLine": {
+            "type": "integer",
+            "title": "结束行号",
+            "description": "片段在原文中的结束行号，包含该行"
+          },
+          "score": {
+            "type": "number",
+            "title": "相似分数",
+            "description": "向量余弦相似度，不代表事实正确率"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "documentName",
+          "content",
+          "startLine",
+          "endLine",
+          "score"
+        ],
+        "title": "检索片段",
+        "description": "检索命中的原文、来源和相似度"
+      },
+      "CreateKnowledge": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "知识库名称，1-60 字符",
+            "title": "知识库名称"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "ollama"
+            ],
+            "default": "openai",
+            "description": "嵌入来源，openai 使用模型连接，ollama 使用服务端本地地址",
+            "title": "嵌入来源"
+          },
+          "connectionId": {
+            "type": "string",
+            "minLength": 1,
+            "nullable": true,
+            "description": "嵌入连接，openai 必填当前空间连接 ID；ollama 留空",
+            "title": "嵌入连接"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "嵌入模型，服务商支持的向量模型标识",
+            "title": "嵌入模型"
+          },
+          "dimensions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8192,
+            "description": "向量维度，必须与模型实际输出一致",
+            "title": "向量维度"
+          }
+        },
+        "required": [
+          "name",
+          "model",
+          "dimensions"
+        ],
+        "additionalProperties": false,
+        "description": "指定名称、嵌入连接、模型与维度，创建后配置不可变",
+        "title": "创建知识库"
+      },
+      "SearchKnowledge": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "检索问题，1-2000 字符",
+            "title": "检索问题"
+          },
+          "topK": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 5,
+            "description": "召回数量，1-10 条，默认 5 条",
+            "title": "召回数量"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "description": "在当前空间知识库内进行向量检索",
+        "title": "检索请求"
+      },
       "Publish": {
         "type": "object",
         "properties": {
@@ -3262,7 +3694,7 @@
                           "enum": [
                             "knowledge"
                           ],
-                          "description": "检索节点类型，固定为 knowledge；当前执行引擎尚未支持此节点",
+                          "description": "检索节点类型，固定为 knowledge",
                           "title": "检索节点类型"
                         },
                         "config": {
@@ -4025,7 +4457,7 @@
                       "enum": [
                         "knowledge"
                       ],
-                      "description": "检索节点类型，固定为 knowledge；当前执行引擎尚未支持此节点",
+                      "description": "检索节点类型，固定为 knowledge",
                       "title": "检索节点类型"
                     },
                     "config": {

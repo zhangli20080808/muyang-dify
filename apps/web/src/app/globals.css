@@ -274,3 +274,23 @@
 .brand-row .theme-toggle {
   color: var(--muted-foreground);
 }
+
+/* Inline identifiers in reference pages and learning articles. */
+.development-docs {
+  --docs-success: #0f766e;
+  --docs-warning: #92400e;
+}
+.dark .development-docs {
+  --docs-success: #99f6e4;
+  --docs-warning: #fde68a;
+}
+
+.development-docs :not(pre) > code {
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--muted);
+  color: var(--foreground);
+  padding: 0.12em 0.34em;
+  font-size: 0.87em;
+  overflow-wrap: anywhere;
+}

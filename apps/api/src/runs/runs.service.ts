@@ -1,6 +1,8 @@
+import { localChatModels } from '@zhiliu/model-providers'
 import { ModelsService } from '../models/models.service'
 import { Inject, Injectable } from '@nestjs/common'
 import {
+  KnowledgeBase,
   App,
   WorkflowDraft,
   WorkflowRun,
@@ -29,13 +31,22 @@ export class RunsService {
   ) {}
   async models(w?: string) {
     const connections = w ? await this.connections.catalog(w) : []
+    const localModels = await localChatModels(this.settings)
     return {
+      localModels,
       connections,
-      legacyConfigured: !!this.settings.MODEL_API_KEY,
-      configured: !!this.settings.MODEL_API_KEY || connections.length > 0,
-      models: this.settings.MODEL_IDS.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      legacyConfigured: !!this.settings.MODEL_API_KEY || localModels.length > 0,
+      configured: !!this.settings.MODEL_API_KEY || connections.length > 0 || localModels.length > 0,
+      models: [
+        ...new Set([
+          ...(this.settings.MODEL_API_KEY
+            ? this.settings.MODEL_IDS.split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : []),
+          ...localModels,
+        ]),
+      ],
     }
   }
   async create(
@@ -79,12 +90,20 @@ export class RunsService {
     }
     const catalog = await this.models(w)
     for (const node of d.nodes) {
+      if (
+        node.kind === 'knowledge' &&
+        !(await this.db
+          .getRepository(KnowledgeBase)
+          .findOneBy({ id: node.config.knowledgeBaseId, workspaceId: w }))
+      )
+        fail(409, 'KNOWLEDGE_BASE_UNAVAILABLE', '知识库不存在或不属于当前空间')
       if (node.kind !== 'llm') continue
       const available = node.config.connectionId
         ? catalog.connections.some(
             (c) => c.connectionId === node.config.connectionId && c.model === node.config.model,
           )
-        : !!this.settings.MODEL_API_KEY && catalog.models.includes(node.config.model)
+        : (catalog.localModels.includes(node.config.model) || !!this.settings.MODEL_API_KEY) &&
+          catalog.models.includes(node.config.model)
       if (!available) fail(409, 'MODEL_NOT_CONFIGURED', '所选模型连接不可用，请检查模型服务设置')
     }
   }

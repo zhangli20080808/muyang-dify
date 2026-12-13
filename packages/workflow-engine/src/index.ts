@@ -34,7 +34,7 @@ export class ExecutionError extends Error {
     super(code)
   }
 }
-const supported = new Set(['start', 'llm', 'condition', 'end'])
+const supported = new Set(['start', 'llm', 'condition', 'end', 'knowledge'])
 export function assertExecutable(definition: Definition) {
   const parsed = definitionSchema.safeParse(definition)
   if (!parsed.success) throw new ExecutionError('INVALID_DEFINITION')
@@ -80,6 +80,7 @@ export async function executeWorkflow(
   model: ModelGateway,
   signal: AbortSignal,
   onEvent: (event: ExecutionEvent) => Promise<void> = async () => {},
+  knowledge?: (id: string, query: string, topK: number, signal: AbortSignal) => Promise<Values>,
 ): Promise<Values> {
   // No caller can change an in-flight run by mutating its draft object.
   const d = structuredClone(definition)
@@ -141,6 +142,16 @@ export async function executeWorkflow(
             throw new ExecutionError('INVALID_MODEL_OUTPUT')
           output = { content: result.content }
           usage = result.usage
+          break
+        }
+        case 'knowledge': {
+          if (!knowledge) throw new ExecutionError('KNOWLEDGE_UNAVAILABLE')
+          output = await knowledge(
+            node.config.knowledgeBaseId,
+            template(node.config.query),
+            node.config.topK,
+            signal,
+          )
           break
         }
         case 'condition': {

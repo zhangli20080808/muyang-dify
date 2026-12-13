@@ -37,15 +37,95 @@
 执行时复制定义，运行固定 revision。条件分支只激活所选出口；汇合节点等待所有前驱完成或跳过，有活动入口即执行。没有活动入口的节点标记 skipped，不删除共享后代。
 引用必须能在当前运行的上游输出中找到，缺失或类型错误会明确失败；条件使用固定运算符，不执行 eval。
 
-## 数据库
+## 本期新增库表
 
-新增迁移 Execution1796590000000，只增加三张表及索引，不重置已有数据。
+本期新增 3 张表，没有给前两期的表加列。迁移文件是 `packages/database/src/migrations/Execution1796590000000.ts`，只建表和索引，不重置已有数据。
 
-| 表 | 核心字段 / 约束 |
-|---|---|
-| WorkflowRun | id、workspaceId、appId、createdById、revision、definition JSONB、inputs JSONB、output JSONB、status、errorCode、cancelRequested、lastSequence、workerId、leaseExpiresAt、startedAt、finishedAt、createdAt；app/空间/创建者外键 |
-| WorkflowNodeRun | runId+nodeId 复合主键，status、output JSONB、usage JSONB、errorCode、startedAt、finishedAt；run 删除级联 |
-| WorkflowRunEvent | runId+sequence 复合主键，payload JSONB、createdAt；run 删除级联 |
+| 表 | 用途 |
+| --- | --- |
+| `WorkflowRun` | 一次运行一条记录：任务状态、流程快照、输入输出 |
+| `WorkflowNodeRun` | 这次运行里每个节点的状态、输出和用量 |
+| `WorkflowRunEvent` | 运行过程中产生的事件，按序号保存，供页面实时显示和断线补看 |
+
+五期给 `WorkflowRun` 追加了 `releaseId`、`apiKeyId`、`source` 三列，见[第五期记录](05-publications.md)的“已有表的结构变更”。
+
+### `WorkflowRun`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `id` | TEXT | 运行标识；创建运行接口返回的就是它 | 主键 |
+| `workspaceId` | TEXT | 属于哪个空间 | 非空；外键 → `Workspace.id`，删除时 CASCADE |
+| `appId` | TEXT | 属于哪个应用 | 非空；外键 → `App.id`，删除时 CASCADE |
+| `createdById` | TEXT | 谁发起的运行 | 非空；外键 → `User.id` |
+| `revision` | INTEGER | 创建时草稿的修订号 | 非空 |
+| `definition` | JSONB | 创建时复制的一份流程定义；之后改草稿不影响这次运行 | 非空 |
+| `inputs` | JSONB | 开始节点的输入值 | 非空 |
+| `output` | JSONB | 结束节点的输出；没有成功完成时为 NULL | 可空 |
+| `status` | TEXT | 状态：queued 排队中、running 执行中、succeeded 成功、failed 失败、cancelled 已取消 | 非空；默认 `queued` |
+| `errorCode` | TEXT | 失败时的错误码，例如 `WORKER_LOST`、`RUN_TIMEOUT`；不含供应商返回的正文 | 可空 |
+| `cancelRequested` | BOOLEAN | 有人请求取消时为 true | 非空；默认 false |
+| `lastSequence` | INTEGER | 已写入的最后一条事件序号 | 非空；默认 0 |
+| `workerId` | TEXT | 哪个 Worker 领取了这次运行 | 可空 |
+| `leaseExpiresAt` | TIMESTAMP(3) | 租约到期时间；超过它仍是 running，说明领取它的 Worker 已经失联 | 可空 |
+| `startedAt` | TIMESTAMP(3) | Worker 领取的时间 | 可空 |
+| `finishedAt` | TIMESTAMP(3) | 结束时间 | 可空 |
+| `createdAt` | TIMESTAMP(3) | 创建时间 | 非空；默认当前时间 |
+
+两个索引服务于两类查询：`WorkflowRun_app_created_idx`（appId、createdAt）用于列出某个应用的运行历史；`WorkflowRun_queue_idx`（status、createdAt）用于 Worker 找排队最早的待执行任务。
+
+### `WorkflowNodeRun`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `runId` | TEXT | 属于哪次运行 | 复合主键的一部分；外键 → `WorkflowRun.id`，删除时 CASCADE |
+| `nodeId` | TEXT | 节点在流程里的 id，例如 `start`、`llm` | 复合主键的一部分 |
+| `status` | TEXT | 节点状态：running、succeeded、failed、skipped（没有输入、被跳过） | 非空 |
+| `output` | JSONB | 节点的输出内容 | 可空 |
+| `usage` | JSONB | 模型用量，例如 inputTokens、outputTokens | 可空 |
+| `errorCode` | TEXT | 节点失败时的错误码 | 可空 |
+| `startedAt` | TIMESTAMP(3) | 开始时间 | 可空 |
+| `finishedAt` | TIMESTAMP(3) | 结束时间 | 可空 |
+
+一次运行里每个节点最多一行，所以 `runId` 加 `nodeId` 合起来做主键。节点反复产出内容时更新同一行，不新增行。
+
+### `WorkflowRunEvent`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `runId` | TEXT | 属于哪次运行 | 复合主键的一部分；外键 → `WorkflowRun.id`，删除时 CASCADE |
+| `sequence` | INTEGER | 事件序号，从 1 开始递增 | 复合主键的一部分 |
+| `payload` | JSONB | 事件内容：nodeId、status，以及文本片段、输出或用量 | 非空 |
+| `createdAt` | TIMESTAMP(3) | 写入时间 | 非空；默认当前时间 |
+
+### 这一期新出现的词
+
+| 词 | 含义 | 在本项目里 |
+| --- | --- | --- |
+| 任务队列 | 不在网页请求里直接执行耗时工作，而是先把任务记成一行，由后台进程来取。 | `WorkflowRun` 里 status 为 queued 的行就是排队中的任务 |
+| 领取 | Worker 用一条“更新并返回”的语句把一行 queued 改成 running，改成功的才算拿到这个任务。 | `WorkflowRunner.runOnce` |
+| FOR UPDATE SKIP LOCKED | 领取时锁住选中的行，并且跳过已被别人锁住的行。多个 Worker 同时领取时各拿各的，不会拿到同一行，也不用互相等待。 | 领取语句里的子查询 |
+| 租约 | 领取时写入的到期时间。到期后任务仍是 running，说明领取者已经失联，别的 Worker 可以把它标记为失败。本期不自动重跑，因为重跑会再次调用模型。 | `WorkflowRun.leaseExpiresAt` |
+| 快照 | 创建运行时复制并保存的那份流程定义。之后草稿怎么改，这次运行都按快照执行。 | `WorkflowRun.definition` |
+| SSE | Server-Sent Events。服务器通过一个持续打开的 HTTP 连接，不断向浏览器推送文本事件。 | `/runs/{runId}/events` 接口 |
+| 事件序号与回放 | 每条事件带递增序号并保存到数据库。浏览器断线后带上“最后收到的序号”重新连接，服务器把之后的事件补发出来。 | `WorkflowRunEvent.sequence`、接口参数 `after` |
+
+### 实现细节：一次运行在各表里留下什么
+
+| 步骤 | 谁在做 | 对表做了什么 |
+| --- | --- | --- |
+| 1 创建 | API `RunsService.create` | 开启事务，锁住 `App` 行并确认未归档；读取 `WorkflowDraft`，修订号必须与请求一致，否则返回 412 |
+| 2 检查 | API `checkDefinition`、`validateInputs` | 确认流程可执行、节点里的模型和知识库可用、输入符合开始节点的字段定义 |
+| 3 限额 | API `enqueue` | 数 `WorkflowRun` 里该应用处于 queued 或 running 的行数，达到 5 行返回 429 |
+| 4 入队 | API | 插入一行 `WorkflowRun`：status 为 queued，复制 definition 和 inputs。接口返回 202 和运行 id，此时模型还没被调用 |
+| 5 领取 | Worker `WorkflowRunner.runOnce` | 先把租约已过期的 running 行标记为 failed（错误码 WORKER_LOST）；再用 SKIP LOCKED 认领最早的一行 queued，改成 running，写入 workerId、startedAt 和 5 分钟后的 leaseExpiresAt |
+| 6 执行 | Worker `executeWorkflow` | 按快照逐个节点执行，每产生一个事件调用一次 `record` |
+| 7 记录事件 | Worker `record` | 开启事务，锁住 `WorkflowRun` 行并确认仍是本 Worker 的 running 任务；lastSequence 加 1；插入一行 `WorkflowRunEvent`；新增或更新该节点在 `WorkflowNodeRun` 里的那一行 |
+| 8 取消 | API `RunsService.cancel`，Worker | API 把 cancelRequested 设为 true；还在排队的直接改成 cancelled。执行中的由 Worker 每 500 毫秒查一次这一行，发现后中止模型请求 |
+| 9 结束 | Worker | 以“id 相同、workerId 相同、仍是 running”为条件，把 status 改成 succeeded、failed 或 cancelled，并写入 output 和 finishedAt |
+
+第 9 步的条件是为了防止已经失联的旧 Worker 在恢复后把结果写回来：它的 workerId 对不上，或者状态已经不是 running，更新就不会生效。单次运行超过 3 分钟会被中止，错误码为 RUN_TIMEOUT。
+
+浏览器查看运行时打开 SSE 接口，服务器每 500 毫秒读取一次 `WorkflowRunEvent` 里序号大于游标的行并推送；每批也会确认登录会话仍然有效。运行结束且事件全部发完后发送 complete 事件并关闭连接。
 
 运行状态 queued / running / succeeded / failed / cancelled。运行快照与输入输出是空间内业务数据，仅成员可读。错误日志不存供应商响应正文、密钥或思考内容。
 领取任务使用 FOR UPDATE SKIP LOCKED，防止多 Worker 重复领取。应用行锁串行检查并限制每个应用最多 5 个排队/执行中的任务。单次运行限时 3 分钟。
@@ -134,3 +214,7 @@ SSE 每批检查空间权限和会话是否仍有效，退出登录后停止推�
 ## UI 升级后的运行入口（2026-12-07）
 
 编辑器右侧改为“节点配置 / 测试运行”标签，移动端通过“配置”或顶部“测试运行”打开抽屉；不再使用下方 details 折叠区。UI 改造后的真实运行与历史恢复验证见 [前端 UI 升级记录](03-ui-upgrade.md)，与此前成功链路分别记载。
+
+模块学习目录新增应用、草稿、运行、模型、发布、空间和健康检查入口，按架构、NestJS、数据、API 和验证组织。表与接口来自生成目录，详细接口契约见 OpenAPI。
+
+模块学习页的源码步骤由生成器从 Service 提取，API 请求模板与响应结构依据 OpenAPI 生成，示意值需要替换，不能作为实际调用结果。

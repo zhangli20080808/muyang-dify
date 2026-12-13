@@ -1,3 +1,4 @@
+import knowledge from '../apps/api/src/knowledge/knowledge.dto.ts'
 import publications from '../apps/api/src/publications/publications.dto.ts'
 import models from '../apps/api/src/models/models.dto.ts'
 import { zodToJsonSchema } from 'zod-to-json-schema'
@@ -7,6 +8,12 @@ import workflows from '../apps/api/src/workflows/workflows.dto.ts'
 import runs from '../apps/api/src/runs/runs.dto.ts'
 import protocol from '../packages/workflow-schema/src/index.ts'
 export const phases = [
+  {
+    number: 6,
+    id: 'phase-06',
+    label: '六期 · 知识库检索',
+    description: '文档上传、向量入库、检索及工作流知识节点。',
+  },
   {
     number: 5,
     id: 'phase-05',
@@ -47,6 +54,21 @@ const W = 'workspaces/:workspaceId',
   J = R + '/runs'
 // Explicit introduction phase prevents a newly added route from silently falling into an old phase.
 const routes = [
+  [6, 'GET', W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/source', '读取文档原文'],
+  [
+    6,
+    'GET',
+    W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/chunks',
+    '分页读取文档切片',
+  ],
+  [6, 'GET', W + '/knowledge-bases', '知识库列表'],
+  [6, 'POST', W + '/knowledge-bases', '创建知识库'],
+  [6, 'GET', W + '/knowledge-bases/:knowledgeBaseId' + '/documents', '文档状态列表'],
+  [6, 'POST', W + '/knowledge-bases/:knowledgeBaseId' + '/documents', '上传文档'],
+  [6, 'POST', W + '/knowledge-bases/:knowledgeBaseId' + '/documents/:documentId/retry', '重建文档'],
+  [6, 'DELETE', W + '/knowledge-bases/:knowledgeBaseId' + '/documents/:documentId', '删除文档'],
+  [6, 'POST', W + '/knowledge-bases/:knowledgeBaseId' + '/search', '检索知识库'],
+
   [5, 'GET', R + '/releases', '发布版本列表'],
   [5, 'POST', R + '/releases', '发布已保存草稿'],
   [5, 'GET', R + '/published', '成员应用输入输出定义'],
@@ -56,6 +78,7 @@ const routes = [
   [5, 'GET', R + '/published/runs/:runId', '我的应用运行结果'],
   [5, 'GET', R + '/api-keys', '应用密钥列表'],
   [5, 'POST', R + '/api-keys', '签发固定版本应用密钥'],
+  [5, 'POST', R + '/api-keys/:keyId/reveal', '管理员查看应用密钥'],
   [5, 'DELETE', R + '/api-keys/:keyId', '撤销应用密钥'],
   [5, 'POST', 'invoke/apps/:appId/runs', '业务系统创建运行'],
   [5, 'GET', 'invoke/apps/:appId/runs/:runId', '业务系统查询结果'],
@@ -88,6 +111,14 @@ const routes = [
   [3, 'GET', J + '/:runId/events', '运行事件流与回放'],
 ]
 const methodDescriptions = {
+  ['GET ' + W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/source']: [
+    '文档 ID；无需请求体',
+    '200：单份原文；404：库或文档不可读取',
+  ],
+  ['GET ' + W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/chunks']: [
+    'limit 默认 20（1–50）；cursor 取上一页 nextCursor',
+    '200：有效切片及下一页游标；409：索引变化，清空游标重试',
+  ],
   ['GET ' + R + '/releases']: ['无；最近50个版本', '200：当前发布版本 ID 和历史版本摘要'],
   ['POST ' + R + '/releases']: [
     '{revision}；必须是已保存修订号',
@@ -105,6 +136,10 @@ const methodDescriptions = {
   ['POST ' + R + '/api-keys']: [
     '{name,releaseId,expiresInDays?,rateLimitPerMinute?}',
     '201：密钥仅返回一次；默认90天、20次创建/分钟',
+  ],
+  ['POST ' + R + '/api-keys/:keyId/reveal']: [
+    '无；owner/admin，登录 JWT',
+    '200：apiKey；旧密钥或失效密钥409；解密不可用503',
   ],
   ['DELETE ' + R + '/api-keys/:keyId']: ['无', '204：立即撤销，后续创建和查询拒绝'],
   ['POST invoke/apps/:appId/runs']: [
@@ -189,7 +224,9 @@ export function enrichApis(apis) {
               ? 'Bearer JWT + 空间成员'
               : 'Bearer JWT + owner/admin'
             : raw.startsWith('workspaces/') && route[0] >= 2
-              ? api.method === 'GET' || raw.endsWith('/validate')
+              ? api.method === 'GET' ||
+                raw.endsWith('/validate') ||
+                (api.method === 'POST' && raw === W + '/knowledge-bases/:knowledgeBaseId/search')
                 ? 'Bearer JWT + 空间成员；viewer 可读取'
                 : 'Bearer JWT + owner/admin/editor'
               : api.auth,
@@ -205,6 +242,25 @@ const str = () => ({ type: 'string' })
 const integer = () => ({ type: 'integer' })
 const date = () => ({ type: 'string', format: 'date-time' })
 const fieldNotes = {
+  chunkCount: ['有效切片数', '当前有效索引代次的切片总数'],
+  items: ['切片列表', '按切片编号升序返回的当前页'],
+  generation: ['索引代次', '当前有效切片所属的索引代次'],
+  ordinal: ['切片编号', '切片在文档中的顺序，从 0 开始'],
+  localModels: ['本地模型', '已安装且列入服务端许可的 Ollama 生成模型'],
+  provider: ['嵌入来源', '嵌入来源，openai 为云端连接，ollama 为服务端本地模型'],
+  content: ['片段正文', '检索命中的原文片段'],
+  dimensions: ['向量维度', '向量维度，必须与嵌入模型实际输出一致'],
+  checksum: ['原文校验', '原文 SHA-256 校验和'],
+  activeGeneration: ['有效代次', '当前可检索的索引代次，未入库时为空'],
+  processingGeneration: ['处理代次', '当前后台处理代次，未处理时为空'],
+  deletedAt: ['删除时间', '逻辑删除时间，未删除时为空'],
+  documentId: ['文档标识', '来源文档唯一标识'],
+  documentName: ['文档名称', '上传文档的名称'],
+  startLine: ['起始行号', '片段在原文中的起始行号，从 1 开始'],
+  endLine: ['结束行号', '片段在原文中的结束行号，包含该行'],
+  score: ['相似分数', '向量余弦相似度，不代表事实正确率'],
+  accepted: ['接受状态', '是否已接受文档重建或删除操作'],
+
   expiresAt: ['到期时间', '凭据有效期截止时间'],
   publishedReleaseId: ['当前发布版本', '当前供成员使用的发布版本 ID，未发布为 null'],
   releases: ['发布历史', '最近50个不可变发布版本摘要'],
@@ -321,6 +377,12 @@ const fieldNotes = {
   after: ['回放游标', '回放游标，仅接收此序号之后的运行事件，默认从 0 开始'],
 }
 const schemaNotes = {
+  ChunkPage: ['切片分页', '按当前有效索引代次和切片编号分页'],
+  KnowledgeBase: ['知识库配置', '知识库所属空间和不可变嵌入配置'],
+  KnowledgeDocument: ['知识文档', '文档状态和索引代次，不返回原文'],
+  KnowledgeHit: ['检索片段', '检索命中的原文、来源和相似度'],
+  CreateKnowledge: ['创建知识库', '指定名称、嵌入连接、模型与维度，创建后配置不可变'],
+  SearchKnowledge: ['检索请求', '在当前空间知识库内进行向量检索'],
   Publish: ['发布请求', '发布已保存草稿，必须匹配当前修订号'],
   PublishedRun: ['成员运行请求', '固定当前发布版本提交输入'],
   Invoke: ['业务调用请求', '模型与流程来自密钥绑定版本，不能从请求覆盖'],
@@ -346,9 +408,16 @@ const schemaNotes = {
   Run: ['运行记录', '工作流执行快照、状态、输出及执行器租约信息'],
   ListApps: ['应用列表参数', '应用列表的搜索、归档筛选与游标分页参数'],
   EventCursor: ['事件回放参数', '运行事件流的回放起点参数'],
+  ChunkPage: ['切片分页参数', '文档有效切片的分页参数，按切片编号升序'],
 }
 // Qualified overrides cover short/ambiguous labels that cannot be safely derived by truncation.
 const fieldOverrides = {
+  'CreateKnowledge.dimensions': ['向量维度', '向量维度，必须与模型输出一致，1-8192'],
+  'ChunkPage.limit': ['每页切片数', '每页切片数，默认 20，最多 50'],
+  'ChunkPage.cursor': [
+    '切片游标',
+    '切片游标，使用上一页响应返回的 nextCursor；格式为有效代次与切片序号',
+  ],
   'Login.password': ['登录密码', '登录密码，1–256 字符'],
   'Register.password': ['注册密码', '注册密码，12–128 字符'],
   'Register.name': ['用户昵称', '用户昵称，2–40 字符，首尾空白自动去除'],
@@ -416,6 +485,8 @@ const converted = (schema, name) =>
     name,
   )
 const bodySources = {
+  CreateKnowledge: knowledge.createKnowledgeSchema,
+  SearchKnowledge: knowledge.searchKnowledgeSchema,
   Publish: publications.publishSchema,
   PublishedRun: publications.publishedRunSchema,
   Invoke: publications.invokeSchema,
@@ -432,6 +503,43 @@ const bodySources = {
   RunInput: runs.runInputSchema,
 }
 const components = {
+  KnowledgeBase: obj({
+    id: str(),
+    workspaceId: str(),
+    name: documented(str(), '知识库名称', '知识库显示名称，1–60 字符'),
+    provider: { type: 'string', enum: ['openai', 'ollama'] },
+    connectionId: documented(
+      { ...str(), nullable: true },
+      '嵌入连接',
+      '云端嵌入模型连接 ID；本地 Ollama 为 null',
+    ),
+    model: str(),
+    dimensions: integer(),
+    createdAt: date(),
+  }),
+  KnowledgeDocument: obj({
+    id: str(),
+    knowledgeBaseId: str(),
+    name: str(),
+    checksum: str(),
+    status: str(),
+    activeGeneration: { ...str(), nullable: true },
+    processingGeneration: { ...str(), nullable: true },
+    leaseExpiresAt: { ...date(), nullable: true },
+    errorCode: { ...str(), nullable: true },
+    deletedAt: { ...date(), nullable: true },
+    createdAt: date(),
+  }),
+  KnowledgeHit: obj({
+    id: str(),
+    documentId: str(),
+    documentName: str(),
+    content: str(),
+    startLine: integer(),
+    endLine: integer(),
+    score: { type: 'number' },
+  }),
+
   ...Object.fromEntries(
     Object.entries(bodySources).map(([key, schema]) => [key, converted(schema, key)]),
   ),
@@ -530,6 +638,8 @@ for (const [name, schema] of Object.entries(components)) {
   addSchemaMetadata(schema, note, name)
 }
 const bodies = {
+  ['POST ' + W + '/knowledge-bases']: 'CreateKnowledge',
+  ['POST ' + W + '/knowledge-bases/:knowledgeBaseId/search']: 'SearchKnowledge',
   ['POST ' + R + '/releases']: 'Publish',
   ['POST ' + R + '/published/runs']: 'PublishedRun',
   ['POST ' + R + '/api-keys']: 'CreateAppKey',
@@ -576,6 +686,39 @@ const keyProperties = {
   createdAt: date(),
 }
 const successData = {
+  ['GET ' + W + '/knowledge-bases']: array(ref('KnowledgeBase')),
+  ['POST ' + W + '/knowledge-bases']: ref('KnowledgeBase'),
+  ['GET ' + W + '/knowledge-bases/:knowledgeBaseId/documents']: array({
+    allOf: [ref('KnowledgeDocument'), obj({ chunkCount: integer() })],
+  }),
+  ['POST ' + W + '/knowledge-bases/:knowledgeBaseId/documents']: ref('KnowledgeDocument'),
+  ['GET ' + W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/source']: obj({
+    id: str(),
+    name: str(),
+    source: str(),
+  }),
+  ['GET ' + W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/chunks']: obj({
+    items: array(
+      obj({
+        id: str(),
+        documentId: str(),
+        generation: str(),
+        ordinal: integer(),
+        content: str(),
+        startLine: integer(),
+        endLine: integer(),
+      }),
+    ),
+    nextCursor: { ...str(), nullable: true },
+  }),
+  ['POST ' + W + '/knowledge-bases/:knowledgeBaseId/search']: array(ref('KnowledgeHit')),
+  ['POST ' + W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/retry']: obj({
+    accepted: { type: 'boolean' },
+  }),
+  ['DELETE ' + W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId']: obj({
+    accepted: { type: 'boolean' },
+  }),
+
   ['GET ' + R + '/releases']: obj({
     publishedReleaseId: { ...str(), nullable: true },
     releases: array(releaseInfo),
@@ -600,9 +743,14 @@ const successData = {
   ['GET ' + R + '/published/runs']: array(consumerRun),
   ['GET ' + R + '/published/runs/:runId']: consumerRun,
   ['GET ' + R + '/api-keys']: array(obj(keyProperties)),
+  ['POST ' + R + '/api-keys/:keyId/reveal']: obj({ apiKey: str() }),
   ['POST ' + R + '/api-keys']: obj({
     ...keyProperties,
-    apiKey: documented(str(), '应用调用密钥', '仅签发时返回一次，列表中不可恢复，请私下保存'),
+    apiKey: documented(
+      str(),
+      '应用调用密钥',
+      '签发时返回；新密钥可通过管理员 reveal 接口再次获取，列表不返回原值',
+    ),
   }),
   ['POST invoke/apps/:appId/runs']: consumerRun,
   ['GET invoke/apps/:appId/runs/:runId']: consumerRun,
@@ -684,6 +832,7 @@ const successData = {
     issues: array(ref('Issue')),
   }),
   ['GET ' + W + '/models']: obj({
+    localModels: array(str()),
     configured: { type: 'boolean' },
     legacyConfigured: { type: 'boolean' },
     models: array(str()),
@@ -744,6 +893,11 @@ function queryParameters(schema, name) {
   }))
 }
 function successCode(method, path) {
+  if (path.startsWith(W + '/knowledge-bases')) {
+    if (method === 'POST' && (path.endsWith('/documents') || path.endsWith('/retry'))) return '202'
+    if (method === 'POST' && path.endsWith('/knowledge-bases')) return '201'
+    return '200'
+  }
   if (method === 'DELETE' || path === 'auth/logout') return '204'
   if (
     method === 'POST' &&
@@ -776,6 +930,8 @@ function operation(api) {
   }))
   if (api.method === 'GET' && path === A)
     parameters.push(...queryParameters(apps.listAppsSchema, 'ListApps'))
+  if (path.endsWith('/documents/:documentId/chunks'))
+    parameters.push(...queryParameters(knowledge.chunkPageSchema, 'ChunkPage'))
   if (path.endsWith('/events'))
     parameters.push(...queryParameters(runs.eventCursorSchema, 'EventCursor'))
   if (api.method === 'PUT' && path === D)
@@ -816,6 +972,7 @@ function operation(api) {
   if (['auth/login', 'auth/register'].includes(path)) errorCodes.add('429')
   if (path === 'auth/login') errorCodes.add('401')
   if (path === 'auth/register' || path.includes('/apps/')) errorCodes.add('409')
+  if (path.endsWith('/documents/:documentId/chunks')) errorCodes.add('409')
   if (path === 'health/ready') errorCodes.add('503')
   if (api.method === 'PUT' && path === D) {
     errorCodes.add('428')
@@ -850,6 +1007,7 @@ function operation(api) {
     ]),
   )
   const body = bodies[key]
+  const upload = api.method === 'POST' && path === W + '/knowledge-bases/:knowledgeBaseId/documents'
   return {
     tags: [phases.find((p) => p.number === api.phase).label],
     operationId: api.method.toLowerCase() + '_' + path.replaceAll(':', '').replaceAll('/', '_'),
@@ -861,6 +1019,29 @@ function operation(api) {
         ? [{ AppApiKeyAuth: [] }]
         : [{ BearerAuth: [] }],
     parameters,
+    ...(upload
+      ? {
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['file'],
+                  properties: {
+                    file: {
+                      type: 'string',
+                      format: 'binary',
+                      title: '上传文件',
+                      description: 'UTF-8 TXT 或 Markdown，最大 256 KiB',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }
+      : {}),
     ...(body
       ? {
           requestBody: {

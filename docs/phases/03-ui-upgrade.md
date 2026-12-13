@@ -24,6 +24,8 @@
 
 本轮 API 增量为 0、数据库增量为 0，沿用一期 8、二期 9、三期 6 个端点。模型凭据不进入前端组件、流程 JSON 或文档。
 
+本期没有新增库表，也没有给已有表加列；前端改造只调用已有的接口。
+
 ## 实施与验证
 
 顺序：组件及样式基础 → 登录与工作台 → 编辑器与调试 → 开发文档 → 构建与浏览器回归。
@@ -32,7 +34,7 @@
 
 - pnpm typecheck：9 个包通过。
 - pnpm test:jwt：2 项通过；pnpm test:registration 通过账号/空间事务、自动登录、隔离、重复注册、注销与重登录；pnpm test:workflows 通过 CAS 并发、viewer、空间隔离、分页、归档恢复和校验。后者自行启动临时随机端口并关闭，不启停用户服务。
-- pnpm exec tsx --test apps/web/src/components/workflow/state.test.ts packages/workflow-schema/src/index.test.ts：8 项通过，覆盖撤销重做、在途保存排队、失败暂停与协议校验。
+- pnpm exec tsx --test apps/web/src/components/workflow/draft/state.test.ts packages/workflow-schema/src/index.test.ts：8 项通过，覆盖撤销重做、在途保存排队、失败暂停与协议校验。
 - 复制前端及共享依赖到临时目录，执行 next build --webpack：生产编译、类型检查和 8 个页面生成通过；未占用现有服务 .next。
 - 浏览器完成测试账号登录、注册页切换、密码显隐、创建应用、模型配置与保存、刷新读取草稿、运行历史恢复、标签切换保留运行状态、归档确认及恢复、API 按阶段筛选。
 - UI 改造后真实 DeepSeek 运行 8494a453（前缀），草稿 r2，开始/大模型/结束均成功；输出“模型调用成功。”，供应商上报 inputTokens=20、outputTokens=4。刷新后仍可选取相同历史结果。
@@ -57,3 +59,122 @@ shadcn 与业务 CSS 共用语义颜色变量，深色覆盖面板、表单、�
 浏览器已验证：三种菜单选中状态、浅深双向切换、深色刷新保留、登录→工作台→编辑器→开发文档跨页继承、手机顶部入口、深色弹窗和表单。跟随系统时，实际 html class 与 prefers-color-scheme 一致；未修改系统设置验证系统主题动态变化。切换编辑器主题后草稿仍显示“已保存”，浏览器未捕获水合或其他错误。此轮未新增模型调用。
 
 新增截图：editor-dark.jpg、workbench-dark.jpg、workbench-dark-mobile.jpg。pnpm typecheck 的 9 个包通过；隔离目录 next build --webpack 的生产编译、类型检查和 8 个静态页面生成通过，未触碰用户服务的 .next。接口和数据库增量仍为 0。
+
+## 统一操作消息（2026-12-07）
+
+新增 Sonner 全局消息，位置为顶部居中，随浅色/深色主题切换，可手动关闭。登录、注册、退出、应用创建/编辑/归档/恢复、手动刷新与加载更多、工作流手动保存/校验/远端加载/下载、撤销重做与节点增删、运行创建/取消/重连及文档复制均提供反馈。失败保留页内错误，同时显示消息；校验问题使用警告并保留问题清单。创建应用使用客户端导航以保留成功提示。
+
+手动保存显示进行中，服务端完成最新草稿保存后才显示成功；自动保存成功仅更新状态，失败仍提示。运行创建仅代表任务入队，执行结束通过事件结果另行显示成功、失败或取消。后台刷新不弹成功消息。打开弹窗、切换标签和输入字段等即时界面操作不额外弹消息。
+
+本轮验证：前端 typecheck 通过；保存队列与撤销历史测试 3/3 通过；docs:generate 成功。浏览器连接连续两次超时，本机 4300 端口未运行，尚未完成本轮浏览器视觉验收。
+
+## 前端目录索引
+
+以下路径以 `apps/web/src/` 为起点。找页面入口先看 `app/`，再到 `components/` 中对应的业务目录找界面和逻辑。请求、分页、轮询等逻辑通常放在同一功能下的 `use-*.ts`。
+
+```text
+apps/web/src/
+├── app/                       页面路由、根布局、开发记录
+├── components/                业务界面、相关 Hook 和共享 UI
+├── generated/                 从源码和阶段文档生成的开发记录数据
+└── lib/                       API 请求、应用类型和样式工具
+```
+
+## 工作流编辑器
+
+页面入口在 `app/w/[workspaceId]/apps/[appId]/workflow/page.tsx`。
+
+```text
+components/workflow/
+├── index.tsx                          组装画布、工具栏、节点配置和测试运行面板
+├── editor.css                         编辑器样式
+├── canvas/                            节点渲染、拖动连线、节点库
+├── controls/                          工具栏、确认弹窗、保存失败与冲突提示
+├── draft/
+│   ├── use-workflow-draft.ts           草稿编辑、保存与版本冲突处理
+│   ├── use-editor-shortcuts.ts         保存、撤销和重做快捷键
+│   ├── state.ts                        保存队列与撤销重做历史
+│   └── state.test.ts                   保存队列和编辑历史测试
+├── execution/
+│   ├── run-panel.tsx                   测试运行面板入口
+│   ├── use-workflow-runs.ts            创建运行、读取历史和订阅事件
+│   ├── workflow-run-form.tsx          测试输入表单
+│   ├── workflow-run-result.tsx        输出和执行状态
+│   └── run-types.ts                   运行记录与事件类型
+└── inspector/
+    ├── editor-inspector.tsx            节点配置和测试运行的侧栏切换
+    ├── panel.tsx                       按节点类型显示配置表单
+    └── node-fields/                   六类节点的字段组件与模型、知识库目录 Hook
+```
+
+## 工作台与知识库
+
+工作台从 `app/page.tsx` 进入。知识库列表和详情页入口在 `app/w/[workspaceId]/knowledge/`，是侧栏「构建」分组里的独立菜单（2026-12-10）；两处共用 `components/workspace` 的外壳，分组依次为模型服务、知识库、应用工作台和开发记录。
+
+```text
+components/
+├── workbench/
+│   ├── index.tsx                           组装应用工作台
+│   ├── list/                               应用卡片、搜索、归档筛选和游标分页
+│   └── management/                         创建和编辑弹窗，归档与恢复操作
+└── knowledge/
+    ├── list/                               知识库列表和创建弹窗
+    └── detail/
+        ├── knowledge-detail.tsx            组装文档、检索和设置三个标签页
+        ├── use-knowledge-detail.ts         请求知识库详情、管理文档和提交检索
+        ├── documents/
+        │   ├── documents-tab.tsx            文档列表、上传和入库状态展示
+        │   ├── document-reader.tsx          原文查看与切片分页
+        │   └── use-document-status.ts       轮询文档入库状态
+        ├── search-tab.tsx                   检索表单和命中结果
+        └── settings-tab.tsx                 知识库配置
+```
+
+## 模型连接、发布与成员运行
+
+模型服务从工作空间下的 `models/` 路由进入。应用下的 `publish/` 是发布与 API 管理页，`use/` 是成员使用页。
+
+```text
+components/
+├── model-settings/
+│   ├── index.tsx                          模型服务页入口
+│   ├── connection-form.tsx                模型连接配置表单
+│   ├── connection-card.tsx                连接状态、测试、编辑和启停
+│   ├── local-models.tsx                   本地模型状态与目录
+│   └── use-model-settings.ts              读取模型目录和管理连接
+├── publication-manager/
+│   ├── index.tsx                          发布与 API 页入口
+│   ├── releases/                          发布状态、版本列表和发布操作
+│   ├── api-keys/                          签发、查看、撤销密钥及请求示例
+│   └── use-publication-manager.ts         发布版本与密钥请求
+└── published-app/
+    ├── index.tsx                          成员使用页入口
+    ├── run-form.tsx                       根据发布版本的输入定义填写表单
+    ├── run-history.tsx                    当前成员的运行历史
+    ├── run-result.tsx                     运行状态与输出
+    └── use-published-app.ts               提交运行、刷新历史和轮询结果
+```
+
+在编辑器里调试已保存的草稿，找 `workflow/execution/`。查看成员如何运行已发布版本，找 `published-app/`。查看业务系统如何用应用 API Key 创建运行并查询结果，找 `publication-manager/api-keys/api-command-guide.tsx`。
+
+## 登录、共享组件与开发记录
+
+```text
+apps/web/src/
+├── components/
+│   ├── auth/                      登录和注册表单、身份请求和页面样式
+│   ├── workspace/                 工作空间页面外壳与当前身份、空间查询
+│   └── ui/                        按钮、输入框、弹窗、表格和 Toast 等基础组件
+└── app/development/
+    ├── page.tsx                   开发记录导航和栏目入口
+    ├── sections/                 项目总览、数据库、API、启动、架构和开发过程
+    ├── reader/                    Markdown 正文、章节导航和代码复制
+    ├── phase-2/ 至 phase-6/        各开发阶段的独立记录页
+    └── ui-upgrade/                前端 UI 记录及本目录索引
+```
+
+## 前端模块拆分记录（2026-12-10）
+
+本次工作台入口由 456 行拆至 152 行，编辑器由 877 行拆至 177 行，开发记录入口由 686 行拆至 124 行。工作台搜索和切换过滤条件时会取消前一个列表请求，避免旧响应覆盖当前结果。
+
+验证通过 11 个包的类型检查、3 项编辑器保存队列与历史测试、5 项 OpenAPI 契约测试，以及工作流、发布和知识库 API 集成测试。本机 9 条前端路由返回 HTTP 200。此次浏览器点击回归受浏览器控制技能文件缺失影响，尚未执行。

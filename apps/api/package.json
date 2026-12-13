@@ -30,7 +30,8 @@
     "typeorm": "0.3",
     "pg": "^8.23.1",
     "@zhiliu/workflow-engine": "workspace:*",
-    "@zhiliu/model-providers": "workspace:*"
+    "@zhiliu/model-providers": "workspace:*",
+    "@zhiliu/knowledge": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "11.2.12",

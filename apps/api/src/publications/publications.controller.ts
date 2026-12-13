@@ -115,6 +115,17 @@ export class PublicationsController {
   ) {
     return envelope(r, await this.service.createKey(r.user.row.userId, w, a, b))
   }
+  @Post('workspaces/:workspaceId/apps/:appId/api-keys/:keyId/reveal')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  async reveal(
+    @Req() r: AuthenticatedRequest,
+    @Param('workspaceId') w: string,
+    @Param('appId') a: string,
+    @Param('keyId') id: string,
+  ) {
+    return envelope(r, await this.service.revealKey(r.user.row.userId, w, a, id))
+  }
   @Delete('workspaces/:workspaceId/apps/:appId/api-keys/:keyId')
   @Header('Cache-Control', 'no-store')
   @HttpCode(204)

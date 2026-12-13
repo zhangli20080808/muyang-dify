@@ -1,3 +1,4 @@
+import { KnowledgeModule } from './knowledge/knowledge.module'
 import { PublicationsModule } from './publications/publications.module'
 import { ModelsModule } from './models/models.module'
 import { RunsModule } from './runs/runs.module'
@@ -13,6 +14,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter'
 @Module({
   imports: [
     InfrastructureModule,
+    KnowledgeModule,
     AuthModule,
     HealthModule,
     WorkspacesModule,

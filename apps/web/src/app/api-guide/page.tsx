@@ -1,11 +1,31 @@
 import { Brand } from '../../components/brand'
-import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../components/ui/table'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from '../../components/ui/table'
 import records from '../../generated/development.json'
 export default function ApiGuide() {
   return (
-    <main className="doc-page"><div className="mb-6"><Brand/></div>
+    <main className="doc-page">
+      <div className="mb-6">
+        <Brand />
+      </div>
       <a href="/development#api">← 分期接口目录</a>
       <h1>Apifox 分期导入</h1>
+      <p>
+        请求模型的中文说明直接写在 Zod 源字段的 describe
+        中；查询参数和路径参数也包含参数级说明，路径标识的获取方法可直接在 Apifox 查看。所有导出由
+        pnpm docs:generate 生成，不能手改 JSON 文件。
+      </p>
+      <p>
+        模型“中文名”对应 title，“说明”对应
+        description。导出同时提供两者，覆盖顶层模型及嵌套字段；pnpm test:openapi 要求两项缺失数均为
+        0，并打印 Login、App 完整模型。
+      </p>
       <p>每期只包含该期新增端点。首次导入推荐用全量文件，后续开发按阶段增量导入即可。</p>
       <Table>
         <TableHeader>

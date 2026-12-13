@@ -2,6 +2,8 @@ import { z } from 'zod'
 export function config() {
   return z
     .object({
+      OLLAMA_CHAT_MODELS: z.string().default(''),
+      OLLAMA_BASE_URL: z.string().url().default('http://127.0.0.1:11434'),
       MODEL_ENCRYPTION_KEY: z
         .string()
         .regex(/^[a-f0-9]{64}$/i)
@@ -14,7 +16,7 @@ export function config() {
           '模型代理只支持 HTTP/HTTPS',
         )
         .optional(),
-      MODEL_ALLOWED_HOSTS: z.string().default('api.deepseek.com,api.openai.com'),
+      MODEL_ALLOWED_HOSTS: z.string().default('api.deepseek.com,api.openai.com,open.bigmodel.cn'),
       MODEL_BASE_URL: z.string().url().default('https://api.deepseek.com'),
       MODEL_API_KEY: z.string().optional(),
       MODEL_IDS: z.string().default('deepseek-flash'),

@@ -8,7 +8,24 @@
 
 发布管理 `/w/{workspaceId}/apps/{appId}/publish`；成员使用 `/w/{workspaceId}/apps/{appId}/use`。两页需要登录 JWT。外部业务 API 使用独立应用密钥，不接受 JWT。网页沿用 Tailwind / shadcn 和现有明暗主题。
 
-验收标准：修改草稿不影响已发布流程，v2 发布不改变已有 API Key 的 v1 绑定；非成员 404；viewer 可运行但不可发布、签发或撤销；密钥只在创建时显示一次；停用和限流不会静默绕过。没有匿名公共分享、付费套餐、知识库、对话记忆、工具执行或 OpenAI 真实验收。
+验收标准：修改草稿不影响已发布流程，v2 发布不改变已有 API Key 的 v1 绑定；非成员 404；viewer 可运行但不可发布、签发或撤销；新密钥支持管理员按需再次查看，旧哈希密钥无法恢复；停用和限流不会静默绕过。没有匿名公共分享、付费套餐、知识库、对话记忆、工具执行或 OpenAI 真实验收。
+
+## 页面与接口对照图
+
+2026-12-08 按 `publication-manager.tsx`、`published-app.tsx`、工作台入口与 publications Controller 核对。图中编号对应 Apifox 截图的接口顺序，覆盖第五期全部 12 个接口；这是入口示意图，不是运行验收截图。
+
+![第五期页面操作与 API 对照图](/diagrams/phase-05-api-page-map.png)
+
+| 入口 | 页面 / 发起位置 | 使用的流程 | 认证与记录 |
+|---|---|---|---|
+| 发布与 API | 应用卡片「发布与 API」，或编辑器同名按钮；`/w/{workspaceId}/apps/{appId}/publish` | 管理已保存草稿的发布版本、签发固定版本密钥；此页不创建运行 | 登录 JWT；发布与密钥管理限 owner/admin |
+| 成员应用运行 | 应用卡片「使用应用 ↗」；`/w/{workspaceId}/apps/{appId}/use` | 打开页面加载当前发布版本，填写输入后点击「提交运行」 | 登录 JWT；`source=published`；页面显示本人最近 20 条成员运行 |
+| 外部业务运行 | Apifox、curl 或外部业务后端；`/api/v1/invoke/apps/{appId}/runs` | 使用 API Key 固定绑定的发布版本；POST 创建任务，GET 查询结果 | 应用 API Key；`source=api`；查询必须使用创建任务的同一把 Key |
+| 草稿测试运行（第三期对照） | 编辑器 `/w/{workspaceId}/apps/{appId}/workflow` →「测试运行」 | 当前已保存草稿 rN；调用第三期 `/runs` 等接口，不计入第五期 12 个接口 | 登录 JWT；`source=draft` |
+
+管理页打开或刷新时读取发布版本及管理员密钥列表；点击发布、停止发布、签发或撤销分别调用对应写接口。成员使用页打开时读取输入输出定义和本人历史，提交后自动轮询单次运行结果。「业务调用方式」只展示、复制命令，不在网页内发送外部业务运行请求。
+
+同一把有效 Key 可以创建多次运行，每次得到独立 runId。发布 v2 不会把原来绑定 v1 的 Key 自动改成 v2。POST 返回 202 表示任务已接受，需查询到 `status=succeeded` 后读取 `output`。
 
 ## 架构与目录
 
@@ -18,16 +35,82 @@
 
 快照冻结流程定义、schemaVersion 和来源修订号；连接只保存 ID，服务端模型凭据、环境配置和供应商模型行为不冻结。排队后的连接停用仍可能使任务失败，不承诺模型层面的完全可重现。改名只改变应用显示名称。
 
-## 数据库
+## 本期新增库表
 
-本期新增两张表，业务表合计 13 张；增加字段、不重置数据，synchronize=false。迁移 Publications1796800000000 在同一迁移事务创建结构。
+本期新增 2 张表，并给 3 张已有的表加了列；业务表合计 13 张。迁移文件是 `packages/database/src/migrations/Publications1796800000000.ts`，建表、加列、建触发器都在同一个迁移事务里完成，不重置数据，`synchronize` 保持 false。
 
-| 模型 | 字段 / 索引 / 约束 |
-|---|---|
-| WorkflowRelease | id；workspaceId→Workspace；appId→App；version 正整数；sourceRevision；schemaVersion；definition JSONB；createdById→User；createdAt。UNIQUE(appId, version)。数据库 BEFORE UPDATE 触发器拒绝修改快照，无编辑/删除版本 API。 |
-| AppApiKey | id；workspaceId→Workspace；appId→App；releaseId→WorkflowRelease；name；tokenHash（SHA-256，select:false，唯一）；prefix；createdById→User；rateLimitPerMinute（1–60）；windowStart；windowCount；lastUsedAt；expiresAt；revokedAt；createdAt。appId 索引。 |
-| App 增量 | publishedReleaseId→WorkflowRelease，可空；停止发布时置空，不删除历史快照。 |
-| WorkflowRun 增量 | releaseId、apiKeyId 可空外键；source=draft/published/api，旧记录默认 draft。索引(appId, createdById, source, createdAt)。revision 仍为来源草稿修订号，发布身份以 releaseId 追踪。 |
+| 表 | 用途 |
+| --- | --- |
+| `WorkflowRelease` | 发布版本：发布那一刻的流程定义快照，永不修改 |
+| `AppApiKey` | 应用调用密钥：绑定一个发布版本，带有效期和限流计数 |
+
+### `WorkflowRelease`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `id` | TEXT | 发布版本标识；签发密钥、成员运行时用它指认“哪一版” | 主键 |
+| `workspaceId` | TEXT | 属于哪个空间 | 非空；外键 → `Workspace.id`，删除时 CASCADE |
+| `appId` | TEXT | 属于哪个应用 | 非空；外键 → `App.id`，删除时 CASCADE |
+| `version` | INTEGER | 应用内的版本号，从 1 递增 | 非空；必须大于 0；与 appId 组成唯一索引 `WorkflowRelease_app_version_key` |
+| `sourceRevision` | INTEGER | 发布时草稿的修订号 | 非空 |
+| `schemaVersion` | INTEGER | 流程协议版本 | 非空 |
+| `definition` | JSONB | 发布那一刻复制的流程定义。数据库触发器 `WorkflowRelease_immutable` 拒绝任何修改 | 非空 |
+| `createdById` | TEXT | 谁发布的 | 非空；外键 → `User.id` |
+| `createdAt` | TIMESTAMP(3) | 发布时间 | 非空；默认 NOW() |
+
+### `AppApiKey`
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| `id` | TEXT | 密钥记录标识 | 主键 |
+| `workspaceId` | TEXT | 属于哪个空间 | 非空；外键 → `Workspace.id`，删除时 CASCADE |
+| `appId` | TEXT | 属于哪个应用 | 非空；外键 → `App.id`，删除时 CASCADE；索引 `AppApiKey_app_idx` |
+| `releaseId` | TEXT | 固定绑定的发布版本；发布新版本不会改动它 | 非空；外键 → `WorkflowRelease.id` |
+| `name` | TEXT | 密钥名称，例如“业务系统” | 非空 |
+| `tokenHash` | TEXT | 密钥的 SHA-256 摘要，鉴权时只比对它 | 非空；唯一索引 `AppApiKey_tokenHash_key` |
+| `prefix` | TEXT | 密钥开头的 12 个字符，列表里用来辨认是哪一把 | 非空 |
+| `createdById` | TEXT | 签发人。签发人失去管理员身份后，这把密钥随之失效 | 非空；外键 → `User.id` |
+| `rateLimitPerMinute` | INTEGER | 每分钟最多创建多少个运行 | 非空；1 到 60 |
+| `windowStart` | TIMESTAMP(3) | 当前计数窗口的起始分钟 | 可空 |
+| `windowCount` | INTEGER | 当前窗口内已创建的运行数 | 非空；默认 0 |
+| `lastUsedAt` | TIMESTAMP(3) | 最近一次成功创建运行的时间 | 可空 |
+| `expiresAt` | TIMESTAMP(3) | 过期时间 | 非空 |
+| `revokedAt` | TIMESTAMP(3) | 撤销时间；为 NULL 表示没有撤销 | 可空 |
+| `createdAt` | TIMESTAMP(3) | 签发时间 | 非空；默认 NOW() |
+
+### 已有表的结构变更
+
+| 表 | 列 | 变更 | 说明 |
+| --- | --- | --- | --- |
+| `App` | `publishedReleaseId` | 新增列，TEXT，可空 | 当前发布版本的 ID；停止发布时改回 NULL。外键 → `WorkflowRelease.id` |
+| `WorkflowRun` | `releaseId` | 新增列，TEXT，可空 | 这次运行使用的发布版本；草稿测试运行为 NULL。外键 → `WorkflowRelease.id` |
+| `WorkflowRun` | `apiKeyId` | 新增列，TEXT，可空 | 业务系统通过哪把密钥创建的运行；其他来源为 NULL。外键 → `AppApiKey.id` |
+| `WorkflowRun` | `source` | 新增列，TEXT，非空 | 运行来源：`draft` 草稿测试、`published` 成员使用页、`api` 业务接口。默认 `draft`，CHECK 约束只允许这三个值；旧记录自动按草稿测试处理 |
+| `AppApiKey` | `encryptedToken` | 新增列，TEXT，可空 | 密钥本身的加密副本，供管理员“查看密钥”。2026-12-09 由迁移 `AppKeyReveal1797100000000` 追加 |
+
+`WorkflowRun` 加列后多了索引 `WorkflowRun_published_user_idx`（appId、createdById、source、createdAt），用于“某人在某个应用里、某种来源的运行历史”这类查询。`revision` 的含义没变，仍是来源草稿的修订号；要区分“草稿还是已发布”看 `source`，要知道“哪一版”看 `releaseId`。
+
+### 这一期新出现的词
+
+| 词 | 含义 | 在本项目里 |
+| --- | --- | --- |
+| 数据库触发器 | 某张表发生指定操作时，由数据库自动执行的一段程序。不经过应用代码，直接写 SQL 也会触发。 | 对 `WorkflowRelease` 执行 UPDATE 就报错 |
+| 摘要与加密副本 | 摘要不可逆，只能用来比对；加密副本可以用主密钥还原。 | 鉴权比对 `tokenHash`，查看密钥解密 `encryptedToken` |
+| 固定窗口限流 | 把时间切成整分钟，每一分钟单独计数。进入下一分钟计数从 0 重新开始，所以分钟交界处可能出现短时间内的翻倍。 | `windowStart` 与 `windowCount` |
+| 锁顺序 | 一个操作要锁多行时，所有代码按同一顺序加锁，两个事务才不会互相等待。 | 先锁 `App` 行，再锁 `AppApiKey` 行 |
+
+### 实现细节：发布、签发、调用各写了什么
+
+| 步骤 | 代码 | 对表做了什么 |
+| --- | --- | --- |
+| 发布 | `PublicationsService.publish` | 事务里锁住 `App` 行，读取草稿并核对修订号；把草稿定义复制成一行 `WorkflowRelease`，version 取该应用现有最大值加 1；把 `App.publishedReleaseId` 指向它 |
+| 停止发布 | `unpublish` | 只把 `App.publishedReleaseId` 改成 NULL。`WorkflowRelease` 行不删除，已签发的密钥记录也保留 |
+| 签发密钥 | `createKey` | 生成 `zlk_` 开头的随机密钥，在同一行里写入 `tokenHash`（鉴权用）、`prefix`（辨认用）和 `encryptedToken`（查看用）。密钥明文只在签发响应和管理员“查看密钥”时返回 |
+| 业务调用 | `authenticate`、`invoke` | 对请求头里的密钥算摘要，查 `AppApiKey`；确认未撤销、未过期、签发人仍是管理员。然后锁 `App` 行、再锁密钥行，用数据库时间算出当前分钟，`windowCount` 没超限才插入一行 `WorkflowRun`（source 为 api），并把计数加 1 |
+| 查询结果 | `invocation` | 只查 `apiKeyId` 等于当前密钥的运行，看不到别人用别的密钥创建的运行 |
+| 查看密钥 | `revealKey` | 仅 owner、admin 可用，解密 `encryptedToken` 后返回。2026-12-09 之前签发的密钥没有这一列，返回 409 KEY_NOT_RECOVERABLE |
+
+发布是“复制一份存起来”，所以之后修改草稿不影响已发布的版本，已经签发的密钥也因为 `releaseId` 固定而继续运行旧版本。
 
 归档阻止新的发布和调用；恢复后保留当前发布指针和历史。停止发布会阻止成员/API 新调用，API 结果查询也停止；已经接受的 Worker 任务继续执行，不自动取消。无硬删除入口；迁移回滚需先备份并人工处理版本历史。
 
@@ -35,7 +118,7 @@
 
 ## 接口与 Apifox
 
-第五期新增 **12 个接口**，全量 **39 个**。`W=/api/v1/workspaces/{workspaceId}/apps/{appId}`。前四期端点不重复计为新增。二期 App 响应追加 publishedReleaseId，三期 Run 响应追加 releaseId/apiKeyId/source；如需刷新旧端点的响应 Schema，可重新导入 phase-02/phase-03 或全量文件。可导入 `/openapi/phase-05.json`，全量 `/openapi/all.json`。生成来源是 Controller、DTO/Zod 与 scripts/api-catalog.mjs，运行 `pnpm docs:generate`。
+第五期原有 12 个接口，2026-12-09 新增管理员查看密钥接口后共 **13 个**；全量以生成目录为准。`W=/api/v1/workspaces/{workspaceId}/apps/{appId}`。前四期端点不重复计为新增。二期 App 响应追加 publishedReleaseId，三期 Run 响应追加 releaseId/apiKeyId/source；如需刷新旧端点的响应 Schema，可重新导入 phase-02/phase-03 或全量文件。可导入 `/openapi/phase-05.json`，全量 `/openapi/all.json`。生成来源是 Controller、DTO/Zod 与 scripts/api-catalog.mjs，运行 `pnpm docs:generate`。
 
 | 方法 | 路径 | 输入和结果 |
 |---|---|---|
@@ -47,7 +130,8 @@
 | GET | W/published/runs | 本人最近 20 条成员应用运行 |
 | GET | W/published/runs/{runId} | 本人运行状态、输入、输出、错误、时间；不返回流程定义 |
 | GET | W/api-keys | 管理员最近 100 条密钥摘要 |
-| POST | W/api-keys | `{name,releaseId,expiresInDays?,rateLimitPerMinute?}` → 201，原值 apiKey 只出现一次 |
+| POST | W/api-keys/{keyId}/reveal | 管理员查看新密钥；200 返回 apiKey；旧哈希密钥409 |
+| POST | W/api-keys | `{name,releaseId,expiresInDays?,rateLimitPerMinute?}` → 201，返回 apiKey；新密钥支持管理员再次查看 |
 | DELETE | W/api-keys/{keyId} | 撤销，204 |
 | POST | /api/v1/invoke/apps/{appId}/runs | 应用 Key；`{inputs}` → 202 任务，不接受 releaseId、模型或流程覆盖 |
 | GET | /api/v1/invoke/apps/{appId}/runs/{runId} | 应用 Key；仅查询此密钥创建的任务 |
@@ -70,13 +154,13 @@ curl http://127.0.0.1:4301/api/v1/invoke/apps/APP_ID/runs/RUN_ID \
 
 ## 前端与权限
 
-工作台卡片和编辑器新增“发布与 API”入口。管理页分“发布版本”和“API Key 与调用”标签：显示服务端已保存修订号，发布与停止均需页面确认；新密钥直接显示完整明文并自动换行，可复制或隐藏，刷新无法找回。不会写入 localStorage、文档或日志。第五期接口统一 Cache-Control: no-store，避免缓存密钥或个人结果。
+工作台卡片和编辑器新增“发布与 API”入口。管理页分“发布版本”和“API Key 与调用”标签：显示服务端已保存修订号，发布与停止均需页面确认；新密钥直接显示完整明文并自动换行，可复制或隐藏，刷新后可通过管理员“查看密钥”重新获取。不会写入 localStorage、文档或日志。第五期接口统一 Cache-Control: no-store，避免缓存密钥或个人结果。
 
 成员使用页按 Start 字段生成文本/数字/布尔表单，保留 false 和 0，跳过未填选填值，服务端重复校验。提交后每秒查询所选运行，终态停止轮询；切换、卸载时取消旧请求，避免旧响应覆盖新选择。失败不自动重提 POST；版本变化保留输入，明确提示先保存输入再重新加载。窄屏单列，桌面输入/结果双列。
 
 owner/admin 可发布、停止、管理密钥；editor/viewer 可读版本、使用成员页。非成员资源隐藏为 404。成员使用端点仅能读自己的历史；原三期管理端点 owner/admin/editor 可排查运行，viewer 对其他人的成员/API 运行返回 404，原草稿只读行为保留。
 
-应用密钥由 32 个随机字节生成，数据库仅存 SHA-256 摘要与识别前缀。默认有效期 90 天，可选 1–365 天；默认每分钟创建 20 个任务，可选 1–60。固定 UTC 分钟窗口使用数据库时间和行锁，多个 API 进程共享计数，只有成功创建任务才计数，边界分钟可出现突发。此限额不是供应商 Token/费用预算。密钥撤销、过期或签发者失去 owner/admin 身份后拒绝新请求；无法读取其他密钥的运行。
+应用密钥由 32 个随机字节生成，数据库保存 SHA-256 摘要与识别前缀，新密钥另存加密副本 encryptedToken（select:false），仅管理员查看接口解密。默认有效期 90 天，可选 1–365 天；默认每分钟创建 20 个任务，可选 1–60。固定 UTC 分钟窗口使用数据库时间和行锁，多个 API 进程共享计数，只有成功创建任务才计数，边界分钟可出现突发。此限额不是供应商 Token/费用预算。密钥撤销、过期或签发者失去 owner/admin 身份后拒绝新请求；无法读取其他密钥的运行。
 
 ## 启动与操作
 
@@ -125,3 +209,29 @@ POST invoke/apps/{appId}/runs 返回 202 queued，运行 ID d523701f-139e-4cad-a
 发布页“API Key 与调用 → 业务调用方式”增加终端命令区域：macOS zsh 隐藏输入已保存的 Key、单行创建命令、填写 data.id 后生成的查询命令，每条支持复制反馈。不把完整密钥嵌入命令示例，不自动执行。query 示例需与发布版 Start 字段匹配。
 
 打开管理页不产生 Key；保存生成草稿修订号 rN，发布生成快照 vN，点击签发才生成随机 Key。一份版本可签发多把密钥，一把密钥可重复创建多次运行，每次运行产生新的 runId。修改输入、流程版本或模型生成波动可能影响内容；更换同版本 Key 本身不改变流程。旧 Key 固定旧发布版，新发布不自动迁移旧 Key。编辑器运行下拉列表增加来源标签，区分草稿调试、成员使用和 API 调用。
+
+## 用户页面发布 v2 演示（2026-12-08）
+
+通过用户当前 Chrome 页面操作第二期验收示例，保留 Start→LLM→End 和 DeepSeek 模型，只将系统提示词调整为“自然、简洁的美式英语，保留原意，只输出译文，不解释，不添加额外内容”。页面观察到未保存→自动保存完成；发布管理页显示草稿 r57、当前 v1（来源 r56）。点击发布 r57 并确认后，页面出现“发布成功”Toast，当前 v2 / 来源 r57，旧 v1 / 来源 r56 保留。v2 ID 11b62f10-91b4-4254-a89c-f76ef51c7fa8。此次没有添加节点、签发/撤销 Key，也没有发起模型运行。浏览器停留在发布版本列表。
+
+## 2026-12-09：应用 API Key 再次查看
+
+“发布与 API → API Key 与调用”的密钥卡片新增“查看密钥”，查看后可复制或隐藏。一个应用仍可签发多把 Key，各自绑定发布版本、有效期和限额。新密钥在 AppApiKey.encryptedToken 保存 AES-256-GCM 密文，使用现有 MODEL_ENCRYPTION_KEY，认证仍只比对 tokenHash；列表不返回明文、密文或散列。不要更换或丢失加密主密钥。
+
+新增 `POST /api/v1/workspaces/{workspaceId}/apps/{appId}/api-keys/{keyId}/reveal`：登录 JWT 且 owner/admin；200 返回 `{data:{apiKey},requestId}`，Cache-Control: no-store。旧记录仅有哈希时返回409 KEY_NOT_RECOVERABLE，不自动替换或撤销旧 Key；已过期或撤销返回409 KEY_INACTIVE；解密失败503。跨空间404，普通成员403。前端不保存到 localStorage。
+
+先执行 `pnpm db:migrate` 增加可空 encryptedToken 列，再由使用者重启 API 加载代码；不重置数据、不自动启动或停止服务。历史 Key 继续正常鉴权，但无法恢复原值，需要重新签发并手动更新业务系统。
+
+本次验证（2026-12-09）：`pnpm typecheck` 全仓 11 个任务通过；`pnpm test:publications` 隔离数据库集成通过，新增管理员再次查看、viewer/editor 拒绝、跨空间404、应用 Key 不接受、列表不泄漏原值、密文非明文、旧记录409、撤销/过期409；`pnpm test:openapi` 5项通过，当前共47个端点，第五期13个。未执行用户数据库迁移，未重启用户服务，未进行本次浏览器交互验收。
+
+## 2026-12-09：清理运行与应用密钥
+
+经使用者确认，先将当前数据库 schema 全部表的数据导出为本机 `.local/backups/2026-12-09T14-32-41-065Z/database-data.json.gz`，解压读取并核对各表记录数后，在同一数据库事务内清空 WorkflowRunEvent（195条）、WorkflowNodeRun（57条）、WorkflowRun（19条）、AppApiKey（10条）。清理后四表均为0，其余表记录数未变化。未启动或停止服务。
+
+备份为 gzip 压缩 JSON 数据快照，含各表记录、数量和格式说明，不是 pg_dump，不包含表结构、外部向量库或上传文件。恢复须使用匹配的迁移结构并按外键依赖处理，由维护者执行；校验值和本次清理摘要位于备份同目录。备份目录权限700，文件600，已由 `.local/` 规则排除 Git。不要把备份上传或提交到仓库，需保留原本机加密主密钥以恢复使用加密凭据。旧应用 API Key 已删除，后续调用需重新签发；发布版本不需要重新创建。
+
+### 同日补充：清空发布版本
+
+使用者随后要求从头发布。另行备份当前全部表的数据至 `.local/backups/2026-12-09T14-36-38-542Z/database-data.json.gz`，校验后在事务内将 App.publishedReleaseId 置空，删除 WorkflowRelease 的3条记录。10份应用及10份工作流草稿保留，运行和密钥表仍为空；未启停服务。下次发布按现有版本分配规则从v1开始，草稿修订号保持不变。此快照位于运行及密钥清理之后；需要恢复清理前运行和密钥时应使用上一份备份。
+
+学习材料：两次清理实际执行的 DELETE、解除发布引用的 UPDATE、锁表、事务、备份查询及外键顺序，见仓库根目录 `TypeORM学习笔记.md` 第八节。本次仅整理文档，没有再次执行数据库清理。

@@ -1,3 +1,4 @@
+import { OllamaChatGateway } from './ollama-chat'
 import { ProxyAgent } from 'undici'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { ModelConnection, type DataSource } from '@zhiliu/database'
@@ -109,9 +110,87 @@ export function workspaceGateway(
 ): ModelGateway {
   return {
     async generate(request) {
+      if (
+        !request.connectionId &&
+        s.OLLAMA_CHAT_MODELS.split(',')
+          .map((x) => x.trim())
+          .includes(request.model)
+      )
+        return new OllamaChatGateway(s).generate(request)
       return request.connectionId
         ? (await connectionGateway(db, workspaceId, request.connectionId, s)).generate(request)
         : legacy.generate(request)
     },
   }
 }
+
+// Embedding configuration belongs to the knowledge base; never persist credentials in snapshots.
+export async function embedTexts(
+  db: DataSource,
+  workspaceId: string,
+  connectionId: string,
+  model: string,
+  texts: string[],
+  dimensions: number,
+  s: Settings,
+  signal?: AbortSignal,
+) {
+  const row = await db
+    .getRepository(ModelConnection)
+    .createQueryBuilder('c')
+    .addSelect('c.encryptedKey')
+    .where('c.id=:connectionId AND c.workspaceId=:workspaceId', { connectionId, workspaceId })
+    .getOne()
+  if (!row?.enabled) throw new ExecutionError('EMBEDDING_CONNECTION_UNAVAILABLE')
+  assertEndpoint(row.baseUrl, s.MODEL_ALLOWED_HOSTS)
+  const agent = s.MODEL_PROXY_URL ? new ProxyAgent(s.MODEL_PROXY_URL) : undefined
+  try {
+    const result = await fetch(new URL('embeddings', row.baseUrl.replace(/\/?$/, '/')), {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.any([AbortSignal.timeout(60000), ...(signal ? [signal] : [])]),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization:
+          'Bearer ' +
+          decryptKey(row.encryptedKey, s.MODEL_ENCRYPTION_KEY, workspaceId + ':' + connectionId),
+      },
+      body: JSON.stringify({ model, input: texts, encoding_format: 'float' }),
+      ...(agent ? { dispatcher: agent } : {}),
+    } as RequestInit)
+    if (!result.ok) {
+      if (result.status === 429) {
+        const detail = (await result.json().catch(() => null)) as {
+          error?: { type?: string; code?: string }
+        } | null
+        const quota =
+          detail?.error?.type === 'insufficient_quota' ||
+          ['insufficient_quota', 'credit_balance_exhausted'].includes(detail?.error?.code ?? '')
+        throw new ExecutionError(quota ? 'EMBEDDING_QUOTA_EXCEEDED' : 'EMBEDDING_RATE_LIMITED')
+      }
+      throw new ExecutionError('EMBEDDING_PROVIDER_' + result.status)
+    }
+    const body = (await result.json()) as { data?: { index: number; embedding: number[] }[] }
+    const vectors = body.data?.sort((a, b) => a.index - b.index)
+    if (
+      !vectors ||
+      vectors.length !== texts.length ||
+      vectors.some(
+        (v, i) =>
+          v.index !== i ||
+          !Array.isArray(v.embedding) ||
+          v.embedding.length !== dimensions ||
+          v.embedding.some((n) => !Number.isFinite(n)) ||
+          !v.embedding.some((n) => n !== 0),
+      )
+    )
+      throw new ExecutionError('INVALID_EMBEDDING_DIMENSIONS')
+    return vectors.map((v) => v.embedding)
+  } finally {
+    await agent?.destroy().catch(() => {})
+  }
+}
+
+export { embedOllama } from './ollama'
+
+export { OllamaChatGateway, localChatModels } from './ollama-chat'

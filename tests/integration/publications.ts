@@ -19,6 +19,7 @@ async function main() {
   await admin.query(`CREATE SCHEMA "${schema}"`)
   url.searchParams.set('options', '-csearch_path=' + schema)
   process.env.DATABASE_URL = url.toString()
+  process.env.MODEL_ENCRYPTION_KEY ||= 'ab'.repeat(32)
   process.env.MODEL_API_KEY ||= 'fixture-only'
   process.env.MODEL_IDS = 'deepseek-flash'
   const db = createDatabase()
@@ -187,6 +188,30 @@ async function main() {
     assert.equal(keyResult.status, 201)
     const key = keyResult.data.data
     assert.ok(key.apiKey.startsWith('zlk_'))
+    const revealPath = root + '/api-keys/' + key.id + '/reveal'
+    const revealed = await call(revealPath, owner.token, 'POST')
+    assert.equal(revealed.status, 200)
+    assert.equal(revealed.data.data.apiKey, key.apiKey)
+    assert.equal(revealed.headers.get('cache-control'), 'no-store')
+    assert.equal((await call(revealPath, viewer.token, 'POST')).status, 403)
+    assert.equal((await call(revealPath, editor.token, 'POST')).status, 403)
+    assert.equal((await call(revealPath, other.token, 'POST')).status, 404)
+    assert.equal((await call(revealPath, key.apiKey, 'POST')).status, 401)
+    const encrypted = await db
+      .getRepository(AppApiKey)
+      .createQueryBuilder('k')
+      .addSelect('k.encryptedToken')
+      .where('k.id=:id', { id: key.id })
+      .getOneOrFail()
+    assert.ok(encrypted.encryptedToken?.startsWith('v1.'))
+    assert.ok(!encrypted.encryptedToken?.includes(key.apiKey))
+    await db.getRepository(AppApiKey).update(key.id, { encryptedToken: null })
+    assert.equal(
+      (await call(revealPath, owner.token, 'POST')).data.error.code,
+      'KEY_NOT_RECOVERABLE',
+    )
+    await db.getRepository(AppApiKey).update(key.id, { encryptedToken: encrypted.encryptedToken })
+
     const storage = await db
       .getRepository(AppApiKey)
       .createQueryBuilder('k')
@@ -234,12 +259,14 @@ async function main() {
     ).data.data
     assert.equal((await call(invoke + '/' + apiRun.id, key2.apiKey)).status, 404)
     await db.getRepository(AppApiKey).update({ id: key2.id }, { expiresAt: new Date(0) })
+    assert.equal((await call(root + '/api-keys/' + key2.id + '/reveal', owner.token, 'POST')).data.error.code, 'KEY_INACTIVE')
     assert.equal(
       (await call(invoke, key2.apiKey, 'POST', { inputs: { query: 'expired' } })).status,
       401,
     )
     assert.equal((await call(root + '/api-keys/' + key.id, other.token, 'DELETE')).status, 404)
     assert.equal((await call(root + '/api-keys/' + key.id, owner.token, 'DELETE')).status, 204)
+    assert.equal((await call(revealPath, owner.token, 'POST')).data.error.code, 'KEY_INACTIVE')
     assert.equal((await call(invoke + '/' + apiRun.id, key.apiKey)).status, 401)
     const emergency = (
       await call(root + '/api-keys', owner.token, 'POST', {

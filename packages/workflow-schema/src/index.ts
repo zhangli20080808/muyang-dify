@@ -1,102 +1,216 @@
 import { z } from 'zod'
 const id = z.string().min(1).max(100)
 const text = z.string().max(20000)
-export const valueType = z.enum(['text', 'number', 'boolean'])
-export const referenceSchema = z.object({ nodeId: id, field: id }).strict()
+export const valueType = z
+  .enum(['text', 'number', 'boolean'])
+  .describe('变量类型，text 表示文本，number 表示数字，boolean 表示布尔值')
+export const referenceSchema = z
+  .object({
+    nodeId: id.describe('上游节点标识，引用来源节点的唯一标识，1–100 字符'),
+    field: id.describe('上游输出字段，引用来源节点声明的输出名称，1–100 字符'),
+  })
+  .strict()
+  .describe('上游变量引用，通过节点标识和字段名称定位变量')
 export type Reference = z.infer<typeof referenceSchema>
 export const inputSchema = z
-  .object({ name: z.string().max(100), type: valueType, required: z.boolean() })
+  .object({
+    name: z
+      .string()
+      .max(100)
+      .describe(
+        '输入变量名称，最多 100 字符；图校验要求名称唯一且为字母、数字或下划线，不能以数字开头',
+      ),
+    type: valueType,
+    required: z.boolean().describe('是否必填，true 表示运行时必须提供此输入变量'),
+  })
   .strict()
+  .describe('开始节点输入声明，指定变量名称、类型和是否必填')
 export const outputSchema = z
-  .object({ name: z.string().max(100), type: valueType, ref: referenceSchema.nullable() })
+  .object({
+    name: z
+      .string()
+      .max(100)
+      .describe('输出变量名称，最多 100 字符；图校验要求同节点内名称唯一且符合变量命名规则'),
+    type: valueType,
+    ref: referenceSchema
+      .nullable()
+      .describe('输出变量引用，引用上游节点输出；保存时可为 null，运行前图校验要求配置有效引用'),
+  })
   .strict()
+  .describe('结束节点输出声明，指定输出名称、类型与上游变量引用')
 const common = {
-  id,
-  label: z.string().max(100),
-  position: z.object({ x: z.number().finite(), y: z.number().finite() }).strict(),
+  id: id.describe('节点标识，1–100 字符，在同一工作流的节点列表内唯一'),
+  label: z.string().max(100).describe('节点显示名称，画布中展示的标题，最多 100 字符'),
+  position: z
+    .object({
+      x: z.number().finite().describe('画布横坐标，单位为画布坐标单位，必须为有限数字，允许负数'),
+      y: z.number().finite().describe('画布纵坐标，单位为画布坐标单位，必须为有限数字，允许负数'),
+    })
+    .strict()
+    .describe('节点位置，节点在画布坐标系中的横纵坐标'),
 }
-export const nodeSchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      ...common,
-      kind: z.literal('start'),
-      config: z.object({ inputs: z.array(inputSchema).max(100) }).strict(),
-    })
-    .strict(),
-  z
-    .object({
-      ...common,
-      kind: z.literal('llm'),
-      config: z
-        .object({
-          model: text,
-          systemPrompt: text,
-          userPrompt: text,
-          temperature: z.number().min(0).max(2),
-        })
-        .strict(),
-    })
-    .strict(),
-  z
-    .object({
-      ...common,
-      kind: z.literal('http'),
-      config: z
-        .object({
-          url: text,
-          method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
-          headers: z.record(z.string().max(4000)),
-          body: text,
-        })
-        .strict(),
-    })
-    .strict(),
-  z
-    .object({
-      ...common,
-      kind: z.literal('condition'),
-      config: z
-        .object({
-          ref: referenceSchema.nullable(),
-          operator: z.enum(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains']),
-          value: z.union([z.string().max(4000), z.number().finite(), z.boolean()]),
-        })
-        .strict(),
-    })
-    .strict(),
-  z
-    .object({
-      ...common,
-      kind: z.literal('knowledge'),
-      config: z
-        .object({ knowledgeBaseId: text, query: text, topK: z.number().int().min(1).max(100) })
-        .strict(),
-    })
-    .strict(),
-  z
-    .object({
-      ...common,
-      kind: z.literal('end'),
-      config: z.object({ outputs: z.array(outputSchema).max(100) }).strict(),
-    })
-    .strict(),
-])
+export const nodeSchema = z
+  .discriminatedUnion('kind', [
+    z
+      .object({
+        ...common,
+        kind: z.literal('start').describe('开始节点类型，固定为 start'),
+        config: z
+          .object({
+            inputs: z
+              .array(inputSchema)
+              .max(100)
+              .describe('开始节点输入声明列表，最多 100 项；每项指定名称、类型和是否必填'),
+          })
+          .strict()
+          .describe('开始节点配置，声明工作流运行需要的输入变量'),
+      })
+      .strict(),
+    z
+      .object({
+        ...common,
+        kind: z.literal('llm').describe('大模型节点类型，固定为 llm'),
+        config: z
+          .object({
+            connectionId: z.string().uuid().optional().describe('工作空间模型连接 ID；省略时使用旧服务端配置'),
+            model: text.describe(
+              '模型标识，最多 20000 字符；运行时必须匹配服务端配置的可用模型，保存时允许暂未配置',
+            ),
+            systemPrompt: text.describe(
+              '系统提示词，最多 20000 字符，可为空；支持引用上游变量的模板',
+            ),
+            userPrompt: text.describe(
+              '用户提示词，最多 20000 字符；保存时可为空，运行前完整性校验要求非空并验证上游变量引用',
+            ),
+            temperature: z
+              .number()
+              .min(0)
+              .max(2)
+              .describe('采样温度，0–2 之间的数值，控制模型生成的随机性'),
+          })
+          .strict()
+          .describe('大模型节点配置，指定模型、提示词和采样温度'),
+      })
+      .strict(),
+    z
+      .object({
+        ...common,
+        kind: z.literal('http').describe('请求节点类型，固定为 http；当前执行引擎尚未支持此节点'),
+        config: z
+          .object({
+            url: text.describe(
+              '请求地址，最多 20000 字符；图校验要求以 http 或 https 开头，支持变量模板',
+            ),
+            method: z
+              .enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+              .describe('请求方法，只能为 GET、POST、PUT、PATCH 或 DELETE'),
+            headers: z
+              .record(z.string().max(4000).describe('请求头取值，最多 4000 字符，允许引用上游变量'))
+              .describe('请求头映射，键为请求头名称，值为文本，允许空映射'),
+            body: text.describe('请求体模板，最多 20000 字符，可为空，支持引用上游变量'),
+          })
+          .strict()
+          .describe('请求节点配置，指定目标地址、方法、请求头和请求体'),
+      })
+      .strict(),
+    z
+      .object({
+        ...common,
+        kind: z.literal('condition').describe('条件节点类型，固定为 condition'),
+        config: z
+          .object({
+            ref: referenceSchema
+              .nullable()
+              .describe('比较变量引用，保存时可为 null；图校验要求选择有效的上游变量'),
+            operator: z
+              .enum(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains'])
+              .describe(
+                '比较运算符，eq 等于，ne 不等于，gt 大于，gte 大于等于，lt 小于，lte 小于等于，contains 包含',
+              ),
+            value: z
+              .union([
+                z.string().max(4000).describe('文本比较值，最多 4000 字符'),
+                z.number().finite().describe('数字比较值，必须为有限数字'),
+                z.boolean().describe('布尔比较值，只能为 true 或 false'),
+              ])
+              .describe(
+                '比较值，只能是最多 4000 字符的文本、有限数字或布尔值；图校验要求与引用变量类型一致',
+              ),
+          })
+          .strict()
+          .describe('条件节点配置，按上游变量和比较值决定 true 或 false 分支'),
+      })
+      .strict(),
+    z
+      .object({
+        ...common,
+        kind: z
+          .literal('knowledge')
+          .describe('检索节点类型，固定为 knowledge'),
+        config: z
+          .object({
+            knowledgeBaseId: text.describe(
+              '知识库标识，最多 20000 字符；图校验要求非空，资源可用性另行验证',
+            ),
+            query: text.describe('检索内容，最多 20000 字符，支持上游变量模板；图校验要求非空'),
+            topK: z
+              .number()
+              .int()
+              .min(1)
+              .max(100)
+              .describe('召回数量，1–100 之间的整数，表示最多返回的检索结果条数'),
+          })
+          .strict()
+          .describe('检索节点配置，指定知识库、检索内容和召回数量'),
+      })
+      .strict(),
+    z
+      .object({
+        ...common,
+        kind: z.literal('end').describe('结束节点类型，固定为 end'),
+        config: z
+          .object({
+            outputs: z
+              .array(outputSchema)
+              .max(100)
+              .describe('结束节点输出列表，最多 100 项；图校验至少需要一项有效输出'),
+          })
+          .strict()
+          .describe('结束节点配置，将上游变量映射为流程最终输出'),
+      })
+      .strict(),
+  ])
+  .describe('流程节点，根据 kind 选择一种节点结构，类型不可混用')
 export const definitionSchema = z
   .object({
-    nodes: z.array(nodeSchema).max(200),
+    nodes: z
+      .array(nodeSchema)
+      .max(200)
+      .describe(
+        '流程节点列表，最多 200 项；图校验要求恰好一个开始节点和一个结束节点，节点标识不可重复',
+      ),
     edges: z
       .array(
         z
           .object({
-            id,
-            source: id,
-            target: id,
-            sourceHandle: z.string().max(100),
-            targetHandle: z.literal('in'),
+            id: id.describe('连线标识，1–100 字符，在同一工作流的连线列表内唯一'),
+            source: id.describe(
+              '源节点标识，连线起点对应的节点标识，1–100 字符，必须引用已声明节点',
+            ),
+            target: id.describe(
+              '目标节点标识，连线终点对应的节点标识，1–100 字符，必须引用已声明节点',
+            ),
+            sourceHandle: z
+              .string()
+              .max(100)
+              .describe('源端口标识，最多 100 字符；普通节点使用 out，条件节点使用 true 或 false'),
+            targetHandle: z.literal('in').describe('目标端口标识，固定为 in'),
           })
-          .strict(),
+          .strict()
+          .describe('流程连线，指定源节点、目标节点和连接端口'),
       )
-      .max(1000),
+      .max(1000)
+      .describe('流程连线列表，最多 1000 项；标识不可重复，完整图约束由服务端图校验执行'),
   })
   .strict()
   .superRefine((d, ctx) => {
@@ -197,7 +311,7 @@ export function declaredOutputs(node: WorkflowNode): { name: string; type: strin
     case 'condition':
       return [{ name: 'result', type: 'boolean' }]
     case 'knowledge':
-      return [{ name: 'content', type: 'text' }]
+      return [{ name: 'content', type: 'text' }, { name: 'sources', type: 'text' }, { name: 'count', type: 'number' }]
     case 'end':
       return []
   }
@@ -340,7 +454,7 @@ export function validateDefinition(d: Definition): { valid: boolean; issues: Iss
         issues.push({
           level: 'info',
           code: 'RESOURCE_UNVERIFIED',
-          message: '知识库资源尚未接入，未验证实际可用性',
+          message: '知识库权限和可用性在发布与执行时检查',
           ...extra,
         })
         break
