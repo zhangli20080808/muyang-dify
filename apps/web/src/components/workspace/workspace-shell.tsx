@@ -38,7 +38,11 @@ export function WorkspaceShell({
     { key: 'knowledge', href: `/w/${workspaceId}/knowledge`, icon: Library, label: '知识库' },
     { key: 'apps', href: '/', icon: LayoutGrid, label: '应用工作台' },
     { key: 'development', href: '/development', icon: BookOpen, label: '开发记录' },
-  ].filter((item) => workspaceId || item.key === 'apps' || item.key === 'development')
+    { key: 'learn', href: '/learn', icon: BookOpen, label: 'AI 学习 Demo' },
+  ].filter(
+    (item) =>
+      workspaceId || item.key === 'apps' || item.key === 'development' || item.key === 'learn',
+  )
   const navigation = (
     <>
       <Brand />
