@@ -4,6 +4,20 @@
 
 新人可从[登录全链路样板](../apps/api/src/auth/README.md#架构设计)入手，网页入口为 `/development#auth-login`。
 
+## 系统架构图
+
+```mermaid
+flowchart LR
+  Browser[浏览器] --> Web[Web 页面和 API 代理]
+  Web --> API[NestJS API]
+  API --> PG[(PostgreSQL)]
+  Worker[Worker] --> PG
+  Worker --> Qdrant[(Qdrant)]
+  Worker --> Models[嵌入和生成模型]
+```
+
+API 将业务与任务状态写入 PostgreSQL，Worker 读取任务并执行工作流或文档入库。文档原文和切片正文存 PostgreSQL，Qdrant 存向量索引。开发文档网页的架构栏目展示对应的主题自适应图。
+
 ## 当前已实现结构
 
 API 使用 NestJS feature modules：auth、workspaces、health、apps、workflows、runs、models、publications、knowledge；公共层提供异常过滤器、请求中间件、Zod Pipe 和配置/数据库依赖注入。Passport LocalStrategy 验证邮箱密码，JwtStrategy 验证 Bearer JWT，认证结果放在 req.user。JWT 新令牌有效期为 365 天（31536000 秒）；Session 表保存令牌摘要与失效时间，保证注销即时撤销。前端在当前标签页 sessionStorage 保存令牌，不使用 Cookie/CSRF。详细接口见 [API 设计](api-design.md)。
@@ -122,7 +136,6 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 
 2026-12-07：二期登录失效恢复、双编辑器冲突、JSON 保全、确认加载远端和保存传输中断重试已在浏览器完成。加载远端改为页面确认弹窗。临时验收代理见 tests/manual/transport-proxy.mjs（fail / recover / quit），不启停主服务；详见二期阶段记录。可进入三期设计，尚未调用真实模型。
 
-
 ## 第三期执行链路（2026-12-07）
 
 已增加独立执行引擎、WorkflowRun/WorkflowNodeRun/WorkflowRunEvent 三表、运行 API、Worker 队列和编辑器测试运行面板。支持开始/大模型/条件/结束节点、不可变快照、SSE 文本与节点事件、取消、历史记录和 Token 用量。HTTP、Knowledge 执行及发布尚未接入。
@@ -131,18 +144,15 @@ PostgreSQL 为权限与有效版本的事实来源。检索必须附加工作空
 
 详细协议、字段、接口和已通过/未验收项见 docs/phases/03-workflow-execution.md，网页 /development/phase-3。2026-12-07 已验证真实 DeepSeek 浏览器运行及刷新后历史恢复；真实供应商取消、超时和运行中重启仍待验收。
 
-
 ## 前端界面层（2026-12-07）
 
 apps/web 使用 Tailwind CSS v4 + shadcn/ui Radix 组件，基础组件位于 src/components/ui，当前只有一个前端消费者，不额外拆共享 UI 包。业务页面组合基础组件，XYFlow 仍负责画布；执行、自动保存队列及协议独立于展示组件。桌面编辑器 Tabs 保持运行面板挂载，移动端通过 Sheet 访问配置。此轮沿用现有 API 和数据库契约。
 
 2026-12-10 补充：工作台与知识库页面共用 `components/workspace` 的外壳（侧栏、顶栏、移动端抽屉），「构建」分组依次为模型服务、知识库、应用工作台、开发记录。登录令牌按标签页保存：页面请求遇到 401 时跳转登录并携带 `/?next=站内 /w/ 路径`，登录后回到原页；`next` 只接受站内路径，站内入口不再用新标签页打开。知识库页面按 `components/knowledge` 的 `list/`、`detail/` 组织，说明见[知识库页面模块](../apps/web/src/components/knowledge/README.md)。
 
-
 ## 前端主题状态（2026-12-07）
 
 根布局的 next-themes Provider 管理浅色、深色、系统三种设备偏好。切换入口是共享 ThemeToggle；基础组件与业务样式使用统一语义变量。画布读取实际解析主题，不将主题写入 Definition、运行快照或用户会话；此轮不新增接口及数据库字段。
-
 
 ## 模型连接与执行适配（2026-12-07）
 
@@ -154,7 +164,7 @@ apps/web 使用 Tailwind CSS v4 + shadcn/ui Radix 组件，基础组件位于 sr
 
 升级先运行 `pnpm install --frozen-lockfile`、`pnpm db:migrate`，再由使用者重启 API 与 Worker 加载新代码；不要重置或重新 seed 数据库。迁移 Responses1796700000000 只为 ModelConnection 增加协议字段。日常修改连接不需重启。
 
-若浏览器/系统代理能访问 OpenAI，但 Node 直连超时，可在服务端 .env 设置可选 `MODEL_PROXY_URL=http://127.0.0.1:7890`（端口按部署环境修改），然后重启 API 与 Worker。该配置仅用于数据库管理的模型连接，不改变全局 fetch、不代理数据库/JWT 请求、不返回页面，也不改变旧 MODEL_* 网关。未配置时直连；容器内不能使用宿主机 localhost。代理必须是部署者可信的 HTTP/HTTPS CONNECT 服务；不关闭 TLS 验证。
+若浏览器/系统代理能访问 OpenAI，但 Node 直连超时，可在服务端 .env 设置可选 `MODEL_PROXY_URL=http://127.0.0.1:7890`（端口按部署环境修改），然后重启 API 与 Worker。该配置仅用于数据库管理的模型连接，不改变全局 fetch、不代理数据库/JWT 请求、不返回页面，也不改变旧 MODEL\_\* 网关。未配置时直连；容器内不能使用宿主机 localhost。代理必须是部署者可信的 HTTP/HTTPS CONNECT 服务；不关闭 TLS 验证。
 
 Responses 使用 instructions/input、max_output_tokens、store:false；不发送 Temperature、Chat Completions Token 参数或 DeepSeek Thinking。节点配置仍兼容原 temperature 字段，Responses 模式界面隐藏且网关忽略。流式事件转换为原有文本进度和 inputTokens/outputTokens；失败、未完成、拒绝或中断不会计为成功。当前仅文本/代码生成，不执行终端或文件工具。
 
@@ -201,7 +211,6 @@ DeepSeek 当前官方标识 `deepseek-flash`、地址 `https://api.deepseek.com`
 本地生成更新（2026-12-09）：服务端 OLLAMA_CHAT_MODELS=qwen3.5:0.8b 允许 Qwen 进入模型目录。API/Worker 重启加载环境后，大模型节点可选择“本地 Ollama · qwen3.5:0.8b”，无需云 Key；本地 chat 目前整段返回，嵌入仍用知识库原模型。Qwen 的真实知识库→发布→API Key→结果链路通过。两条 OpenAI 连接均复测额度不足、且无活动引用，已按用户要求删除；DeepSeek、智谱和本地文件保留。完整过程见第四/六期记录及开发记录网页。
 
 第六期第一批复用既有 PostgreSQL 文档和切片表。列表按文档当前有效索引代次统计切片数，切片详情在同一数据库快照中读取有效代次及分页数据。原文接口按空间、库和文档校验成员身份，读取内容以纯文本展示。索引重新生效后，旧分页游标返回 409。
-
 
 ## 前端功能目录
 

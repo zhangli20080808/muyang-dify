@@ -1,7 +1,7 @@
 import records from '../../../generated/development.json'
 import styles from '../records.module.css'
 
-import { Code } from '../reader/code-block'
+import { ArchitectureDiagram } from '../modules/architecture-diagram'
 
 export function ArchitectureSection() {
   return (
@@ -35,7 +35,11 @@ export function ArchitectureSection() {
               ['packages/contracts', '前后端共享类型', '已实现基础类型'],
               ['packages/workflow-schema', '工作流协议定义与校验', '已实现'],
               ['packages/workflow-engine', '按流程定义逐个节点执行并产出事件', '已实现'],
-              ['packages/model-providers', '密钥加解密、出站地址白名单、模型与嵌入调用适配', '已实现'],
+              [
+                'packages/model-providers',
+                '密钥加解密、出站地址白名单、模型与嵌入调用适配',
+                '已实现',
+              ],
               ['packages/knowledge', '文档切分、入库任务与向量检索', '已实现'],
             ].map((x) => (
               <tr key={x[0]}>
@@ -48,11 +52,7 @@ export function ArchitectureSection() {
         </table>
       </div>
       <h2>请求和数据流</h2>
-      <Code
-        text={
-          '浏览器 → Web 同源代理 → NestJS API → PostgreSQL\n                              ↘ 模型服务（密钥从数据库解密后使用）\n\n后台 Worker：每 5 秒一轮\n  → 更新 WorkerHeartbeat\n  → 领取并执行排队中的 WorkflowRun（需要时调用模型、检索知识库）\n  → 领取待入库的 KnowledgeDocument：切片 → 嵌入 → 写入 Qdrant\n\nQdrant：只保存切片向量；原文、切片正文、权限和状态都在 PostgreSQL'
-        }
-      />
+      <ArchitectureDiagram />
       <p>
         数据库使用独立持久化卷。前端不能直接访问数据库或签名密钥；请求通过 Authorization 携带
         JWT，数据库只存令牌摘要，注销后立即撤销。

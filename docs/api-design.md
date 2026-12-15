@@ -201,11 +201,9 @@ Apifox 的“中文名”读取 JSON Schema 的 title，“说明”读取 descr
 
 2026-12-07 补齐请求源头与参数说明：工作流节点、连线、输入输出、引用及节点配置均在 Zod 源字段使用 describe；查询字段的 describe 放在 optional/default 之后。查询参数同时设置参数级 description，路径参数说明给出空间、应用、运行标识的获取方式。手写响应的标量使用工厂返回独立对象，字段中文名/说明由 documented/obj 合并，不污染跨字段复用的类型。修改仅涉及元数据，不调整校验、枚举、必填、默认值或可空规则；生成物仍仅通过 pnpm docs:generate 更新。
 
-
 ## UI 升级与接口增量（2026-12-07）
 
 本轮前端统一组件与页面布局，不新增业务 API，不调整 Bearer JWT、ETag/If-Match、revision 或 SSE 协议。Apifox 仍按一期 8、二期 9、三期 6 个端点导入；UI 记录入口 /development#ui。
-
 
 ## 四期模型连接接口（2026-12-07）
 
@@ -217,7 +215,7 @@ Apifox 的“中文名”读取 JSON Schema 的 title，“说明”读取 descr
 
 升级先运行 `pnpm install --frozen-lockfile`、`pnpm db:migrate`，再由使用者重启 API 与 Worker 加载新代码；不要重置或重新 seed 数据库。迁移 Responses1796700000000 只为 ModelConnection 增加协议字段。日常修改连接不需重启。
 
-若浏览器/系统代理能访问 OpenAI，但 Node 直连超时，可在服务端 .env 设置可选 `MODEL_PROXY_URL=http://127.0.0.1:7890`（端口按部署环境修改），然后重启 API 与 Worker。该配置仅用于数据库管理的模型连接，不改变全局 fetch、不代理数据库/JWT 请求、不返回页面，也不改变旧 MODEL_* 网关。未配置时直连；容器内不能使用宿主机 localhost。代理必须是部署者可信的 HTTP/HTTPS CONNECT 服务；不关闭 TLS 验证。
+若浏览器/系统代理能访问 OpenAI，但 Node 直连超时，可在服务端 .env 设置可选 `MODEL_PROXY_URL=http://127.0.0.1:7890`（端口按部署环境修改），然后重启 API 与 Worker。该配置仅用于数据库管理的模型连接，不改变全局 fetch、不代理数据库/JWT 请求、不返回页面，也不改变旧 MODEL\_\* 网关。未配置时直连；容器内不能使用宿主机 localhost。代理必须是部署者可信的 HTTP/HTTPS CONNECT 服务；不关闭 TLS 验证。
 
 Responses 使用 instructions/input、max_output_tokens、store:false；不发送 Temperature、Chat Completions Token 参数或 DeepSeek Thinking。节点配置仍兼容原 temperature 字段，Responses 模式界面隐藏且网关忽略。流式事件转换为原有文本进度和 inputTokens/outputTokens；失败、未完成、拒绝或中断不会计为成功。当前仅文本/代码生成，不执行终端或文件工具。
 
