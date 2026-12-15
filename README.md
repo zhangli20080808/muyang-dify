@@ -177,7 +177,7 @@ Ollama 标准安装迁移：安装并启动官方 macOS App 后，pnpm embedding
 
 ## 项目实战学习（2026-12-15）
 
-从工作台「全栈学习」进入 /learn，按 9 个专题学习 71 节。/learn#11-01 从首页开始，/learn#review 回顾待复习章节，/learn#notes 搜索本人笔记。源码节选来自 scripts/generate-development-docs.mjs，调整源码后运行 `pnpm docs:generate`。
+从工作台「全栈学习」进入 /learn，按 10 个专题学习 77 节。/learn#11-01 从首页开始，/learn#review 回顾待复习章节，/learn#notes 搜索本人笔记。源码节选来自 scripts/generate-development-docs.mjs，调整源码后运行 `pnpm docs:generate`。
 
 本地开发登录页支持从 `apps/web/.env.local` 的 `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` 预填密码，修改后需重启 Web 开发服务；该值会暴露给浏览器，仅用于本机开发，生产环境不读取。该文件不提交版本库。
 
@@ -198,3 +198,9 @@ Ollama 标准安装迁移：安装并启动官方 macOS App 后，pnpm embedding
 创建应用时可选 template 为 chat、knowledge 或 tool。配置模型并测试，知识问答需另选知识库，图书工具使用固定示例目录并额外调用一次模型。发布后单一文本 query 输入、含文本 answer 输出的应用默认打开对话，也可切回表单。成员 POST published/runs 可附 UUID conversationId，GET 同路径可按此字段查询最近 100 轮，默认最近 20 次运行。Worker 只读取同用户、空间、应用、版本、会话内最近六轮成功问答。使用新版本需开启新会话。来源列表为检索命中，需核对回答中的编号。
 
 执行 `pnpm test:publications` 和 `pnpm test:knowledge` 可使用本地测试服务验证链路。单机部署与评测见仓库 docs/deployment.md。DISABLE_REGISTRATION=true 让 API 拒绝注册并返回 403，NEXT_PUBLIC_DISABLE_REGISTRATION=true 在构建时隐藏注册入口，默认均关闭限制。应用模型评测需显式提供 EVAL_URL、EVAL_APP_ID 和 EVAL_APP_KEY，`node scripts/evaluate.mjs --list` 仅列题。
+
+## 工作流状态管理（2026-12-15）
+
+Web 直接依赖 Zustand 5.1.0。更新依赖后运行 `pnpm install --frozen-lockfile` 和 `pnpm docs:generate`。进入 /learn#14-01 练习，或在 /development#editor-state 阅读模块说明。编辑器来源为 apps/web/src/components/workflow/README.md，入口按工作空间及应用隔离状态。画布松手提交位置，提示词连续输入与滑杆按操作分组，历史最多 50 步。
+
+验证命令为 `pnpm exec tsx --test apps/web/src/components/workflow/draft/state.test.ts apps/web/src/components/workflow/store/editor-store.test.ts`。进度和笔记支持 14-01 至 14-06，部署需同步更新 API 和 Web，无新迁移。

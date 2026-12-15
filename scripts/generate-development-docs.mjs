@@ -469,6 +469,7 @@ const apiErrors = readdirSync('apps/api/src', { recursive: true })
     return errors
   })
 const data = {
+  editorLearning: readFileSync('apps/web/src/components/workflow/README.md', 'utf8'),
   apiErrors,
   featureLearning: Object.fromEntries(
     [
@@ -526,6 +527,25 @@ for (const phase of apiPhases) {
 
 // 仅从指定源码片段生成学习页示例，找不到锚点时让文档构建失败。
 const excerpts = {
+  editorProvider: [
+    'apps/web/src/components/workflow/store/editor-provider.tsx',
+    'function EditorProvider(',
+  ],
+  editorSelector: [
+    'apps/web/src/components/workflow/controls/editor-toolbar.tsx',
+    'const canUndo = useEditor',
+  ],
+  editorUpdate: ['apps/web/src/components/workflow/store/editor-store.ts', 'function updateNode('],
+  editorDrag: [
+    'apps/web/src/components/workflow/canvas/workflow-canvas.tsx',
+    'const handleNodesChange =',
+  ],
+  editorHistory: ['apps/web/src/components/workflow/draft/state.ts', 'push(value:'],
+  editorSave: [
+    'apps/web/src/components/workflow/draft/session.ts',
+    'const activeQueue = new SaveQueue',
+  ],
+
   split: ['packages/knowledge/src/index.ts', 'function splitText('],
   ingest: ['packages/knowledge/src/index.ts', 'async runOnce('],
   retrieve: ['packages/knowledge/src/index.ts', 'async search('],

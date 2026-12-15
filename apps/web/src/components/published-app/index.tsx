@@ -3,6 +3,16 @@ import { useState } from 'react'
 import { Chat } from './chat'
 import { Brand } from '../brand'
 import { Button } from '../ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../ui/alert-dialog'
 import { usePublishedApp } from './use-published-app'
 import { RunForm } from './run-form'
 import { RunResult } from './run-result'
@@ -17,6 +27,7 @@ export default function PublishedApp({
   const execution = usePublishedApp(workspaceId, appId)
   const { app, error, loading, busy, values, setReload } = execution
   const [form, setForm] = useState(false)
+  const [confirmReload, setConfirmReload] = useState(false)
   const chat =
     app?.inputs.length === 1 &&
     app.inputs[0].name === 'query' &&
@@ -58,15 +69,27 @@ export default function PublishedApp({
         variant="outline"
         disabled={busy}
         onClick={() => {
-          if (
-            !Object.keys(values).length ||
-            window.confirm('重新加载应用会清空当前输入，是否已保存？')
-          )
-            setReload((x) => x + 1)
+          // 没有填过任何输入时不会有内容被清空，不必打扰用户
+          if (!Object.keys(values).length) setReload((x) => x + 1)
+          else setConfirmReload(true)
         }}
       >
         重新加载应用
       </Button>
+      <AlertDialog open={confirmReload} onOpenChange={setConfirmReload}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>重新加载应用？</AlertDialogTitle>
+            <AlertDialogDescription>
+              当前填写的输入会被清空，确认需要保留的内容已经保存。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={() => setReload((x) => x + 1)}>重新加载</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="my-6 grid gap-5 lg:grid-cols-2">
         <RunForm execution={execution} />
         <RunResult execution={execution} />

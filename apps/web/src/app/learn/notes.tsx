@@ -2,6 +2,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { request } from '../../lib/api'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from '../../components/ui/alert-dialog'
 import styles from './study.module.css'
 type Note = { id: string; title: string; content: string }
 export function Notes({ chapter }: { chapter: string }) {
@@ -12,6 +22,9 @@ export function Notes({ chapter }: { chapter: string }) {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // 待确认删除的笔记：null 表示弹窗关闭
+  const [pendingDelete, setPendingDelete] = useState<Note | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const base = `/learning/chapters/${chapter}/notes`
   useEffect(() => {
     let active = true
@@ -58,8 +71,8 @@ export function Notes({ chapter }: { chapter: string }) {
     }
   }
   async function remove(note: Note) {
-    if (busy || !window.confirm(`确定删除笔记「${note.title}」？`)) return
-    setBusy(true)
+    if (deleting) return
+    setDeleting(true)
     setError('')
     try {
       await request(`${base}/${note.id}`, { method: 'DELETE' })
@@ -74,7 +87,9 @@ export function Notes({ chapter }: { chapter: string }) {
       setError('删除失败，请重试。')
       toast.error('笔记删除失败')
     } finally {
-      setBusy(false)
+      setDeleting(false)
+      // 成功与失败都关掉弹窗：失败时的错误提示在页面上，被遮罩挡住用户看不见
+      setPendingDelete(null)
     }
   }
   return (
@@ -112,7 +127,7 @@ export function Notes({ chapter }: { chapter: string }) {
                   >
                     编辑
                   </button>
-                  <button type="button" disabled={busy} onClick={() => remove(note)}>
+                  <button type="button" disabled={busy} onClick={() => setPendingDelete(note)}>
                     删除
                   </button>
                 </div>
@@ -157,6 +172,37 @@ export function Notes({ chapter }: { chapter: string }) {
           </form>
         </>
       )}
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          // 删除请求进行中不允许 Esc / 点遮罩关闭，否则会出现
+          // 弹窗关了但请求还在跑的错觉
+          if (!open && !deleting) setPendingDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除这条笔记？</AlertDialogTitle>
+            <AlertDialogDescription>
+              「{pendingDelete?.title}」及其内容将被永久删除，无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={(e) => {
+                // 拦住 Radix 的自动关闭，等请求有结果再关
+                e.preventDefault()
+                if (pendingDelete) void remove(pendingDelete)
+              }}
+            >
+              {deleting ? '删除中…' : '删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

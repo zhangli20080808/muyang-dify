@@ -72,6 +72,7 @@ export class LearningNotesController {
       '11': 8,
       '12': 8,
       '13': 8,
+      '14': 6,
     }
     const [topic, lesson] = chapter.split('-')
     if (!/^\d{2}-0[1-9]$/.test(chapter) || !limits[topic] || Number(lesson) > limits[topic])

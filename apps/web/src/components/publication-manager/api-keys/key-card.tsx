@@ -1,5 +1,16 @@
 import { Button } from '../../ui/button'
 import { Card, CardContent } from '../../ui/card'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../../ui/alert-dialog'
 import type { Key, usePublication } from '../use-publication-manager'
 
 export function KeyCard({
@@ -55,15 +66,27 @@ export function KeyCard({
             隐藏密钥
           </Button>
         )}
-        <Button
-          variant="outline"
-          disabled={busy || !!k.revokedAt}
-          onClick={() => {
-            if (window.confirm(`撤销「${k.name}」？此操作不能恢复。`)) void revokeKey(k.id)
-          }}
-        >
-          撤销
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="outline" disabled={busy || !!k.revokedAt}>
+              撤销
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>撤销「{k.name}」？</AlertDialogTitle>
+              <AlertDialogDescription>
+                使用这个密钥的调用会立即失败，操作不能恢复。需要继续使用时只能新建密钥。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>取消</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => void revokeKey(k.id)}>
+                撤销密钥
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   )

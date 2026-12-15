@@ -43,6 +43,7 @@ const navGroups = [
     entries: [
       ['module-learning', '学习索引'],
       ['auth-login', '用户登录'],
+      ['editor-state', '工作流状态管理'],
       ['knowledge-learning', '知识库'],
       ['knowledge-ui-learning', '知识库页面'],
       ...Object.entries(features).map(
@@ -72,6 +73,11 @@ const stages = [
 ] as const
 const sections = [...navGroups.flatMap((group) => [...group.entries]), ...stages]
 const learningTopics = [
+  {
+    id: 'editor-state',
+    title: '工作流状态管理',
+    description: '从 Zustand 订阅到撤销、自动保存和冲突恢复。',
+  },
   { id: 'auth-login', title: '用户登录', description: '从邮箱密码登录到 JWT 鉴权及退出撤销。' },
   {
     id: 'knowledge-learning',
@@ -241,6 +247,8 @@ export default function Development() {
         <main className={styles.main} ref={main} tabIndex={-1}>
           {featureName ? (
             <FeatureLearning key={featureName} name={featureName} />
+          ) : active === 'editor-state' ? (
+            <RecordArticle markdown={records.editorLearning} anchorPrefix="editor-state/" />
           ) : active === 'auth-login' ? (
             <AuthLearning />
           ) : active === 'knowledge-learning' ? (

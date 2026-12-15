@@ -1,126 +1,169 @@
 import { useTheme } from 'next-themes'
-import { useRef } from 'react'
-import { ReactFlow, Background, Controls, type Node, type ReactFlowInstance } from '@xyflow/react'
-import { type Definition } from '@zhiliu/workflow-schema'
-
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  type Node,
+  type NodeChange,
+  type Edge,
+} from '@xyflow/react'
+import { useEditor, useEditorActions } from '../store/editor-provider'
+import { createNodeMapper, updateMeasurements, type Measurements } from './node-measurements'
 import { nodeTypes } from './workflow-node'
 
-export function WorkflowCanvas({
-  definition,
-  selected,
-  selectedEdge,
-  write,
-  setFlow,
-  setSelectedEdge,
-  selectNode,
-  edit,
-  rememberPosition,
-}: {
-  definition: Definition
-  selected: string
-  selectedEdge: string
-  write: boolean
-  setFlow: (instance: ReactFlowInstance) => void
-  setSelectedEdge: (id: string) => void
-  selectNode: (id: string) => void
-  edit: (next: Definition, remember?: boolean) => void
-  rememberPosition: (before: Definition) => void
-}) {
+type Position = { x: number; y: number }
+const deleteKeys = ['Backspace', 'Delete']
+export function WorkflowCanvas() {
   const { resolvedTheme } = useTheme()
-  const dragBase = useRef<Definition | null>(null)
-  const nodes: Node[] = definition.nodes.map((n) => ({
-    id: n.id,
-    type: 'workflow',
-    position: n.position,
-    data: { node: n },
-    selected: n.id === selected,
-    deletable: write && n.kind !== 'start' && n.kind !== 'end',
-  }))
-
+  const graphNodes = useEditor((state) => state.definition!.nodes)
+  const graphEdges = useEditor((state) => state.definition!.edges)
+  const selected = useEditor((state) => state.selected)
+  const selectedEdge = useEditor((state) => state.selectedEdge)
+  const canEdit = useEditor((state) => state.canEdit)
+  const {
+    selectNode,
+    selectEdge,
+    setFlow,
+    commitPositions,
+    connectNodes,
+    removeElements,
+    openInspector,
+  } = useEditorActions()
+  const [measurements, setMeasurements] = useState<Measurements>(() => new Map())
+  const mappers = useMemo(
+    () => ({ normal: createNodeMapper(canEdit, false), active: createNodeMapper(canEdit, true) }),
+    [canEdit],
+  )
+  const nodes = useMemo(
+    () =>
+      graphNodes.map((node) =>
+        node.id === selected
+          ? mappers.active(node, measurements)
+          : mappers.normal(node, measurements),
+      ),
+    [graphNodes, selected, mappers, measurements],
+  )
+  const edges = useMemo(
+    () =>
+      graphEdges.map((edge) => ({
+        ...edge,
+        selected: edge.id === selectedEdge,
+        label:
+          edge.sourceHandle === 'true' || edge.sourceHandle === 'false'
+            ? edge.sourceHandle
+            : undefined,
+      })),
+    [graphEdges, selectedEdge],
+  )
+  // 拖动时只更新画布的显示坐标。松手时以最新业务图为准，批量合并位置。
+  const dragRef = useRef<Map<string, Position> | null>(null)
+  const [preview, setPreview] = useState<Map<string, Position> | null>(null)
+  const displayed = useMemo(
+    () =>
+      preview
+        ? nodes.map((node) => {
+            const position = preview.get(node.id)
+            return position ? { ...node, position } : node
+          })
+        : nodes,
+    [preview, nodes],
+  )
+  // 中途取消拖动，忽略本次手势剩余的坐标事件，直到画布通知松手。
+  const cancelledRef = useRef(false)
+  useEffect(() => {
+    function cancelDrag() {
+      if (!dragRef.current) return
+      cancelledRef.current = true
+      dragRef.current = null
+      setPreview(null)
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') cancelDrag()
+    }
+    window.addEventListener('keydown', handleEscape)
+    window.addEventListener('pointercancel', cancelDrag)
+    return () => {
+      window.removeEventListener('keydown', handleEscape)
+      window.removeEventListener('pointercancel', cancelDrag)
+    }
+  }, [])
+  const handleNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      // 尺寸属于视图状态，只读画布也需要。拖动预览和松手后的节点都要带上 measured。
+      if (changes.some((change) => change.type === 'dimensions' || change.type === 'remove')) {
+        setMeasurements((previous) => updateMeasurements(previous, changes))
+      }
+      if (!canEdit) return
+      if (cancelledRef.current) {
+        if (changes.some((change) => change.type === 'position' && change.dragging === undefined))
+          cancelledRef.current = false
+        else return
+      }
+      const positions = changes.flatMap((change) =>
+        change.type === 'position' && change.position
+          ? [{ id: change.id, position: change.position }]
+          : [],
+      )
+      if (!positions.length) return
+      const dragging = dragRef.current
+      if (!dragging) {
+        commitPositions(positions)
+        return
+      } // 键盘移动没有拖动起止事件
+      for (const { id, position } of positions) dragging.set(id, position)
+      setPreview(new Map(dragging))
+    },
+    [commitPositions, canEdit],
+  )
+  const handleDragStart = useCallback(() => {
+    cancelledRef.current = false
+    dragRef.current = new Map()
+  }, [])
+  const handleDragStop = useCallback(() => {
+    cancelledRef.current = false
+    const positions = dragRef.current
+    dragRef.current = null
+    setPreview(null)
+    if (positions?.size)
+      commitPositions(Array.from(positions, ([id, position]) => ({ id, position })))
+  }, [commitPositions])
+  const handleDelete = useCallback(
+    ({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) => {
+      removeElements(
+        nodes.map((node) => node.id),
+        edges.map((edge) => edge.id),
+      )
+    },
+    [removeElements],
+  )
+  const handleNodeClick = useCallback(
+    (_: unknown, node: Node) => {
+      selectNode(node.id)
+      if (window.matchMedia('(max-width: 850px)').matches) openInspector()
+    },
+    [selectNode, openInspector],
+  )
+  const handleEdgeClick = useCallback((_: unknown, edge: Edge) => selectEdge(edge.id), [selectEdge])
   return (
     <div className="flow-canvas">
       <ReactFlow<Node>
         colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
-        nodes={nodes}
-        edges={definition.edges.map((e) => ({
-          ...e,
-          selected: e.id === selectedEdge,
-          label:
-            e.sourceHandle === 'true' || e.sourceHandle === 'false' ? e.sourceHandle : undefined,
-        }))}
+        nodes={displayed}
+        edges={edges}
         nodeTypes={nodeTypes}
         onInit={setFlow}
         fitView
-        nodesDraggable={write}
-        nodesConnectable={write}
-        deleteKeyCode={write ? ['Backspace', 'Delete'] : null}
-        onEdgeClick={(_, e) => setSelectedEdge(e.id)}
-        onNodeClick={(_, n) => {
-          selectNode(n.id)
-        }}
-        onNodeDragStart={() => {
-          dragBase.current = definition
-        }}
-        onNodesChange={(changes) => {
-          const removed = new Set(
-            changes
-              .filter((c) => c.type === 'remove')
-              .map((c) => c.id)
-              .filter(
-                (id) =>
-                  !definition.nodes.some(
-                    (n) => n.id === id && (n.kind === 'start' || n.kind === 'end'),
-                  ),
-              ),
-          )
-          const positions = changes.filter((c) => c.type === 'position')
-          if (!removed.size && !positions.length) return
-          const next = {
-            ...definition,
-            nodes: definition.nodes
-              .filter((n) => !removed.has(n.id))
-              .map((n) => {
-                const c = positions.find((c) => c.id === n.id)
-                return c?.type === 'position' && c.position ? { ...n, position: c.position } : n
-              }),
-            edges: definition.edges.filter((e) => !removed.has(e.source) && !removed.has(e.target)),
-          }
-          edit(next, removed.size > 0)
-        }}
-        onNodeDragStop={() => {
-          if (dragBase.current) {
-            rememberPosition(dragBase.current)
-            dragBase.current = null
-          }
-        }}
-        onEdgesChange={(changes) => {
-          const ids = new Set(changes.filter((c) => c.type === 'remove').map((c) => c.id))
-          if (ids.size)
-            edit({ ...definition, edges: definition.edges.filter((e) => !ids.has(e.id)) })
-        }}
-        onConnect={(c) => {
-          if (
-            c.source === c.target ||
-            definition.edges.some(
-              (e) =>
-                e.source === c.source && e.target === c.target && e.sourceHandle === c.sourceHandle,
-            )
-          )
-            return
-          edit({
-            ...definition,
-            edges: [
-              ...definition.edges,
-              {
-                id: crypto.randomUUID(),
-                source: c.source,
-                target: c.target,
-                sourceHandle: c.sourceHandle ?? 'out',
-                targetHandle: 'in',
-              },
-            ],
-          })
-        }}
+        nodesDraggable={canEdit}
+        nodesConnectable={canEdit}
+        deleteKeyCode={canEdit ? deleteKeys : null}
+        onEdgeClick={handleEdgeClick}
+        onNodeClick={handleNodeClick}
+        onNodeDragStart={handleDragStart}
+        onNodesChange={handleNodesChange}
+        onNodeDragStop={handleDragStop}
+        onDelete={handleDelete}
+        onConnect={connectNodes}
       >
         <Background gap={20} />
         <Controls showInteractive={false} />

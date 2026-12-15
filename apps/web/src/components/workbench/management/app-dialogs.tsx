@@ -22,33 +22,35 @@ import {
 import { LoaderCircle } from 'lucide-react'
 
 import type { useAppActions } from './use-app-actions'
-export function AppDialogs({ actions }: { actions: ReturnType<typeof useAppActions> }) {
+
+export function AppDialogs({ appActions }: { appActions: ReturnType<typeof useAppActions> }) {
   const {
-    dialog,
-    setDialog,
+    editTarget,
+    setEditTarget,
     title,
     setTitle,
     description,
     setDescription,
     busy,
     error,
-    toArchive,
-    setToArchive,
+    pendingArchive,
+    setPendingArchive,
     restoreFocus,
     submit,
-    archive,
-  } = actions
+    toggleArchived,
+  } = appActions
+  const isCreating = editTarget === 'new'
   return (
     <>
       <Dialog
-        open={!!dialog}
-        onOpenChange={(v) => {
-          if (!v && !busy) setDialog(null)
+        open={!!editTarget}
+        onOpenChange={(open) => {
+          if (!open && !busy) setEditTarget(null)
         }}
       >
         <DialogContent onCloseAutoFocus={restoreFocus}>
           <DialogHeader>
-            <DialogTitle>{dialog === 'new' ? '创建工作流应用' : '修改应用资料'}</DialogTitle>
+            <DialogTitle>{isCreating ? '创建工作流应用' : '修改应用资料'}</DialogTitle>
             <DialogDescription>为你的应用命名，稍后可在画布中配置节点和流程。</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="space-y-5">
@@ -85,27 +87,27 @@ export function AppDialogs({ actions }: { actions: ReturnType<typeof useAppActio
                 type="button"
                 variant="outline"
                 disabled={busy}
-                onClick={() => setDialog(null)}
+                onClick={() => setEditTarget(null)}
               >
                 取消
               </Button>
               <Button disabled={busy || !title.trim()}>
                 {busy && <LoaderCircle className="animate-spin" />}
-                {busy ? '保存中…' : dialog === 'new' ? '创建并进入编辑器' : '保存修改'}
+                {busy ? '保存中…' : isCreating ? '创建并进入编辑器' : '保存修改'}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
       <AlertDialog
-        open={!!toArchive}
-        onOpenChange={(v) => {
-          if (!v && !busy) setToArchive(null)
+        open={!!pendingArchive}
+        onOpenChange={(open) => {
+          if (!open && !busy) setPendingArchive(null)
         }}
       >
         <AlertDialogContent onCloseAutoFocus={restoreFocus}>
           <AlertDialogHeader>
-            <AlertDialogTitle>归档“{toArchive?.name}”？</AlertDialogTitle>
+            <AlertDialogTitle>归档“{pendingArchive?.name}”？</AlertDialogTitle>
             <AlertDialogDescription>
               归档后应用将进入已归档列表，流程数据会保留，之后可以恢复。
             </AlertDialogDescription>
@@ -121,7 +123,7 @@ export function AppDialogs({ actions }: { actions: ReturnType<typeof useAppActio
               disabled={busy}
               onClick={(e) => {
                 e.preventDefault()
-                if (toArchive) void archive(toArchive)
+                if (pendingArchive) void toggleArchived(pendingArchive)
               }}
             >
               {busy ? '正在归档…' : '确认归档'}

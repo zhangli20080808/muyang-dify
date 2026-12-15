@@ -31,3 +31,5 @@ GET /api/v1/learning/progress 按更新时间倒序。PUT /api/v1/learning/progr
 ## 阅读与验证
 
 依次阅读实体与迁移、控制器、`apps/web/src/app/learn/notes.tsx`，再从学习页面进入章节。运行 `pnpm typecheck`、`pnpm docs:generate`；实际验收应覆盖创建、编辑、刷新、删除和跨用户隔离。
+
+工作流状态管理专题使用 14-01 至 14-06，复用章节进度与笔记接口，无新增表。

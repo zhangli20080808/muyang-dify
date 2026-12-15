@@ -9,10 +9,9 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '../../ui/alert-dialog'
-import type { useWorkflowDraft } from '../draft/use-workflow-draft'
+import { useEditor, useEditorActions } from '../store/editor-provider'
 
 export function EditorConfirmations({
-  draft,
   confirmReload,
   setConfirmReload,
   confirmBack,
@@ -20,7 +19,6 @@ export function EditorConfirmations({
   reloadButton,
   backButton,
 }: {
-  draft: ReturnType<typeof useWorkflowDraft>
   confirmReload: boolean
   setConfirmReload: (value: boolean) => void
   confirmBack: boolean
@@ -28,7 +26,8 @@ export function EditorConfirmations({
   reloadButton: React.RefObject<HTMLButtonElement | null>
   backButton: React.RefObject<HTMLButtonElement | null>
 }) {
-  const { reloading, reload, download } = draft
+  const reloading = useEditor((state) => state.reloading)
+  const { reload, download } = useEditorActions()
   return (
     <>
       <AlertDialog

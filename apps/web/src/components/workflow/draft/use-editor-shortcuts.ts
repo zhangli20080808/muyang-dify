@@ -18,5 +18,5 @@ export function useEditorShortcuts(save: () => void, moveHistory: (redo: boolean
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  })
+  }, [save, moveHistory])
 }

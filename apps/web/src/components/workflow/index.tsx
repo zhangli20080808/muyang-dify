@@ -4,11 +4,11 @@ import { Button } from '../ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '../ui/sheet'
 import { ListTree, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { type ReactFlowInstance } from '@xyflow/react'
+
 import '@xyflow/react/dist/style.css'
 import '../workspace/workspace.css'
 import './editor.css'
-import { useWorkflowDraft } from './draft/use-workflow-draft'
+import { EditorProvider, useEditor, useEditorActions } from './store/editor-provider'
 import { WorkflowCanvas } from './canvas/workflow-canvas'
 import { NodeLibrary } from './canvas/node-library'
 import { EditorInspector } from './inspector/editor-inspector'
@@ -17,26 +17,37 @@ import { EditorConfirmations } from './controls/editor-confirmations'
 import { EditorSaveError } from './controls/editor-save-error'
 
 export default function Editor({ workspaceId, appId }: { workspaceId: string; appId: string }) {
-  const [tab, setTab] = useState('config')
-  const [mobilePanel, setMobilePanel] = useState<'library' | 'inspector' | null>(null)
+  return (
+    <EditorProvider
+      key={JSON.stringify([workspaceId, appId])}
+      workspaceId={workspaceId}
+      appId={appId}
+    >
+      <EditorLayout workspaceId={workspaceId} appId={appId} />
+    </EditorProvider>
+  )
+}
+function EditorLayout({ workspaceId, appId }: { workspaceId: string; appId: string }) {
   const [narrow, setNarrow] = useState(false)
   const [confirmBack, setConfirmBack] = useState(false)
-  const [selectedEdge, setSelectedEdge] = useState('')
-  const [selected, setSelected] = useState('')
   const [confirmReload, setConfirmReload] = useState(false)
-  const [flow, setFlow] = useState<ReactFlowInstance | null>(null)
+  const { setTab, setMobilePanel, hasUnsavedChanges, validate, openInspector } = useEditorActions()
+  const mobilePanel = useEditor((state) => state.mobilePanel)
+  const isLoaded = useEditor((state) => !!state.definition)
+  const error = useEditor((state) => (state.definition ? '' : state.error))
   useEffect(() => {
     const media = window.matchMedia('(max-width: 850px)')
-    const sync = () => setNarrow(media.matches)
+    const sync = () => {
+      setNarrow(media.matches)
+      setMobilePanel(null)
+    }
     sync()
     media.addEventListener('change', sync)
     return () => media.removeEventListener('change', sync)
-  }, [])
+  }, [setMobilePanel])
   const backButton = useRef<HTMLButtonElement | null>(null)
   const reloadButton = useRef<HTMLButtonElement | null>(null)
-  const draft = useWorkflowDraft(workspaceId, appId)
-  const { definition, error, edit, write, status, revision, issues, rememberPosition } = draft
-  if (!definition)
+  if (!isLoaded)
     return (
       <main className="loading">
         <h1>正在打开工作流…</h1>
@@ -49,47 +60,13 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
       </main>
     )
 
-  const openInspector = () => setMobilePanel('inspector')
-  const library = (
-    <NodeLibrary
-      {...{
-        flow,
-        definition,
-        write,
-        edit,
-        setSelected,
-        setSelectedEdge,
-        selectedEdge,
-        setTab,
-        openInspector,
-      }}
-    />
-  )
-  const inspector = (
-    <EditorInspector
-      {...{
-        flow,
-        definition,
-        write,
-        edit,
-        tab,
-        setTab,
-        selected,
-        setSelected,
-        workspaceId,
-        appId,
-        revision,
-        status,
-        issues,
-      }}
-    />
-  )
+  const library = <NodeLibrary />
+  const inspector = <EditorInspector workspaceId={workspaceId} appId={appId} />
   return (
     <TooltipProvider delayDuration={350}>
       <div className="editor-shell">
         <EditorConfirmations
           {...{
-            draft,
             confirmReload,
             setConfirmReload,
             confirmBack,
@@ -119,12 +96,10 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
         </Sheet>
 
         <EditorToolbar
-          {...{ draft, workspaceId, appId, backButton }}
-          back={() =>
-            draft.hasUnsavedChanges() ? setConfirmBack(true) : window.location.assign('/')
-          }
+          {...{ workspaceId, appId, backButton }}
+          back={() => (hasUnsavedChanges() ? setConfirmBack(true) : window.location.assign('/'))}
           validate={async () => {
-            if (await draft.validate()) {
+            if (await validate()) {
               setTab('config')
               openInspector()
             }
@@ -145,30 +120,10 @@ export default function Editor({ workspaceId, appId }: { workspaceId: string; ap
             配置
           </Button>
         </div>
-        <EditorSaveError
-          draft={draft}
-          reloadButton={reloadButton}
-          confirmReload={() => setConfirmReload(true)}
-        />
+        <EditorSaveError reloadButton={reloadButton} confirmReload={() => setConfirmReload(true)} />
         <div className="editor-body">
           {!narrow && library}
-          <WorkflowCanvas
-            {...{
-              definition,
-              selected,
-              selectedEdge,
-              write,
-              setFlow,
-              setSelectedEdge,
-              edit,
-              rememberPosition,
-            }}
-            selectNode={(id) => {
-              setSelected(id)
-              setTab('config')
-              if (narrow) openInspector()
-            }}
-          />
+          <WorkflowCanvas />
           {!narrow && inspector}
         </div>
       </div>

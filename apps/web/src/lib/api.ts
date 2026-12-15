@@ -55,6 +55,29 @@ export function goToLogin(next = window.location.pathname) {
   window.location.assign(target ? '/?next=' + encodeURIComponent(target) : '/')
 }
 
+/**
+ * 读取运行事件流
+ * @param path 路径
+ * @param signal 取消信号
+ * @param onEvent 事件处理函数
+  event: message
+  data: {"content": "hello"}
+  id: 1
+
+  event: done
+  data: {}
+
+
+  Uint8Array chunk
+      ↓ TextDecoder (stream 模式)
+  字符串 buffer
+      ↓ 找 \n\n 边界
+  独立事件块 block
+      ↓ 按行解析
+  event: / data: / id: 三字段
+      ↓ JSON.parse(data)
+  触发 onEvent(type, parsedData, id)
+ */
 export async function readEventStream(
   path: string,
   signal: AbortSignal,

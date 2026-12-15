@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { NodeIcon } from '../../node-icon'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import { labels, type WorkflowNode } from '@zhiliu/workflow-schema'
@@ -53,4 +54,5 @@ function FlowNode({ data, isConnectable }: NodeProps<Node<{ node: WorkflowNode }
     </div>
   )
 }
-export const nodeTypes = { workflow: FlowNode }
+// 节点类型与组件引用保持稳定，未修改的节点可以复用上次的渲染结果。
+export const nodeTypes = { workflow: memo(FlowNode) }

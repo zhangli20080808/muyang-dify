@@ -2,30 +2,14 @@ import { toast } from 'sonner'
 import { Button } from '../../ui/button'
 import { Plus } from 'lucide-react'
 import { NodeIcon } from '../../node-icon'
-import { type ReactFlowInstance } from '@xyflow/react'
-import { createNode, labels, type Definition, type NodeKind } from '@zhiliu/workflow-schema'
+import { useEditor, useEditorActions } from '../store/editor-provider'
+import { createNode, labels, type NodeKind } from '@zhiliu/workflow-schema'
 
-export function NodeLibrary({
-  flow,
-  definition,
-  write,
-  edit,
-  setSelected,
-  setSelectedEdge,
-  selectedEdge,
-  setTab,
-  openInspector,
-}: {
-  flow: ReactFlowInstance | null
-  definition: Definition
-  write: boolean
-  edit: (next: Definition, remember?: boolean) => void
-  setSelected: (value: string) => void
-  setTab: (value: string) => void
-  setSelectedEdge: (value: string) => void
-  selectedEdge: string
-  openInspector: () => void
-}) {
+export function NodeLibrary() {
+  const { addNode, removeElements, focusNode, openInspector, centerPosition } = useEditorActions()
+  const canEdit = useEditor((state) => state.canEdit)
+  const selectedEdge = useEditor((state) => state.selectedEdge)
+  const nodes = useEditor((state) => state.definition!.nodes)
   return (
     <div className="node-library">
       <h3>添加节点</h3>
@@ -35,21 +19,12 @@ export function NodeLibrary({
           variant="outline"
           className="quiet"
           key={kind}
-          disabled={!write || kind === 'start' || kind === 'end'}
+          disabled={!canEdit || kind === 'start' || kind === 'end'}
           onClick={() => {
-            const position = flow?.screenToFlowPosition({
-              x: window.innerWidth / 2,
-              y: window.innerHeight / 2,
-            }) ?? { x: 400, y: 300 }
-            const id = crypto.randomUUID()
-            toast.success('已添加' + labels[kind] + '节点')
-            setSelected(id)
-            setTab('config')
+            const position = centerPosition()
+            addNode(createNode(kind, crypto.randomUUID(), position.x, position.y))
             openInspector()
-            edit({
-              ...definition,
-              nodes: [...definition.nodes, createNode(kind, id, position.x, position.y)],
-            })
+            toast.success('已添加' + labels[kind] + '节点')
           }}
         >
           <NodeIcon kind={kind} />
@@ -59,32 +34,26 @@ export function NodeLibrary({
       ))}
       <hr />
       <h3>流程节点</h3>
-      {selectedEdge && write && (
+      {selectedEdge && canEdit && (
         <Button
           variant="outline"
           className="quiet"
           onClick={() => {
-            edit({
-              ...definition,
-              edges: definition.edges.filter((e) => e.id !== selectedEdge),
-            })
-            setSelectedEdge('')
+            removeElements([], [selectedEdge])
             toast.success('已删除连线')
           }}
         >
           删除所选连线
         </Button>
       )}
-      {definition.nodes.map((n) => (
+      {nodes.map((n) => (
         <Button
           variant="outline"
           className="quiet"
           key={n.id}
           onClick={() => {
-            setSelected(n.id)
-            setTab('config')
+            focusNode(n.id)
             openInspector()
-            void flow?.fitView({ nodes: [{ id: n.id }], maxZoom: 1, duration: 250 })
           }}
         >
           <NodeIcon kind={n.kind} />

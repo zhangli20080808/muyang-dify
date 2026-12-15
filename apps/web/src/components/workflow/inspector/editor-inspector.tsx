@@ -4,40 +4,19 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../ui/tabs'
 import { Play, Settings2, MousePointer2 } from 'lucide-react'
 import { NodeIcon } from '../../node-icon'
 import RunPanel from '../execution/run-panel'
-import { type ReactFlowInstance } from '@xyflow/react'
-import { labels, type Definition, type Issue } from '@zhiliu/workflow-schema'
+import { useEditor, useEditorActions } from '../store/editor-provider'
+import { labels } from '@zhiliu/workflow-schema'
 import Panel from './panel'
 
-export function EditorInspector({
-  flow,
-  definition,
-  write,
-  edit,
-  tab,
-  setTab,
-  selected,
-  setSelected,
-  workspaceId,
-  appId,
-  revision,
-  status,
-  issues,
-}: {
-  flow: ReactFlowInstance | null
-  definition: Definition
-  write: boolean
-  edit: (next: Definition, remember?: boolean) => void
-  setSelected: (value: string) => void
-  setTab: (value: string) => void
-  tab: string
-  selected: string
-  workspaceId: string
-  appId: string
-  revision: number
-  status: string
-  issues: Issue[] | null
-}) {
-  const node = definition.nodes.find((n) => n.id === selected)
+export function EditorInspector({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const { setTab, focusNode, updateNode, removeElements } = useEditorActions()
+  const tab = useEditor((state) => state.tab)
+  const node = useEditor((state) =>
+    state.definition?.nodes.find((node) => node.id === state.selected),
+  )
+  const canEdit = useEditor((state) => state.canEdit)
+  const issues = useEditor((state) => state.issues)
+  const edges = useEditor((state) => (state.issues ? state.definition?.edges : undefined))
   return (
     <div className="node-inspector">
       <Tabs value={tab} onValueChange={setTab}>
@@ -65,29 +44,16 @@ export function EditorInspector({
               <Panel
                 key={node.id}
                 node={node}
-                definition={definition}
                 workspaceId={workspaceId}
-                readonly={!write}
-                change={(updated) =>
-                  edit({
-                    ...definition,
-                    nodes: definition.nodes.map((n) => (n.id === updated.id ? updated : n)),
-                  })
-                }
+                readonly={!canEdit}
+                change={updateNode}
               />
-              {write && node.kind !== 'start' && node.kind !== 'end' && (
+              {canEdit && node.kind !== 'start' && node.kind !== 'end' && (
                 <Button
                   variant="outline"
                   className="quiet"
                   onClick={() => {
-                    edit({
-                      ...definition,
-                      nodes: definition.nodes.filter((n) => n.id !== node.id),
-                      edges: definition.edges.filter(
-                        (e) => e.source !== node.id && e.target !== node.id,
-                      ),
-                    })
-                    setSelected('')
+                    removeElements([node.id], [])
                     toast.success('已删除节点及关联连线')
                   }}
                 >
@@ -118,13 +84,8 @@ export function EditorInspector({
                   className={i.level === 'error' ? 'error' : 'quiet'}
                   key={index}
                   onClick={() => {
-                    const target =
-                      i.nodeId ?? definition.edges.find((e) => e.id === i.edgeId)?.source
-                    if (target) {
-                      setSelected(target)
-                      setTab('config')
-                      void flow?.fitView({ nodes: [{ id: target }], maxZoom: 1, duration: 250 })
-                    }
+                    const target = i.nodeId ?? edges?.find((e) => e.id === i.edgeId)?.source
+                    if (target) focusNode(target)
                   }}
                 >
                   {i.message.replace(
@@ -143,16 +104,27 @@ export function EditorInspector({
           className="inspector-content data-[state=inactive]:hidden"
         >
           {' '}
-          <RunPanel
-            workspaceId={workspaceId}
-            appId={appId}
-            definition={definition}
-            revision={revision}
-            saved={status === '已保存'}
-            write={write}
-          />
+          <EditorRunPanel workspaceId={workspaceId} appId={appId} />
         </TabsContent>
       </Tabs>
     </div>
+  )
+}
+
+function EditorRunPanel({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  // 运行表单读取开始节点的输入，运行详情还需要按节点 ID 展示最新名称。
+  const definition = useEditor((state) => state.definition!)
+  const revision = useEditor((state) => state.revision)
+  const saved = useEditor((state) => state.status === '已保存')
+  const canEdit = useEditor((state) => state.canEdit)
+  return (
+    <RunPanel
+      workspaceId={workspaceId}
+      appId={appId}
+      definition={definition}
+      revision={revision}
+      saved={saved}
+      write={canEdit}
+    />
   )
 }

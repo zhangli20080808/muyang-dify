@@ -1,5 +1,7 @@
 'use client'
-import { type Definition, type WorkflowNode } from '@zhiliu/workflow-schema'
+import { useRef } from 'react'
+import { useEditor, useEditorActions } from '../store/editor-provider'
+import { type WorkflowNode } from '@zhiliu/workflow-schema'
 import { StartFields } from './node-fields/start-fields'
 import { LlmFields } from './node-fields/llm-fields'
 import { HttpFields } from './node-fields/http-fields'
@@ -9,20 +11,76 @@ import { EndFields } from './node-fields/end-fields'
 import { field, upstreamOptions } from './node-fields/fields'
 export default function Panel({
   node,
-  definition,
-  change,
+  change: onChange,
   readonly,
   workspaceId,
 }: {
   node: WorkflowNode
-  definition: Definition
-  change: (node: WorkflowNode) => void
+  change: (node: WorkflowNode, field?: string, continuous?: boolean) => void
   workspaceId: string
   readonly: boolean
 }) {
+  // 连接或上游节点的输出声明改变时，变量选项也要跟着更新。
+  const definition = useEditor((state) => state.definition!)
+  const { finishField } = useEditorActions()
+  const inputRef = useRef<EventTarget | null>(null)
+  const groupRef = useRef(0)
+  const continuousRef = useRef(false)
+  const sliderRef = useRef(false)
+  function endInput() {
+    inputRef.current = null
+    continuousRef.current = false
+    sliderRef.current = false
+    finishField()
+  }
+  function change(updated: WorkflowNode) {
+    onChange(
+      updated,
+      inputRef.current ? String(groupRef.current) : undefined,
+      continuousRef.current,
+    )
+  }
   const options = upstreamOptions(definition, node.id)
   return (
-    <fieldset disabled={readonly} className="node-fields">
+    <fieldset
+      onChangeCapture={(event) => {
+        const target = event.target
+        if (
+          !(
+            target instanceof HTMLTextAreaElement ||
+            (target instanceof HTMLInputElement &&
+              ['text', 'number', 'range', 'url'].includes(target.type))
+          )
+        ) {
+          endInput()
+          return
+        }
+        if (target !== inputRef.current) {
+          groupRef.current++
+          inputRef.current = target
+        }
+      }}
+      onBlurCapture={endInput}
+      onCompositionStartCapture={() => {
+        continuousRef.current = true
+      }}
+      onCompositionEndCapture={() => {
+        continuousRef.current = false
+      }}
+      onPointerDownCapture={(event) => {
+        endInput()
+        if (event.target instanceof HTMLInputElement && event.target.type === 'range') {
+          sliderRef.current = true
+          continuousRef.current = true
+        }
+      }}
+      onPointerUpCapture={() => {
+        if (sliderRef.current) endInput()
+      }}
+      onPointerCancelCapture={endInput}
+      disabled={readonly}
+      className="node-fields"
+    >
       <legend>节点配置</legend>
       {field('节点名称', node.label, (label) => change({ ...node, label }))}
       <small>ID：{node.id}</small>

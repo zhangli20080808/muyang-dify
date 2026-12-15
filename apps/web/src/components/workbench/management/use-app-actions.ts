@@ -5,53 +5,68 @@ import { request } from '../../../lib/api'
 
 import type { AppInfo } from '../../../lib/app-info'
 
-export function useAppActions(w: string, load: () => Promise<void>) {
+/**
+ * 应用工作台的写操作集合：新建/编辑资料、归档/恢复。
+ *
+ * @param workspaceId - 当前工作区 ID
+ * @param reload - 数据变更后重建列表（由 useAppList 提供）
+ */
+export function useAppActions(workspaceId: string, reload: () => Promise<void>) {
   const router = useRouter()
-  const root = `/workspaces/${w}/apps`
-  const [toArchive, setToArchive] = useState<AppInfo | null>(null)
-  const [dialog, setDialog] = useState<'new' | AppInfo | null>(null)
+  const root = `/workspaces/${workspaceId}/apps`
+  /** 正在等待归档确认的应用，null 表示确认框关闭 */
+  const [pendingArchive, setPendingArchive] = useState<AppInfo | null>(null)
+  /** 资料编辑框的目标：'new' 表示新建，AppInfo 表示编辑该应用 */
+  const [editTarget, setEditTarget] = useState<'new' | AppInfo | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /** 同步闸门：挡住在请求进行中重复提交（busy 是异步 state，挡不住连点） */
   const operation = useRef(false)
   const createButton = useRef<HTMLButtonElement | null>(null)
-  const menuButtons = useRef<Record<string, HTMLButtonElement | null>>({})
+  /** 每张卡片菜单按钮的引用，用于关闭弹窗后把焦点还回去 */
+  const menuButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const returnFocus = useRef<HTMLElement | null>(null)
   const restoreFocus = (event: Event) => {
     event.preventDefault()
     ;(returnFocus.current?.isConnected ? returnFocus.current : createButton.current)?.focus()
   }
   const [template, setTemplate] = useState<string>()
-  function open(item: 'new' | AppInfo, starter?: { key: string; name: string }) {
+
+  /** 打开新建或编辑的资料弹窗，并记住触发它的按钮 */
+  function openEditor(target: 'new' | AppInfo, starter?: { key: string; name: string }) {
     setTemplate(starter?.key)
-    returnFocus.current = item === 'new' ? createButton.current : menuButtons.current[item.id]
+    returnFocus.current =
+      target === 'new' ? createButton.current : menuButtonRefs.current[target.id]
     setError('')
-    setDialog(item)
-    setTitle(item === 'new' ? (starter?.name ?? '') : item.name)
-    setDescription(item === 'new' ? '' : item.description)
+    setEditTarget(target)
+    setTitle(target === 'new' ? (starter?.name ?? '') : target.name)
+    setDescription(target === 'new' ? '' : target.description)
   }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!dialog || operation.current) return
+    if (!editTarget || operation.current) return
     operation.current = true
     setBusy(true)
     setError('')
-    const notification = toast.loading(dialog === 'new' ? '正在创建应用…' : '正在保存应用…')
+    const isCreating = editTarget === 'new'
+    const notification = toast.loading(isCreating ? '正在创建应用…' : '正在保存应用…')
     try {
-      const item = await request<AppInfo>(dialog === 'new' ? root : root + '/' + dialog.id, {
-        method: dialog === 'new' ? 'POST' : 'PATCH',
+      const app = await request<AppInfo>(isCreating ? root : root + '/' + editTarget.id, {
+        method: isCreating ? 'POST' : 'PATCH',
         body: JSON.stringify({
           name: title.trim(),
           description,
-          ...(dialog === 'new' ? { type: 'workflow', template } : {}),
+          ...(isCreating ? { type: 'workflow', template } : {}),
         }),
       })
-      toast.success(dialog === 'new' ? '应用创建成功' : '应用信息已更新', { id: notification })
-      if (dialog === 'new') router.push(`/w/${w}/apps/${item.id}/workflow`)
+      toast.success(isCreating ? '应用创建成功' : '应用信息已更新', { id: notification })
+      if (isCreating) router.push(`/w/${workspaceId}/apps/${app.id}/workflow`)
       else {
-        setDialog(null)
-        await load()
+        setEditTarget(null)
+        await reload()
       }
     } catch (e) {
       setError((e as Error).message)
@@ -61,19 +76,25 @@ export function useAppActions(w: string, load: () => Promise<void>) {
       setBusy(false)
     }
   }
-  async function archive(item: AppInfo) {
+
+  /**
+   * 归档或恢复。
+   * 归档会隐藏入口，所以先走确认框；恢复是可见的正向操作，直接执行。
+   */
+  async function toggleArchived(app: AppInfo) {
     if (operation.current) return
     operation.current = true
     setBusy(true)
     setError('')
-    const notification = toast.loading(item.archivedAt ? '正在恢复应用…' : '正在归档应用…')
+    const isRestoring = !!app.archivedAt
+    const notification = toast.loading(isRestoring ? '正在恢复应用…' : '正在归档应用…')
     try {
-      await request(root + '/' + item.id + (item.archivedAt ? '/restore' : ''), {
-        method: item.archivedAt ? 'POST' : 'DELETE',
+      await request(root + '/' + app.id + (isRestoring ? '/restore' : ''), {
+        method: isRestoring ? 'POST' : 'DELETE',
       })
-      setToArchive(null)
-      toast.success(item.archivedAt ? '应用已恢复' : '应用已归档', { id: notification })
-      await load()
+      setPendingArchive(null)
+      toast.success(isRestoring ? '应用已恢复' : '应用已归档', { id: notification })
+      await reload()
     } catch (e) {
       setError((e as Error).message)
       toast.error((e as Error).message, { id: notification })
@@ -83,28 +104,30 @@ export function useAppActions(w: string, load: () => Promise<void>) {
     }
   }
 
-  function requestArchive(item: AppInfo) {
+  /** 归档前先弹确认框（恢复不走这里） */
+  function requestArchiveConfirm(app: AppInfo) {
     setError('')
-    returnFocus.current = menuButtons.current[item.id]
-    setToArchive(item)
+    returnFocus.current = menuButtonRefs.current[app.id]
+    setPendingArchive(app)
   }
+
   return {
-    dialog,
-    setDialog,
+    editTarget,
+    setEditTarget,
     title,
     setTitle,
     description,
     setDescription,
     busy,
     error,
-    toArchive,
-    setToArchive,
+    pendingArchive,
+    setPendingArchive,
     createButton,
-    menuButtons,
+    menuButtonRefs,
     restoreFocus,
-    open,
+    openEditor,
     submit,
-    archive,
-    requestArchive,
+    toggleArchived,
+    requestArchiveConfirm,
   }
 }

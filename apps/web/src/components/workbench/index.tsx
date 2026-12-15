@@ -25,18 +25,18 @@ export default function Workbench({
   logout: () => void
 }) {
   const [space, setSpace] = useState('')
-  const w = space || spaces[0]?.id
-  const role = spaces.find((s) => s.id === w)?.role
-  const write = ['owner', 'admin', 'editor'].includes(role ?? '')
-  const list = useAppList(w)
+  const workspaceId = space || spaces[0]?.id
+  const role = spaces.find((s) => s.id === workspaceId)?.role
+  const canEdit = ['owner', 'admin', 'editor'].includes(role ?? '')
+  const list = useAppList(workspaceId)
   const { search, setSearch, archived, setArchived, rows, cursor, loading, load } = list
-  const actions = useAppActions(w ?? '', load)
-  const { busy, createButton, open } = actions
-  const error = actions.error || list.error
+  const appActions = useAppActions(workspaceId ?? '', load)
+  const { busy, createButton, openEditor } = appActions
+  const error = appActions.error || list.error
   return (
     <WorkspaceShell
       spaces={spaces}
-      workspaceId={w ?? ''}
+      workspaceId={workspaceId ?? ''}
       user={{ name, email }}
       active="apps"
       title="应用工作台"
@@ -48,20 +48,20 @@ export default function Workbench({
           <h1>应用工作台</h1>
           <p>选择模板开始，连接模型后即可测试和发布。</p>
         </div>
-        <Button ref={createButton} disabled={!write || busy} onClick={() => open('new')}>
+        <Button ref={createButton} disabled={!canEdit || busy} onClick={() => openEditor('new')}>
           <Plus />
           创建应用
         </Button>
       </header>
 
-      {write && (
+      {canEdit && (
         <section className="starters" aria-label="从模板创建">
           {[
             { key: 'chat', name: 'AI 对话', desc: '多轮追问 · 流式回答', icon: MessagesSquare },
             { key: 'knowledge', name: '知识库问答', desc: '检索文档 · 核对引用', icon: BookMarked },
             { key: 'tool', name: '图书查询工具', desc: '书号识别 · 只读库存', icon: Wrench },
           ].map((t) => (
-            <button key={t.key} disabled={busy} onClick={() => open('new', t)}>
+            <button key={t.key} disabled={busy} onClick={() => openEditor('new', t)}>
               <span>
                 <t.icon size={21} />
               </span>
@@ -93,7 +93,7 @@ export default function Workbench({
           </Button>
         </div>
       )}
-      {!write && w && (
+      {!canEdit && workspaceId && (
         <p className="mb-5 text-xs text-muted-foreground">
           当前空间为只读权限，可以查看应用与流程。
         </p>
@@ -110,8 +110,14 @@ export default function Workbench({
                 </CardContent>
               </Card>
             ))
-          : rows.map((item) => (
-              <AppCard key={item.id} item={item} w={w ?? ''} write={write} actions={actions} />
+          : rows.map((app) => (
+              <AppCard
+                key={app.id}
+                app={app}
+                workspaceId={workspaceId ?? ''}
+                canEdit={canEdit}
+                appActions={appActions}
+              />
             ))}
       </div>
       {!loading && !rows.length && !error && (
@@ -125,8 +131,8 @@ export default function Workbench({
           <p>
             {search ? '试试其他名称，或清空搜索条件。' : '从简单的流程开始，让模型为你的业务工作。'}
           </p>
-          {write && !archived && !search && (
-            <Button onClick={() => open('new')}>
+          {canEdit && !archived && !search && (
+            <Button onClick={() => openEditor('new')}>
               <Plus />
               创建工作流应用
             </Button>
@@ -143,7 +149,7 @@ export default function Workbench({
           {loading ? '加载中…' : '加载更多'}
         </Button>
       )}
-      {!w && (
+      {!workspaceId && (
         <div role="status" className="app-empty">
           正在读取工作空间，请稍候。
         </div>
@@ -152,7 +158,7 @@ export default function Workbench({
         <Workflow size={13} />
         织流 AI · 从想法到应用
       </footer>
-      <AppDialogs actions={actions} />
+      <AppDialogs appActions={appActions} />
     </WorkspaceShell>
   )
 }

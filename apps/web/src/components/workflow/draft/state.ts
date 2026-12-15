@@ -2,17 +2,29 @@ import type { Definition } from '@zhiliu/workflow-schema'
 export class History {
   past: Definition[] = []
   future: Definition[] = []
-  push(value: Definition) {
+  private lastKey?: string
+  private lastAt = 0
+  endGroup() {
+    this.lastKey = undefined
+  }
+  push(value: Definition, mergeKey?: string, now = Date.now(), continuous = false) {
+    // 合并时保留第一笔修改之前的快照，撤销一次即可回到输入前。
+    const merge = mergeKey && this.lastKey === mergeKey && (continuous || now - this.lastAt < 600)
+    this.lastKey = mergeKey
+    this.lastAt = now
+    if (merge) return
     this.past.push(structuredClone(value))
     this.past = this.past.slice(-50)
     this.future = []
   }
   undo(value: Definition) {
+    this.endGroup()
     const previous = this.past.pop()
     if (previous) this.future.push(structuredClone(value))
     return previous
   }
   redo(value: Definition) {
+    this.endGroup()
     const next = this.future.pop()
     if (next) this.past.push(structuredClone(value))
     return next

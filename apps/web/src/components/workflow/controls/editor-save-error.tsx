@@ -1,18 +1,19 @@
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { useState } from 'react'
-import type { useWorkflowDraft } from '../draft/use-workflow-draft'
+import { useEditor, useEditorActions } from '../store/editor-provider'
 
 export function EditorSaveError({
-  draft,
   reloadButton,
   confirmReload,
 }: {
-  draft: ReturnType<typeof useWorkflowDraft>
   reloadButton: React.RefObject<HTMLButtonElement | null>
   confirmReload: () => void
 }) {
-  const { error, status, save, download, signInAgain } = draft
+  const error = useEditor((state) => state.error)
+  const status = useEditor((state) => state.status)
+  const isSigningIn = useEditor((state) => state.isSigningIn)
+  const { save, download, signInAgain } = useEditorActions()
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   if (!error) return null
@@ -53,7 +54,7 @@ export function EditorSaveError({
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="密码"
             />
-            <Button>重新登录并保存</Button>
+            <Button disabled={isSigningIn}>{isSigningIn ? '登录中…' : '重新登录并保存'}</Button>
           </form>
         </>
       )}

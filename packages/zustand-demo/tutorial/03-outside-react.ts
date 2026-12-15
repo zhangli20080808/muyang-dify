@@ -20,8 +20,8 @@ export async function run03() {
   const second = store.getState().actions
   log('两次 getState().actions 是否同一引用', first === second)
   expect('actions 必须只创建一次', first === second, true)
-  console.log('   ↑ 你项目现在的 useWorkflowDraft 每次渲染都新建 edit/save，')
-  console.log('     所以子组件包 React.memo 一定失效。actions 进 store 后天然稳定。')
+  console.log('   ↑ 旧版 useWorkflowDraft 每次渲染都会重建 edit/save。')
+  console.log('     现在实际编辑器在工厂里创建一次 actions，避免函数引用变化影响子组件复用。')
 
   step('B：历史合并窗口（修"每敲一个字一步历史"）')
   // 注入假时钟，让输出可复现、且不必真的等待
