@@ -8,7 +8,7 @@ export function Brand({ caption }: { caption?: string }) {
           <Workflow size={20} strokeWidth={2.2} />
         </span>
         <span>
-          织流 <span className="font-normal text-muted-foreground">AI</span>
+          沐阳 <span className="font-normal text-muted-foreground">AI</span>
           {caption && (
             <small className="block text-[11px] font-normal tracking-normal text-muted-foreground">
               {caption}

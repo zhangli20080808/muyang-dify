@@ -6,7 +6,7 @@ export function SignInIntro() {
     <section className="intro">
       <Brand />
       <div className="intro-copy">
-        <span className="eyebrow">织流工作空间</span>
+        <span className="eyebrow">沐阳 AI 工作空间</span>
         <h1>
           从一份文档
           <br />

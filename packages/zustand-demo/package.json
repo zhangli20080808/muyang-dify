@@ -1,0 +1,17 @@
+{
+  "name": "@zhiliu/zustand-demo",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "zustand 学习 demo：与 @zhiliu/web 工作流编辑器同构的最小实现",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "tutorial": "tsx tutorial/run.ts"
+  },
+  "dependencies": {
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.3"
+  }
+}
