@@ -7,9 +7,11 @@ type AppInfo = {
   description: string
   releaseId: string
   version: number
+  outputs: Field[]
   inputs: Field[]
 }
-type Run = {
+export type Run = {
+  conversationId?: string | null
   id: string
   releaseId: string
   status: string
@@ -85,6 +87,7 @@ export function usePublishedApp(workspaceId: string, appId: string) {
         )
         if (['queued', 'running'].includes(r.status)) timer = setTimeout(poll, 1000)
         else if (r.status === 'succeeded') toast.success('应用运行完成，请查看结果')
+        else if (r.status === 'cancelled') toast.success('已取消生成')
         else toast.error('应用运行未成功，请查看结果中的错误信息')
       } catch (e) {
         if (active)
@@ -157,6 +160,7 @@ export function usePublishedApp(workspaceId: string, appId: string) {
     values,
     setValues,
     history,
+    setHistory,
     selected,
     setSelected,
     error,

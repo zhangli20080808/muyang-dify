@@ -1,3 +1,5 @@
+import { Study1797300000000 } from './migrations/Study1797300000000'
+import { LearningNotes1797200000000 } from './migrations/LearningNotes1797200000000'
 import { LocalEmbedding1797000000000 } from './migrations/LocalEmbedding1797000000000'
 import { Knowledge1796900000000 } from './migrations/Knowledge1796900000000'
 import { Publications1796800000000 } from './migrations/Publications1796800000000'
@@ -27,6 +29,8 @@ export function databaseOptions(url = process.env.DATABASE_URL): DataSourceOptio
       Knowledge1796900000000,
       LocalEmbedding1797000000000,
       AppKeyReveal1797100000000,
+      LearningNotes1797200000000,
+      Study1797300000000,
     ],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false,

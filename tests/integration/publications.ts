@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { chapters } from '../../apps/web/src/app/learn/course'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createApp } from '../../apps/api/src/bootstrap'
@@ -11,6 +12,7 @@ import {
 import { WorkflowRunner } from '../../apps/worker/src/workflow-runner'
 import { OpenAICompatibleGateway } from '../../packages/workflow-engine/src'
 async function main() {
+  delete process.env.DISABLE_REGISTRATION
   const original = process.env.DATABASE_URL!,
     admin = createDatabase()
   await admin.initialize()
@@ -109,8 +111,56 @@ async function main() {
     assert.equal(info.data.data.releaseId, release.id)
     assert.equal(info.data.data.definition, undefined)
     assert.equal(info.data.data.inputs[0].name, 'query')
+    process.env.DISABLE_REGISTRATION = 'true'
+    assert.equal(
+      (
+        await call('/auth/register', '', 'POST', {
+          name: '关闭注册',
+          email: 'closed@example.com',
+          password: 'closed-form-test-only!',
+        })
+      ).status,
+      403,
+    )
+    delete process.env.DISABLE_REGISTRATION
+    // 课程显示顺序不参与进度主键，所有可见章节都必须能在服务端保存。
+    assert.equal(new Set(chapters.map((c) => c.id)).size, chapters.length)
+    for (const chapter of chapters) {
+      assert.equal(
+        (
+          await call('/learning/progress/' + chapter.id, editor.token, 'PUT', {
+            status: 'learning',
+          })
+        ).status,
+        200,
+        chapter.id,
+      )
+    }
+    assert.equal(
+      (await call('/learning/progress/06-09', viewer.token, 'PUT', { status: 'new' })).status,
+      400,
+    )
+    const progressPath = '/learning/progress/11-01'
+    for (const status of ['learning', 'review'])
+      assert.equal((await call(progressPath, viewer.token, 'PUT', { status })).status, 200)
+    assert.equal((await call(progressPath, viewer.token, 'PUT', { status: 'bad' })).status, 400)
+    const marks = (await call('/learning/progress', viewer.token)).data.data
+    assert.equal(marks.length, 1)
+    assert.equal(marks[0].status, 'review')
+    assert.deepEqual((await call('/learning/progress', owner.token)).data.data, [])
+    const notePath = '/learning/chapters/11-01/notes'
+    const note = await call(notePath, viewer.token, 'POST', { title: '笔记', content: '100%' })
+    assert.equal(note.status, 201)
+    assert.equal((await call('/learning/notes?search=%25', viewer.token)).data.data.length, 1)
+    assert.deepEqual((await call('/learning/notes', owner.token)).data.data, [])
+    assert.equal(
+      (await call(notePath + '/' + note.data.data.id, owner.token, 'DELETE')).status,
+      404,
+    )
+    const conversationId = randomUUID()
     const run = await call(root + '/published/runs', viewer.token, 'POST', {
       releaseId: release.id,
+      conversationId,
       inputs: { query: 'Phase five test' },
     })
     assert.equal(run.status, 202, JSON.stringify(run.data))
@@ -132,6 +182,14 @@ async function main() {
       ).status,
       400,
     )
+    const follow = (releaseId: string) =>
+      call(root + '/published/runs', viewer.token, 'POST', {
+        conversationId,
+        releaseId,
+        inputs: { query: 'repeat' },
+      })
+    assert.equal((await follow(release.id)).status, 409)
+    assert.equal((await call(root + '/runs/' + run.data.data.id, owner.token)).status, 404)
     const runner = new WorkflowRunner(db, {
       async generate(r) {
         return { content: 'fixture:' + r.userPrompt, usage: { inputTokens: 2, outputTokens: 3 } }
@@ -142,6 +200,13 @@ async function main() {
     assert.equal(result.data.data.status, 'succeeded')
     assert.ok(result.data.data.output.answer.includes('Phase five test'))
     assert.equal((await call(root + '/published/runs', viewer.token)).data.data.length, 1)
+    assert.equal((await follow(release.id)).status, 202)
+    await runner.runOnce()
+    const chats = root + '/published/runs?conversationId=' + conversationId
+    const turns = (await call(chats, viewer.token)).data.data
+    assert.equal(turns.length, 2)
+    assert.match(turns[0].output.answer, /Phase five test/)
+    assert.deepEqual((await call(chats, owner.token)).data.data, [])
     // Edit and publish v2; old releases and key bindings keep the original snapshot.
     definition.nodes.find((n: any) => n.kind === 'llm').config.userPrompt = 'v2 {{start.query}}'
     draft = await call(root + '/workflow/draft', owner.token)
@@ -157,6 +222,7 @@ async function main() {
       await call(root + '/releases', owner.token, 'POST', { revision: updated.data.data.revision })
     ).data.data
     assert.equal(release2.version, 2)
+    assert.equal((await follow(release2.id)).status, 409)
     assert.equal(
       (
         await call(root + '/published/runs', viewer.token, 'POST', {
@@ -259,7 +325,10 @@ async function main() {
     ).data.data
     assert.equal((await call(invoke + '/' + apiRun.id, key2.apiKey)).status, 404)
     await db.getRepository(AppApiKey).update({ id: key2.id }, { expiresAt: new Date(0) })
-    assert.equal((await call(root + '/api-keys/' + key2.id + '/reveal', owner.token, 'POST')).data.error.code, 'KEY_INACTIVE')
+    assert.equal(
+      (await call(root + '/api-keys/' + key2.id + '/reveal', owner.token, 'POST')).data.error.code,
+      'KEY_INACTIVE',
+    )
     assert.equal(
       (await call(invoke, key2.apiKey, 'POST', { inputs: { query: 'expired' } })).status,
       401,

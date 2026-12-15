@@ -72,12 +72,16 @@ export function AppCard({
         {!item.archivedAt && (
           <nav className="my-3 flex gap-4 text-xs">
             <a href={`/w/${w}/apps/${item.id}/publish`}>发布与 API</a>
-            <a href={`/w/${w}/apps/${item.id}/use`}>使用应用 ↗</a>
+            {item.publishedReleaseId && (
+              <a className="font-semibold text-primary" href={`/w/${w}/apps/${item.id}/use`}>
+                使用应用 ↗
+              </a>
+            )}
           </nav>
         )}
         <div className="app-card-bottom">
           <Badge variant="secondary" className="font-normal text-[10px]">
-            工作流{item.archivedAt ? ' · 已归档' : ''}
+            {item.archivedAt ? '已归档' : item.publishedReleaseId ? '已发布' : '草稿'}
           </Badge>
           <time dateTime={item.updatedAt}>
             更新于 {new Date(item.updatedAt).toLocaleDateString()}

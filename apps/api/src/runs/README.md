@@ -10,6 +10,8 @@ RunsController → RunsService → WorkflowRun → Worker → 节点执行记录
 
 ## NestJS 实现
 
+对话详情、事件和取消操作校验会话所属用户。Worker 仅拼接同版本本人最近 6 轮成功问答，问题和答案各截取 600、1200 个字符。工具通过固定目录查询，不执行模型指定的函数。
+
 入口位于本目录 Controller 和 Service。沿调用链查看 Guard、参数校验与依赖注入，跨模块依赖以对应 Module 的 imports / exports 为准。
 
 ## 数据库设计

@@ -5,7 +5,7 @@ import { WorkspaceShell } from '../workspace/workspace-shell'
 import { Button } from '../ui/button'
 import { Card, CardContent } from '../ui/card'
 import { Skeleton } from '../ui/skeleton'
-import { Plus, Workflow } from 'lucide-react'
+import { Plus, Workflow, MessagesSquare, BookMarked, Wrench, ArrowUpRight } from 'lucide-react'
 
 import '../workspace/workspace.css'
 import { useAppList } from './list/use-app-list'
@@ -45,29 +45,35 @@ export default function Workbench({
     >
       <header className="workbench-heading">
         <div>
-          <span className="eyebrow">YOUR AI WORKSPACE</span>
           <h1>应用工作台</h1>
-          <p>将灵感连接成工作流，构建属于你的 AI 应用。</p>
+          <p>选择模板开始，连接模型后即可测试和发布。</p>
         </div>
         <Button ref={createButton} disabled={!write || busy} onClick={() => open('new')}>
           <Plus />
           创建应用
         </Button>
       </header>
-      <div className="workbench-banner">
-        <div className="banner-icon">
-          <Workflow size={25} />
-        </div>
-        <div>
-          <h2>让每个想法，都有一条实现路径。</h2>
-          <p>从「开始 → 大模型 → 结束」出发，编排、测试并持续完善。</p>
-        </div>
-        <span className="banner-decoration" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-      </div>
+
+      {write && (
+        <section className="starters" aria-label="从模板创建">
+          {[
+            { key: 'chat', name: 'AI 对话', desc: '多轮追问 · 流式回答', icon: MessagesSquare },
+            { key: 'knowledge', name: '知识库问答', desc: '检索文档 · 核对引用', icon: BookMarked },
+            { key: 'tool', name: '图书查询工具', desc: '书号识别 · 只读库存', icon: Wrench },
+          ].map((t) => (
+            <button key={t.key} disabled={busy} onClick={() => open('new', t)}>
+              <span>
+                <t.icon size={21} />
+              </span>
+              <div>
+                <strong>{t.name}</strong>
+                <p>{t.desc}</p>
+              </div>
+              <ArrowUpRight size={16} />
+            </button>
+          ))}
+        </section>
+      )}
       <AppFilters
         archived={archived}
         setArchived={setArchived}

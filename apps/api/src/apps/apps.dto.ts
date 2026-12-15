@@ -12,7 +12,14 @@ export const appFields = {
 
 /** 创建应用请求体校验，type 固定为 'workflow'，不允许额外字段 */
 export const createAppSchema = z
-  .object({ ...appFields, type: z.literal('workflow').describe('应用类型，目前必须填写 workflow') })
+  .object({
+    ...appFields,
+    template: z
+      .enum(['chat', 'knowledge', 'tool'])
+      .optional()
+      .describe('选择对话、知识问答或工具示例'),
+    type: z.literal('workflow').describe('应用类型，目前必须填写 workflow'),
+  })
   .strict()
 
 /** 更新应用请求体校验，所有字段均为可选，不允许额外字段 */

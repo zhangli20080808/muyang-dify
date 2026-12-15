@@ -1,4 +1,6 @@
 'use client'
+import { useState } from 'react'
+import { Chat } from './chat'
 import { Brand } from '../brand'
 import { Button } from '../ui/button'
 import { usePublishedApp } from './use-published-app'
@@ -14,9 +16,28 @@ export default function PublishedApp({
 }) {
   const execution = usePublishedApp(workspaceId, appId)
   const { app, error, loading, busy, values, setReload } = execution
+  const [form, setForm] = useState(false)
+  const chat =
+    app?.inputs.length === 1 &&
+    app.inputs[0].name === 'query' &&
+    app.inputs[0].type === 'text' &&
+    app.outputs.some((o) => o.name === 'answer' && o.type === 'text')
+  if (chat && !form)
+    return (
+      <Chat
+        root={`/workspaces/${workspaceId}/apps/${appId}`}
+        execution={execution}
+        form={() => setForm(true)}
+      />
+    )
   return (
     <main className="doc-page max-w-5xl">
       <Brand />
+      {chat && (
+        <Button disabled={busy} onClick={() => setForm(false)}>
+          返回对话
+        </Button>
+      )}
       <nav className="my-5 flex flex-wrap gap-5 text-sm">
         <a href="/">← 工作台 / 登录</a>
         <a href={`/w/${workspaceId}/apps/${appId}/publish`}>发布与 API</a>

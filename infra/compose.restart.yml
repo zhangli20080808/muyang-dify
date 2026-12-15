@@ -1,0 +1,5 @@
+services:
+  postgres:
+    restart: unless-stopped
+  qdrant:
+    restart: unless-stopped

@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm'
 import { localChatModels } from '@zhiliu/model-providers'
 import { ModelsService } from '../models/models.service'
 import { Inject, Injectable } from '@nestjs/common'
@@ -116,7 +117,12 @@ export class RunsService {
     definition: Definition,
     revision: number,
     inputs: Record<string, unknown>,
-    origin: { releaseId?: string; apiKeyId?: string; source?: 'draft' | 'published' | 'api' } = {},
+    origin: {
+      conversationId?: string
+      releaseId?: string
+      apiKeyId?: string
+      source?: 'draft' | 'published' | 'api'
+    } = {},
   ) {
     await this.checkDefinition(definition, w)
     try {
@@ -152,6 +158,7 @@ export class RunsService {
     await this.apps.findOne(userId, w, appId)
     const run = await this.db.getRepository(WorkflowRun).findOneBy({ id, workspaceId: w, appId })
     if (!run) fail(404, 'NOT_FOUND', '运行记录不存在')
+    if (run.conversationId && run.createdById !== userId) fail(404, 'NOT_FOUND', '运行记录不存在')
     if (run.source !== 'draft' && run.createdById !== userId) {
       const space = await this.apps.access(userId, w)
       if (space.role === 'viewer') fail(404, 'NOT_FOUND', '运行记录不存在')
@@ -168,7 +175,10 @@ export class RunsService {
               { workspaceId: w, appId, source: 'draft' },
               { workspaceId: w, appId, createdById: userId },
             ]
-          : { workspaceId: w, appId },
+          : [
+              { workspaceId: w, appId, conversationId: IsNull() },
+              { workspaceId: w, appId, createdById: userId },
+            ],
       order: { createdAt: 'DESC', id: 'DESC' },
       take: 20,
       select: {
@@ -190,8 +200,8 @@ export class RunsService {
     return { ...run, nodes }
   }
   async cancel(userId: string, w: string, appId: string, id: string) {
-    await this.apps.findOne(userId, w, appId, true)
-    await this.find(userId, w, appId, id)
+    const own = await this.find(userId, w, appId, id)
+    if (!own.conversationId) await this.apps.findOne(userId, w, appId, true)
     await this.db.query(
       `UPDATE "WorkflowRun" SET "cancelRequested"=TRUE,status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END,"finishedAt"=CASE WHEN status='queued' THEN NOW() ELSE "finishedAt" END WHERE id=$1 AND status IN ('queued','running')`,
       [id],

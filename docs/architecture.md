@@ -208,3 +208,16 @@ DeepSeek 当前官方标识 `deepseek-flash`、地址 `https://api.deepseek.com`
 `apps/web/src/app` 放路由入口，`components` 按业务组织。工作流下的 `canvas/` 放画布和节点库，`controls/` 放编辑器工具栏和弹窗，`draft/` 管草稿保存、快捷键和历史，`inspector/` 放配置区和六类节点表单，`execution/` 放测试运行及事件流。知识库按 `list/`、`detail/` 和 `detail/documents/` 组织。工作空间外壳与身份读取放在 `components/workspace`。开发记录栏目在 `app/development/sections`，阅读组件在 `app/development/reader`。完整映射见[前端 UI 记录](phases/03-ui-upgrade.md)。
 
 模块学习目录新增应用、草稿、运行、模型、发布、空间和健康检查入口，按架构、NestJS、数据、API 和验证组织。表与接口来自生成目录，详细接口契约见 OpenAPI。
+
+
+## 章节学习笔记（2026-12-13）
+
+学习页每章可按登录用户保存多条笔记，包含名称和正文；支持查看、编辑和删除。执行 `pnpm db:migrate` 后重启 API 和 Web。笔记仅本人可访问，迁移和接口细节见 `apps/api/src/learning-notes/README.md`。前两个学习阶段已补充章节解释、示例和实践任务。
+
+## 2026-12-15 · 项目练习与应用交付
+
+先执行 `pnpm db:migrate`，再重启 Web、API、Worker。Study1797300000000 增加 LearningProgress 与 WorkflowRun.conversationId。学习页通过 GET /api/v1/learning/progress、PUT /api/v1/learning/progress/:chapter 和 GET /api/v1/learning/notes?search= 保存状态与查询本人笔记，详情见 apps/api/src/learning-notes/README.md。
+
+创建应用时可选 template 为 chat、knowledge 或 tool。配置模型并测试，知识问答需另选知识库，图书工具使用固定示例目录并额外调用一次模型。发布后单一文本 query 输入、含文本 answer 输出的应用默认打开对话，也可切回表单。成员 POST published/runs 可附 UUID conversationId，GET 同路径可按此字段查询最近 100 轮，默认最近 20 次运行。Worker 只读取同用户、空间、应用、版本、会话内最近六轮成功问答。使用新版本需开启新会话。来源列表为检索命中，需核对回答中的编号。
+
+执行 `pnpm test:publications` 和 `pnpm test:knowledge` 可使用本地测试服务验证链路。单机部署与评测见仓库 docs/deployment.md。DISABLE_REGISTRATION=true 让 API 拒绝注册并返回 403，NEXT_PUBLIC_DISABLE_REGISTRATION=true 在构建时隐藏注册入口，默认均关闭限制。应用模型评测需显式提供 EVAL_URL、EVAL_APP_ID 和 EVAL_APP_KEY，`node scripts/evaluate.mjs --list` 仅列题。

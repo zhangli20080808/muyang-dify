@@ -135,6 +135,7 @@ export class PublicationsService {
     a: string,
     releaseId: string,
     inputs: Record<string, unknown>,
+    conversationId?: string,
   ) {
     await this.apps.findOne(user, w, a)
     return this.db.transaction(async (tx) => {
@@ -147,6 +148,27 @@ export class PublicationsService {
         appId: a,
         workspaceId: w,
       })
+      // 同一应用的创建请求在上面的事务锁内串行执行，避免连续追问抢跑。
+      if (conversationId) {
+        if (typeof inputs.query !== 'string' || !inputs.query.trim())
+          fail(400, 'INVALID_MESSAGE', '请填写问题')
+        const last = await tx
+          .getRepository(WorkflowRun)
+          .findOne({
+            where: {
+              conversationId,
+              workspaceId: w,
+              appId: a,
+              createdById: user,
+              source: 'published',
+            },
+            order: { createdAt: 'DESC' },
+          })
+        if (last && last.releaseId !== releaseId)
+          fail(409, 'NEW_CONVERSATION', '版本已变更，请新建对话')
+        if (last && ['running', 'queued'].includes(last.status))
+          fail(409, 'CHAT_BUSY', '上一轮还在生成')
+      }
       return this.runInfo(
         await this.runs.enqueue(
           tx,
@@ -156,7 +178,7 @@ export class PublicationsService {
           r.definition as Definition,
           r.sourceRevision,
           inputs,
-          { source: 'published', releaseId },
+          { source: 'published', releaseId, conversationId },
         ),
       )
     })
@@ -167,6 +189,7 @@ export class PublicationsService {
       id: run.id,
       releaseId: run.releaseId ?? null,
       source: run.source,
+      conversationId: run.conversationId ?? null,
       status: run.status,
       inputs: run.inputs,
       output: run.output ?? null,
@@ -176,13 +199,19 @@ export class PublicationsService {
       finishedAt: run.finishedAt ?? null,
     }
   }
-  async history(user: string, w: string, a: string) {
+  async history(user: string, w: string, a: string, conversationId?: string) {
     await this.apps.findOne(user, w, a)
     return (
       await this.db.getRepository(WorkflowRun).find({
-        where: { workspaceId: w, appId: a, createdById: user, source: 'published' },
+        where: {
+          workspaceId: w,
+          appId: a,
+          createdById: user,
+          source: 'published',
+          ...(conversationId ? { conversationId } : {}),
+        },
         order: { createdAt: 'DESC', id: 'DESC' },
-        take: 20,
+        take: conversationId ? 100 : 20,
       })
     ).map((r) => this.runInfo(r))
   }

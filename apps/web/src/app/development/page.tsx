@@ -219,7 +219,7 @@ export default function Development() {
       <div className={styles.topbar}>
         <Brand caption="开发文档" />
         <div className={styles.topActions}>
-          <a href="/learn">AI 学习 Demo →</a>
+          <a href="/learn">全栈学习 →</a>
           <DocSearch entries={searchEntries} navigate={navigate} />
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogTrigger asChild>

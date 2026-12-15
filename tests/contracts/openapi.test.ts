@@ -15,12 +15,12 @@ test('all controller routes appear exactly once in the incremental phase documen
   const docs = [1, 2, 3, 4, 5, 6].map((n) => load('phase-0' + n)),
     all = load('all'),
     actual = docs.flatMap(keys)
-  assert.equal(actual.length, 49)
-  assert.equal(new Set(actual).size, 49)
+  assert.equal(actual.length, 56)
+  assert.equal(new Set(actual).size, 56)
   assert.deepEqual([...actual].sort(), keys(all).sort())
   assert.deepEqual(
     docs.map((d) => keys(d).length),
-    [8, 9, 6, 4, 13, 9],
+    [15, 9, 6, 4, 13, 9],
   )
   assert.deepEqual(
     keys(all).sort(),

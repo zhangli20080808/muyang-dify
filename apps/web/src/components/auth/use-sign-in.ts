@@ -13,8 +13,14 @@ export function useSignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [spaces, setSpaces] = useState<WorkspaceSummary[]>([])
-  const [email, setEmail] = useState('admin@zhiliu.local')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState(
+    process.env.NODE_ENV === 'development' ? 'admin@zhiliu.local' : '',
+  )
+  const [password, setPassword] = useState(
+    process.env.NODE_ENV === 'development'
+      ? (process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD ?? '')
+      : '',
+  )
   const [showPassword, setShowPassword] = useState(false)
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
@@ -86,6 +92,11 @@ export function useSignIn() {
       clearAccessToken()
       setMe(null)
       setSpaces([])
+      setPassword(
+        process.env.NODE_ENV === 'development'
+          ? (process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD ?? '')
+          : '',
+      )
     } catch (e) {
       setError((e as Error).message)
       toast.error((e as Error).message)

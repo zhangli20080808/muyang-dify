@@ -7,7 +7,17 @@ import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
 import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from '../ui/sheet'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
-import { BookOpen, ChevronRight, LayoutGrid, Layers, Library, LogOut, Menu } from 'lucide-react'
+import {
+  GraduationCap,
+  NotebookPen,
+  BookOpen,
+  ChevronRight,
+  LayoutGrid,
+  Layers,
+  Library,
+  LogOut,
+  Menu,
+} from 'lucide-react'
 import './workspace.css'
 
 export type ShellSection = 'apps' | 'knowledge' | 'models'
@@ -34,14 +44,20 @@ export function WorkspaceShell({
 }) {
   const role = spaces.find((s) => s.id === workspaceId)?.role
   const items = [
+    { key: 'apps', href: '/', icon: LayoutGrid, label: '应用工作台' },
     { key: 'models', href: `/w/${workspaceId}/models`, icon: Layers, label: '模型服务' },
     { key: 'knowledge', href: `/w/${workspaceId}/knowledge`, icon: Library, label: '知识库' },
-    { key: 'apps', href: '/', icon: LayoutGrid, label: '应用工作台' },
+
     { key: 'development', href: '/development', icon: BookOpen, label: '开发记录' },
-    { key: 'learn', href: '/learn', icon: BookOpen, label: 'AI 学习 Demo' },
+    { key: 'learn', href: '/learn', icon: GraduationCap, label: '全栈学习' },
+    { key: 'notes', href: '/learn#notes', icon: NotebookPen, label: '我的笔记' },
   ].filter(
     (item) =>
-      workspaceId || item.key === 'apps' || item.key === 'development' || item.key === 'learn',
+      workspaceId ||
+      item.key === 'apps' ||
+      item.key === 'development' ||
+      item.key === 'learn' ||
+      item.key === 'notes',
   )
   const navigation = (
     <>
@@ -66,26 +82,28 @@ export function WorkspaceShell({
         {items.map(({ key, href, icon: Icon, label }) => {
           const current = active === key
           return (
-            <Button
-              key={key}
-              variant={current ? 'secondary' : 'ghost'}
-              className={`w-full justify-start${current ? ' nav-active' : ''}`}
-              asChild
-            >
-              <a href={href} aria-current={current ? 'page' : undefined}>
-                <Icon />
-                {label}
-              </a>
-            </Button>
+            <div key={key}>
+              {key === 'development' && <div className="sidebar-caption mt-6 mb-2">学习与参考</div>}
+              <Button
+                variant={current ? 'secondary' : 'ghost'}
+                className={`w-full justify-start${current ? ' nav-active' : ''}`}
+                asChild
+              >
+                <a href={href} aria-current={current ? 'page' : undefined}>
+                  <Icon />
+                  {label}
+                </a>
+              </Button>
+            </div>
           )
         })}
       </nav>
       <div className="sidebar-help">
         <Layers size={18} />
-        <strong>从一个工作流开始</strong>
-        <p>连接模型、数据和业务，让想法成为可运行的应用。</p>
-        <a href="/development#startup">
-          查看使用指引 <ChevronRight size={13} />
+        <strong>本周练习 · 知识问答</strong>
+        <p>上传一份制度文档，试着让回答带上原文行号。</p>
+        <a href="/learn#03-09">
+          打开练习 <ChevronRight size={13} />
         </a>
       </div>
       <div className="account">

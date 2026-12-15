@@ -168,3 +168,5 @@ curl -i -X POST "http://127.0.0.1:4301/api/v1/workspaces/$WORKSPACE_ID/knowledge
 网页学习版按架构、实现、数据、API 和实操分章。实现页签随文档生成从 KnowledgeService 与 KnowledgeStore 提取方法，表字段、外键和接口来自同一份生成目录。 [知识库学习页](http://localhost:4300/development#knowledge-learning)
 
 数据库设计和 API 设计在学习网页与登录模块复用同一套表字段、关系和端点卡片。9 个知识库端点均提供请求、成功响应和常见错误三个页签。检索是读取操作，viewer 可执行；上传、创建、重建和删除需要写权限。
+
+知识问答模板将 content 注入提示词，sources 作为 JSON 文本输出。引用编号对应检索顺序，需核对文件名与行号。短追问会在检索前补上上一轮问题。

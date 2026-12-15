@@ -176,6 +176,16 @@
               }
             }
           },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "失败；业务错误见接口说明与统一 error.code",
             "content": {
@@ -563,6 +573,1047 @@
                     "data",
                     "requestId"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/notes": {
+      "get": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "get_learning_notes",
+        "summary": "搜索我的笔记",
+        "description": "【第1期新增】Bearer JWT。search 可选，最多 160 字符。按标题或正文匹配，最近 100 条。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "search 可选，最多 160 字符"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；按标题或正文匹配，最近 100 条",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "title": "笔记名称",
+                            "description": "本人填写的笔记名称"
+                          },
+                          "content": {
+                            "type": "string",
+                            "title": "笔记内容",
+                            "description": "本人填写的纯文本",
+                            "maxLength": 50000
+                          },
+                          "id": {
+                            "type": "string",
+                            "title": "资源标识",
+                            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                          },
+                          "userId": {
+                            "type": "string",
+                            "title": "用户编号",
+                            "description": "登录用户标识"
+                          },
+                          "chapter": {
+                            "type": "string",
+                            "title": "章节编号",
+                            "description": "课程中稳定的章节标识"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "创建时间",
+                            "description": "创建时间，UTC ISO 8601 格式"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "更新时间",
+                            "description": "更新时间，UTC ISO 8601 格式"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "content",
+                          "id",
+                          "userId",
+                          "chapter",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      },
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/progress": {
+      "get": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "get_learning_progress",
+        "summary": "我的学习进度",
+        "description": "【第1期新增】Bearer JWT。无。按更新时间倒序。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功；按更新时间倒序",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chapter": {
+                            "type": "string",
+                            "title": "章节编号",
+                            "description": "课程中稳定的章节标识"
+                          },
+                          "status": {
+                            "title": "学习状态",
+                            "description": "未开始、学习中、已掌握或待复习",
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "learning",
+                              "mastered",
+                              "review"
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "更新时间",
+                            "description": "更新时间，UTC ISO 8601 格式"
+                          }
+                        },
+                        "required": [
+                          "chapter",
+                          "status",
+                          "updatedAt"
+                        ]
+                      },
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/progress/{chapter}": {
+      "put": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "put_learning_progress_chapter",
+        "summary": "设置章节状态",
+        "description": "【第1期新增】Bearer JWT。{status: new | learning | review | mastered}。返回更新后的章节状态。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chapter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{chapter}}"
+            },
+            "example": "{{chapter}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{chapter}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "title": "学习状态",
+                    "description": "未开始、学习中、已掌握或待复习",
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "learning",
+                      "mastered",
+                      "review"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功；返回更新后的章节状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "chapter": {
+                          "type": "string",
+                          "title": "章节编号",
+                          "description": "课程中稳定的章节标识"
+                        },
+                        "status": {
+                          "title": "学习状态",
+                          "description": "未开始、学习中、已掌握或待复习",
+                          "type": "string",
+                          "enum": [
+                            "new",
+                            "learning",
+                            "mastered",
+                            "review"
+                          ]
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "更新时间",
+                          "description": "更新时间，UTC ISO 8601 格式"
+                        }
+                      },
+                      "required": [
+                        "chapter",
+                        "status",
+                        "updatedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/chapters/{chapter}/notes": {
+      "get": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "get_learning_chapters_chapter_notes",
+        "summary": "章节笔记列表",
+        "description": "【第1期新增】Bearer JWT；仅本人。GET 列表或 POST {title,content}。返回本人章节笔记。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chapter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{chapter}}"
+            },
+            "example": "{{chapter}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{chapter}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；返回本人章节笔记",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "title": "笔记名称",
+                            "description": "本人填写的笔记名称"
+                          },
+                          "content": {
+                            "type": "string",
+                            "title": "笔记内容",
+                            "description": "本人填写的纯文本",
+                            "maxLength": 50000
+                          },
+                          "id": {
+                            "type": "string",
+                            "title": "资源标识",
+                            "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                          },
+                          "userId": {
+                            "type": "string",
+                            "title": "用户编号",
+                            "description": "登录用户标识"
+                          },
+                          "chapter": {
+                            "type": "string",
+                            "title": "章节编号",
+                            "description": "课程中稳定的章节标识"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "创建时间",
+                            "description": "创建时间，UTC ISO 8601 格式"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "title": "更新时间",
+                            "description": "更新时间，UTC ISO 8601 格式"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "content",
+                          "id",
+                          "userId",
+                          "chapter",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      },
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "post_learning_chapters_chapter_notes",
+        "summary": "创建章节笔记",
+        "description": "【第1期新增】Bearer JWT；仅本人。GET 列表或 POST {title,content}。返回本人章节笔记。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chapter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{chapter}}"
+            },
+            "example": "{{chapter}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{chapter}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "title": "笔记名称",
+                    "description": "本人填写的笔记名称"
+                  },
+                  "content": {
+                    "type": "string",
+                    "title": "笔记内容",
+                    "description": "本人填写的纯文本",
+                    "maxLength": 50000
+                  }
+                },
+                "required": [
+                  "title",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功；返回本人章节笔记",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "title": "笔记名称",
+                          "description": "本人填写的笔记名称"
+                        },
+                        "content": {
+                          "type": "string",
+                          "title": "笔记内容",
+                          "description": "本人填写的纯文本",
+                          "maxLength": 50000
+                        },
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "userId": {
+                          "type": "string",
+                          "title": "用户编号",
+                          "description": "登录用户标识"
+                        },
+                        "chapter": {
+                          "type": "string",
+                          "title": "章节编号",
+                          "description": "课程中稳定的章节标识"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "更新时间",
+                          "description": "更新时间，UTC ISO 8601 格式"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "content",
+                        "id",
+                        "userId",
+                        "chapter",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/chapters/{chapter}/notes/{id}": {
+      "put": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "put_learning_chapters_chapter_notes_id",
+        "summary": "更新章节笔记",
+        "description": "【第1期新增】Bearer JWT；仅本人。PUT {title,content} 或 DELETE。返回本人笔记或删除结果。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chapter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{chapter}}"
+            },
+            "example": "{{chapter}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{chapter}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{id}}"
+            },
+            "example": "{{id}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{id}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "title": "笔记名称",
+                    "description": "本人填写的笔记名称"
+                  },
+                  "content": {
+                    "type": "string",
+                    "title": "笔记内容",
+                    "description": "本人填写的纯文本",
+                    "maxLength": 50000
+                  }
+                },
+                "required": [
+                  "title",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功；返回本人笔记或删除结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "title": "笔记名称",
+                          "description": "本人填写的笔记名称"
+                        },
+                        "content": {
+                          "type": "string",
+                          "title": "笔记内容",
+                          "description": "本人填写的纯文本",
+                          "maxLength": 50000
+                        },
+                        "id": {
+                          "type": "string",
+                          "title": "资源标识",
+                          "description": "资源标识，由服务端生成或在定义中指定的唯一标识"
+                        },
+                        "userId": {
+                          "type": "string",
+                          "title": "用户编号",
+                          "description": "登录用户标识"
+                        },
+                        "chapter": {
+                          "type": "string",
+                          "title": "章节编号",
+                          "description": "课程中稳定的章节标识"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "创建时间",
+                          "description": "创建时间，UTC ISO 8601 格式"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "title": "更新时间",
+                          "description": "更新时间，UTC ISO 8601 格式"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "content",
+                        "id",
+                        "userId",
+                        "chapter",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "一期 · 认证与工作空间"
+        ],
+        "operationId": "delete_learning_chapters_chapter_notes_id",
+        "summary": "删除章节笔记",
+        "description": "【第1期新增】Bearer JWT；仅本人。PUT {title,content} 或 DELETE。返回本人笔记或删除结果。图校验、变量依赖及权限校验以服务端为准。",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chapter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{chapter}}"
+            },
+            "example": "{{chapter}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{chapter}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "default": "{{id}}"
+            },
+            "example": "{{id}}",
+            "description": "导入 Apifox 后自动读取环境变量 {{id}}；未配置该变量时再用实际资源 ID 替换"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；返回本人笔记或删除结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deleted": {
+                          "type": "boolean",
+                          "title": "删除结果",
+                          "description": "成功删除时返回 true"
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ],
+                      "title": "业务数据",
+                      "description": "业务数据，响应的主体内容"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "title": "请求标识",
+                      "description": "请求标识，用于关联本次请求与服务端日志"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "失败；业务错误见接口说明与统一 error.code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1068,6 +2119,12 @@
       "PublishedRun": {
         "type": "object",
         "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "同一发布版本的会话编号，首次由客户端生成",
+            "title": "同一发布版本的会"
+          },
           "releaseId": {
             "type": "string",
             "minLength": 1,
@@ -1442,6 +2499,16 @@
             "description": "应用描述，最多 500 字符，省略时为空字符串",
             "title": "应用描述"
           },
+          "template": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "knowledge",
+              "tool"
+            ],
+            "description": "选择对话、知识问答或工具示例",
+            "title": "应用模板"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -1657,6 +2724,14 @@
                         "config": {
                           "type": "object",
                           "properties": {
+                            "tool": {
+                              "type": "string",
+                              "enum": [
+                                "catalog"
+                              ],
+                              "description": "启用图书馆只读查询工具",
+                              "title": "启用图书馆只读查"
+                            },
                             "connectionId": {
                               "type": "string",
                               "format": "uuid",
@@ -2420,6 +3495,14 @@
                     "config": {
                       "type": "object",
                       "properties": {
+                        "tool": {
+                          "type": "string",
+                          "enum": [
+                            "catalog"
+                          ],
+                          "description": "启用图书馆只读查询工具",
+                          "title": "启用图书馆只读查"
+                        },
                         "connectionId": {
                           "type": "string",
                           "format": "uuid",
@@ -3420,6 +4503,12 @@
       "Run": {
         "type": "object",
         "properties": {
+          "conversationId": {
+            "type": "string",
+            "nullable": true,
+            "title": "会话标识",
+            "description": "同一用户、应用、版本下复用的 UUID"
+          },
           "id": {
             "type": "string",
             "title": "运行标识",
@@ -3552,6 +4641,7 @@
           }
         },
         "required": [
+          "conversationId",
           "id",
           "releaseId",
           "apiKeyId",

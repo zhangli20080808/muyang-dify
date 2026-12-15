@@ -22,11 +22,13 @@ export function useAppActions(w: string, load: () => Promise<void>) {
     event.preventDefault()
     ;(returnFocus.current?.isConnected ? returnFocus.current : createButton.current)?.focus()
   }
-  function open(item: 'new' | AppInfo) {
+  const [template, setTemplate] = useState<string>()
+  function open(item: 'new' | AppInfo, starter?: { key: string; name: string }) {
+    setTemplate(starter?.key)
     returnFocus.current = item === 'new' ? createButton.current : menuButtons.current[item.id]
     setError('')
     setDialog(item)
-    setTitle(item === 'new' ? '' : item.name)
+    setTitle(item === 'new' ? (starter?.name ?? '') : item.name)
     setDescription(item === 'new' ? '' : item.description)
   }
   async function submit(e: FormEvent) {
@@ -42,7 +44,7 @@ export function useAppActions(w: string, load: () => Promise<void>) {
         body: JSON.stringify({
           name: title.trim(),
           description,
-          ...(dialog === 'new' ? { type: 'workflow' } : {}),
+          ...(dialog === 'new' ? { type: 'workflow', template } : {}),
         }),
       })
       toast.success(dialog === 'new' ? '应用创建成功' : '应用信息已更新', { id: notification })

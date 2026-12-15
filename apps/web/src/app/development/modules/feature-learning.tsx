@@ -8,6 +8,14 @@ import { LearningRelation, LearningTable } from './learning-database'
 import { LearningSection, OpenApiDownload, RelatedLearning } from './learning-ui'
 
 export const features = {
+  'learning-notes': {
+    title: '学习进度与笔记',
+    summary: '按当前登录账号保存进度、检索章节笔记。',
+    tables: ['LearningNote', 'LearningProgress'],
+    paths: ['/learning/'],
+    tests: 'pnpm test:publications',
+    phase: '01',
+  },
   apps: {
     title: '应用管理',
     summary: '创建应用并管理其所属空间。',
@@ -75,6 +83,7 @@ export const featureChapters = [
 ] as const
 
 const methodKeys: Record<FeatureName, readonly (keyof typeof records.featureSnippets)[]> = {
+  'learning-notes': ['StudyService.mark', 'StudyService.all'],
   apps: ['AppsService.access', 'AppsService.create'],
   workflows: ['WorkflowsService.get', 'WorkflowsService.save'],
   runs: ['RunsService.create', 'RunsService.enqueue'],

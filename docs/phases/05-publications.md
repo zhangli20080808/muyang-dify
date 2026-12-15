@@ -83,6 +83,7 @@
 | 表 | 列 | 变更 | 说明 |
 | --- | --- | --- | --- |
 | `App` | `publishedReleaseId` | 新增列，TEXT，可空 | 当前发布版本的 ID；停止发布时改回 NULL。外键 → `WorkflowRelease.id` |
+| `WorkflowRun` | `conversationId` | 新增列，TEXT，可空 | 成员对话 UUID，和 createdAt 建联合索引 |
 | `WorkflowRun` | `releaseId` | 新增列，TEXT，可空 | 这次运行使用的发布版本；草稿测试运行为 NULL。外键 → `WorkflowRelease.id` |
 | `WorkflowRun` | `apiKeyId` | 新增列，TEXT，可空 | 业务系统通过哪把密钥创建的运行；其他来源为 NULL。外键 → `AppApiKey.id` |
 | `WorkflowRun` | `source` | 新增列，TEXT，非空 | 运行来源：`draft` 草稿测试、`published` 成员使用页、`api` 业务接口。默认 `draft`，CHECK 约束只允许这三个值；旧记录自动按草稿测试处理 |
@@ -235,3 +236,11 @@ POST invoke/apps/{appId}/runs 返回 202 queued，运行 ID d523701f-139e-4cad-a
 使用者随后要求从头发布。另行备份当前全部表的数据至 `.local/backups/2026-12-09T14-36-38-542Z/database-data.json.gz`，校验后在事务内将 App.publishedReleaseId 置空，删除 WorkflowRelease 的3条记录。10份应用及10份工作流草稿保留，运行和密钥表仍为空；未启停服务。下次发布按现有版本分配规则从v1开始，草稿修订号保持不变。此快照位于运行及密钥清理之后；需要恢复清理前运行和密钥时应使用上一份备份。
 
 学习材料：两次清理实际执行的 DELETE、解除发布引用的 UPDATE、锁表、事务、备份查询及外键顺序，见仓库根目录 `TypeORM学习笔记.md` 第八节。本次仅整理文档，没有再次执行数据库清理。
+
+## 2026-12-15 · 项目练习与应用交付
+
+先执行 `pnpm db:migrate`，再重启 Web、API、Worker。Study1797300000000 增加 LearningProgress 与 WorkflowRun.conversationId。学习页通过 GET /api/v1/learning/progress、PUT /api/v1/learning/progress/:chapter 和 GET /api/v1/learning/notes?search= 保存状态与查询本人笔记，详情见 apps/api/src/learning-notes/README.md。
+
+创建应用时可选 template 为 chat、knowledge 或 tool。配置模型并测试，知识问答需另选知识库，图书工具使用固定示例目录并额外调用一次模型。发布后单一文本 query 输入、含文本 answer 输出的应用默认打开对话，也可切回表单。成员 POST published/runs 可附 UUID conversationId，GET 同路径可按此字段查询最近 100 轮，默认最近 20 次运行。Worker 只读取同用户、空间、应用、版本、会话内最近六轮成功问答。使用新版本需开启新会话。来源列表为检索命中，需核对回答中的编号。
+
+执行 `pnpm test:publications` 和 `pnpm test:knowledge` 可使用本地测试服务验证链路。单机部署与评测见仓库 docs/deployment.md。DISABLE_REGISTRATION=true 让 API 拒绝注册并返回 403，NEXT_PUBLIC_DISABLE_REGISTRATION=true 在构建时隐藏注册入口，默认均关闭限制。应用模型评测需显式提供 EVAL_URL、EVAL_APP_ID 和 EVAL_APP_KEY，`node scripts/evaluate.mjs --list` 仅列题。

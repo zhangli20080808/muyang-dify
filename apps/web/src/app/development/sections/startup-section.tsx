@@ -54,6 +54,12 @@ export function StartupSection() {
       </p>
       <h2>打开页面与登录</h2>
       <p>
+        从工作台进入全栈学习，按专题读源码并在当前项目验证。打开 <a href="/learn">学习页面</a>
+        。在章节底部保存笔记或标记待复习。新建 AI
+        对话、知识库问答或图书查询应用，配置后测试、发布，再从使用应用追问。上线前阅读
+        docs/deployment.md。
+      </p>
+      <p>
         <a href="http://localhost:4300" target="_blank" rel="noreferrer">
           打开本地工作台
         </a>
@@ -61,7 +67,9 @@ export function StartupSection() {
       </p>
       <p>
         管理员账号、密码分别查看本机根目录 .env 的 ADMIN_EMAIL、ADMIN_PASSWORD；数据库密码是
-        POSTGRES_PASSWORD，两者不同。也可以直接使用页面的“创建账号”注册。
+        POSTGRES_PASSWORD，两者不同。也可以直接使用页面的“创建账号”注册。本地开发可在
+        apps/web/.env.local 配置 NEXT_PUBLIC_DEV_LOGIN_PASSWORD 预填密码，修改后重启
+        Web；该值会暴露给浏览器，生产环境不读取。
       </p>
       <h2>停止与再次启动</h2>
       <Code
@@ -112,7 +120,8 @@ export function StartupSection() {
             加完整令牌；登录 Body 使用 email/password。
           </p>
           <p>
-            页面上遇到 401 会跳到登录页，登录后回到原页面。新标签页没有当前标签页的登录态，从新标签页打开知识库曾因此报
+            页面上遇到 401
+            会跳到登录页，登录后回到原页面。新标签页没有当前标签页的登录态，从新标签页打开知识库曾因此报
             401；站内入口（如编辑器知识节点里的“管理知识库”）已统一为同标签页跳转。
           </p>
         </div>

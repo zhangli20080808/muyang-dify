@@ -41,8 +41,9 @@ export function isUnauthorized(error: unknown) {
 export function isNotFound(error: unknown) {
   return error instanceof ApiError && error.status === 404
 }
-// 只接受站内 /w/ 路径，登录后不能跳到外部地址。
+// 只接受章节锚点或站内 /w/ 路径，登录后不能跳到外部地址。
 export function safeNext(value: string | null | undefined) {
+  if (value && /^\/learn(?:#[a-z0-9-]+)?$/.test(value)) return value
   return value && /^\/w\/[A-Za-z0-9_-]+(?:\/[^\s\\#?]*)?$/.test(value) ? value : ''
 }
 export function returnPath() {

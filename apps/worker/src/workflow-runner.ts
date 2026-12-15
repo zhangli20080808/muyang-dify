@@ -53,14 +53,56 @@ export class WorkflowRunner {
         })
     }, 500)
     try {
+      // 一条运行就是一轮对话。失败、取消的消息不进入下一轮上下文。
+      const gateway = workspaceGateway(this.db, run.workspaceId, config(), this.model)
+      const history = run.conversationId
+        ? await this.db.getRepository(WorkflowRun).find({
+            where: {
+              workspaceId: run.workspaceId,
+              appId: run.appId,
+              createdById: run.createdById,
+              source: 'published',
+              conversationId: run.conversationId,
+              releaseId: run.releaseId!,
+              status: 'succeeded',
+            },
+            order: { createdAt: 'DESC' },
+            take: 6,
+            select: { inputs: true, output: true },
+          })
+        : []
+      const previous = history
+        .reverse()
+        .map((h) => ({
+          question: String(h.inputs.query).slice(0, 600),
+          answer: String(h.output?.answer ?? '').slice(0, 1200),
+        }))
       const output = await executeWorkflow(
         run.definition as Definition,
         run.inputs,
-        workspaceGateway(this.db, run.workspaceId, config(), this.model),
+        previous.length
+          ? {
+              generate: (request) =>
+                gateway.generate({
+                  ...request,
+                  userPrompt:
+                    '以下历史仅供理解追问，不作为事实依据：\n' +
+                    JSON.stringify(previous) +
+                    '\n本轮请求：\n' +
+                    request.userPrompt,
+                }),
+            }
+          : gateway,
         controller.signal,
         (event) => this.record(id, event),
         (kb, query, topK, signal) =>
-          this.knowledge.context(run.workspaceId, kb, query, topK, signal),
+          this.knowledge.context(
+            run.workspaceId,
+            kb,
+            previous.length && query.length < 32 ? previous.at(-1)!.question + ' ' + query : query,
+            topK,
+            signal,
+          ),
       )
       await this.db.query(
         `UPDATE "WorkflowRun" SET status=CASE WHEN "cancelRequested" THEN 'cancelled' ELSE 'succeeded' END,output=CASE WHEN "cancelRequested" THEN NULL ELSE $3::jsonb END,"finishedAt"=NOW() WHERE id=$1 AND "workerId"=$2 AND status='running'`,

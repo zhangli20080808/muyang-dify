@@ -54,6 +54,13 @@ const W = 'workspaces/:workspaceId',
   J = R + '/runs'
 // Explicit introduction phase prevents a newly added route from silently falling into an old phase.
 const routes = [
+  [1, 'GET', 'learning/progress', '我的学习进度'],
+  [1, 'PUT', 'learning/progress/:chapter', '设置章节状态'],
+  [1, 'GET', 'learning/notes', '搜索我的笔记'],
+  [1, 'GET', 'learning/chapters/:chapter/notes', '章节笔记列表'],
+  [1, 'POST', 'learning/chapters/:chapter/notes', '创建章节笔记'],
+  [1, 'PUT', 'learning/chapters/:chapter/notes/:id', '更新章节笔记'],
+  [1, 'DELETE', 'learning/chapters/:chapter/notes/:id', '删除章节笔记'],
   [6, 'GET', W + '/knowledge-bases/:knowledgeBaseId/documents/:documentId/source', '读取文档原文'],
   [
     6,
@@ -127,10 +134,13 @@ const methodDescriptions = {
   ['GET ' + R + '/published']: ['无', '200：应用名、版本、输入与输出；不含节点配置；404：未发布'],
   ['DELETE ' + R + '/published']: ['无', '204：阻止成员页及 API Key 新调用，已接受任务继续'],
   ['POST ' + R + '/published/runs']: [
-    '{releaseId,inputs}；成员可调用',
+    '{releaseId, inputs, conversationId?}，成员可传 UUID 继续同版本对话',
     '202：异步任务；412：版本变化；429：应用队列上限',
   ],
-  ['GET ' + R + '/published/runs']: ['无', '200：当前用户最近20次成员应用运行'],
+  ['GET ' + R + '/published/runs']: [
+    '可选 conversationId (UUID)',
+    '200：本人最近 20 次运行，指定会话时最多 100 次',
+  ],
   ['GET ' + R + '/published/runs/:runId']: ['无', '200：当前用户应用运行结果；404：其他用户记录'],
   ['GET ' + R + '/api-keys']: ['无；最近100条', '200：密钥摘要，不返回原值或散列'],
   ['POST ' + R + '/api-keys']: [
@@ -168,7 +178,7 @@ const methodDescriptions = {
     '200：{data,page:{nextCursor,hasMore},requestId}',
   ],
   ['POST ' + A]: [
-    '{name,description?,type:"workflow"}，type 必填',
+    '{name, description?, type:"workflow", template?}，可选 chat、knowledge 或 tool',
     '201：应用与初始草稿同事务创建，返回应用资料',
   ],
   ['GET ' + R]: ['路径 workspaceId、appId；无请求体', '200：应用详情；404：归属不符或不存在'],
@@ -242,6 +252,10 @@ const str = () => ({ type: 'string' })
 const integer = () => ({ type: 'integer' })
 const date = () => ({ type: 'string', format: 'date-time' })
 const fieldNotes = {
+  chapter: ['章节编号', '课程中稳定的章节标识'],
+  title: ['笔记名称', '本人填写的笔记名称'],
+  deleted: ['删除结果', '成功删除时返回 true'],
+  userId: ['用户编号', '登录用户标识'],
   chunkCount: ['有效切片数', '当前有效索引代次的切片总数'],
   items: ['切片列表', '按切片编号升序返回的当前页'],
   generation: ['索引代次', '当前有效切片所属的索引代次'],
@@ -264,6 +278,9 @@ const fieldNotes = {
   expiresAt: ['到期时间', '凭据有效期截止时间'],
   publishedReleaseId: ['当前发布版本', '当前供成员使用的发布版本 ID，未发布为 null'],
   releases: ['发布历史', '最近50个不可变发布版本摘要'],
+  template: ['应用模板', 'chat / knowledge / tool'],
+  conversationId: ['会话标识', '同一用户、应用、版本下复用的 UUID'],
+  tool: ['只读工具', 'catalog 查询示例库存'],
   releaseId: ['发布版本标识', '不可变发布版本 ID，API Key 固定绑定此版本'],
   version: ['发布版本号', '应用内串行递增版本号'],
   sourceRevision: ['来源修订号', '发布时读取的草稿修订号'],
@@ -604,6 +621,7 @@ const components = {
     finishedAt: { ...date(), nullable: true },
   }),
   Run: obj({
+    conversationId: { ...str(), nullable: true },
     id: documented(str(), '运行标识', '运行标识，本次工作流执行的唯一标识'),
     releaseId: { ...str(), nullable: true },
     apiKeyId: { ...str(), nullable: true },
@@ -663,6 +681,7 @@ const releaseInfo = obj({
   createdAt: date(),
 })
 const consumerRun = obj({
+  conversationId: { ...str(), nullable: true },
   id: str(),
   releaseId: { ...str(), nullable: true },
   source: str(),
@@ -685,7 +704,41 @@ const keyProperties = {
   lastUsedAt: { ...date(), nullable: true },
   createdAt: date(),
 }
+const progress = obj({
+  chapter: str(),
+  status: {
+    title: '学习状态',
+    description: '未开始、学习中、已掌握或待复习',
+    type: 'string',
+    enum: ['new', 'learning', 'mastered', 'review'],
+  },
+  updatedAt: date(),
+})
+const noteFields = {
+  title: { ...str(), minLength: 1, maxLength: 120 },
+  content: { ...str(), title: '笔记内容', description: '本人填写的纯文本', maxLength: 50000 },
+}
+const noteRow = obj({
+  ...noteFields,
+  id: str(),
+  userId: str(),
+  chapter: str(),
+  createdAt: date(),
+  updatedAt: date(),
+})
+const learningInputs = {
+  'PUT learning/progress/:chapter': obj({ status: progress.properties.status }),
+  'POST learning/chapters/:chapter/notes': obj(noteFields),
+  'PUT learning/chapters/:chapter/notes/:id': obj(noteFields),
+}
 const successData = {
+  'GET learning/notes': array(noteRow),
+  'GET learning/progress': array(progress),
+  'PUT learning/progress/:chapter': progress,
+  'GET learning/chapters/:chapter/notes': array(noteRow),
+  'POST learning/chapters/:chapter/notes': noteRow,
+  'PUT learning/chapters/:chapter/notes/:id': noteRow,
+  'DELETE learning/chapters/:chapter/notes/:id': obj({ deleted: { type: 'boolean' } }),
   ['GET ' + W + '/knowledge-bases']: array(ref('KnowledgeBase')),
   ['POST ' + W + '/knowledge-bases']: ref('KnowledgeBase'),
   ['GET ' + W + '/knowledge-bases/:knowledgeBaseId/documents']: array({
@@ -898,6 +951,7 @@ function successCode(method, path) {
     if (method === 'POST' && path.endsWith('/knowledge-bases')) return '201'
     return '200'
   }
+  if (path.startsWith('learning/')) return method === 'POST' ? '201' : '200'
   if (method === 'DELETE' || path === 'auth/logout') return '204'
   if (
     method === 'POST' &&
@@ -928,6 +982,14 @@ function operation(api) {
     example: `{{${name}}}`,
     description: `导入 Apifox 后自动读取环境变量 {{${name}}}；未配置该变量时再用实际资源 ID 替换`,
   }))
+  if (api.method === 'GET' && [R + '/published/runs', 'learning/notes'].includes(path))
+    parameters.push({
+      name: path === 'learning/notes' ? 'search' : 'conversationId',
+      in: 'query',
+      required: false,
+      schema: { type: 'string' },
+      description: api.request,
+    })
   if (api.method === 'GET' && path === A)
     parameters.push(...queryParameters(apps.listAppsSchema, 'ListApps'))
   if (path.endsWith('/documents/:documentId/chunks'))
@@ -971,6 +1033,7 @@ function operation(api) {
   const errorCodes = new Set(['400', ...(!isPublic ? ['401', '403', '404'] : [])])
   if (['auth/login', 'auth/register'].includes(path)) errorCodes.add('429')
   if (path === 'auth/login') errorCodes.add('401')
+  if (path === 'auth/register') errorCodes.add('403')
   if (path === 'auth/register' || path.includes('/apps/')) errorCodes.add('409')
   if (path.endsWith('/documents/:documentId/chunks')) errorCodes.add('409')
   if (path === 'health/ready') errorCodes.add('503')
@@ -1039,6 +1102,14 @@ function operation(api) {
                 },
               },
             },
+          },
+        }
+      : {}),
+    ...(learningInputs[key]
+      ? {
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: learningInputs[key] } },
           },
         }
       : {}),

@@ -10,6 +10,8 @@ AppsController → AppsService.access → Repository → App
 
 ## NestJS 实现
 
+创建时可传 template 选择 chat、knowledge 或 tool，模板只生成初始草稿，模型与知识库由用户选择。
+
 入口位于本目录 Controller 和 Service。沿调用链查看 Guard、参数校验与依赖注入，跨模块依赖以对应 Module 的 imports / exports 为准。
 
 ## 数据库设计

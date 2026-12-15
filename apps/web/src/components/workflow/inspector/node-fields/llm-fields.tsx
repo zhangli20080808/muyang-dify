@@ -86,6 +86,19 @@ export function LlmFields({
         (userPrompt) => change({ ...node, config: { ...node.config, userPrompt } }),
         true,
       )}
+      <label className="flex gap-2 items-center">
+        <input
+          type="checkbox"
+          checked={node.config.tool === 'catalog'}
+          onChange={(e) =>
+            change({
+              ...node,
+              config: { ...node.config, tool: e.target.checked ? 'catalog' : undefined },
+            })
+          }
+        />
+        图书库存查询（示例，额外一次模型调用）
+      </label>
       {catalog?.connections?.find((c) => c.connectionId === node.config.connectionId)
         ?.apiProtocol === 'responses' ? (
         <small>Responses 连接使用模型默认采样设置，不发送 Temperature。</small>

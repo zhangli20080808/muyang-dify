@@ -1,7 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { initialDefinition, createNode, type Definition } from '@zhiliu/workflow-schema'
+import {
+  appTemplate,
+  initialDefinition,
+  createNode,
+  type Definition,
+} from '@zhiliu/workflow-schema'
 import {
   executeWorkflow,
   ExecutionError,
@@ -310,5 +315,50 @@ test('chat adapter classifies supplier 401 without exposing credentials or error
       signal: new AbortController().signal,
     }),
     { message: 'MODEL_AUTHENTICATION_FAILED' },
+  )
+})
+
+test('knowledge template passes numbered context and source metadata to the answer', async () => {
+  const d = appTemplate('knowledge')
+  for (const n of d.nodes) {
+    if (n.kind === 'knowledge') n.config.knowledgeBaseId = 'manual'
+    if (n.kind === 'llm') n.config.model = 'fixture'
+  }
+  const out = await executeWorkflow(
+    d,
+    { query: '假期' },
+    {
+      generate: async (r) => {
+        assert.match(r.userPrompt, /\[1\] 假期/)
+        return { content: '3 天 [1]' }
+      },
+    },
+    signal(),
+    async () => {},
+    async () => ({ content: '[1] 假期 3 天', sources: '[{"documentName":"guide"}]', count: 1 }),
+  )
+  assert.deepEqual(out, { answer: '3 天 [1]', sources: '[{"documentName":"guide"}]' })
+})
+test('catalog validates model-selected IDs and only sends a read-only result', async () => {
+  const d = appTemplate('tool')
+  for (const n of d.nodes) if (n.kind === 'llm') n.config.model = 'fixture'
+  let calls = 0
+  const result = await executeWorkflow(
+    d,
+    { query: 'B101' },
+    { generate: async (r) => ({ content: ++calls === 1 ? '{"lookup":"B101"}' : r.userPrompt }) },
+    signal(),
+    async () => {},
+  )
+  assert.match(String(result.answer), /馆藏 3 本/)
+  assert.equal(calls, 2)
+  await assert.rejects(
+    executeWorkflow(
+      d,
+      { query: 'bad' },
+      { generate: async () => ({ content: '{"lookup":"other"}' }) },
+      signal(),
+      async () => {},
+    ),
   )
 })

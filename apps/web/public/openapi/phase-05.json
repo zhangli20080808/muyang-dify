@@ -74,6 +74,12 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "会话标识",
+                          "description": "同一用户、应用、版本下复用的 UUID"
+                        },
                         "id": {
                           "type": "string",
                           "title": "资源标识",
@@ -136,6 +142,7 @@
                         }
                       },
                       "required": [
+                        "conversationId",
                         "id",
                         "releaseId",
                         "source",
@@ -285,6 +292,12 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "会话标识",
+                          "description": "同一用户、应用、版本下复用的 UUID"
+                        },
                         "id": {
                           "type": "string",
                           "title": "资源标识",
@@ -347,6 +360,7 @@
                         }
                       },
                       "required": [
+                        "conversationId",
                         "id",
                         "releaseId",
                         "source",
@@ -1134,7 +1148,7 @@
         ],
         "operationId": "post_workspaces_workspaceId_apps_appId_published_runs",
         "summary": "成员创建应用运行",
-        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。{releaseId,inputs}；成员可调用。202：异步任务；412：版本变化；429：应用队列上限。图校验、变量依赖及权限校验以服务端为准。",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。{releaseId, inputs, conversationId?}，成员可传 UUID 继续同版本对话。202：异步任务；412：版本变化；429：应用队列上限。图校验、变量依赖及权限校验以服务端为准。",
         "security": [
           {
             "BearerAuth": []
@@ -1191,6 +1205,12 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "会话标识",
+                          "description": "同一用户、应用、版本下复用的 UUID"
+                        },
                         "id": {
                           "type": "string",
                           "title": "资源标识",
@@ -1253,6 +1273,7 @@
                         }
                       },
                       "required": [
+                        "conversationId",
                         "id",
                         "releaseId",
                         "source",
@@ -1359,7 +1380,7 @@
         ],
         "operationId": "get_workspaces_workspaceId_apps_appId_published_runs",
         "summary": "我的应用运行历史",
-        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。无。200：当前用户最近20次成员应用运行。图校验、变量依赖及权限校验以服务端为准。",
+        "description": "【第5期新增】Bearer JWT + 空间成员；运行记录仅本人。可选 conversationId (UUID)。200：本人最近 20 次运行，指定会话时最多 100 次。图校验、变量依赖及权限校验以服务端为准。",
         "security": [
           {
             "BearerAuth": []
@@ -1387,11 +1408,20 @@
             },
             "example": "{{appId}}",
             "description": "导入 Apifox 后自动读取环境变量 {{appId}}；未配置该变量时再用实际资源 ID 替换"
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选 conversationId (UUID)"
           }
         ],
         "responses": {
           "200": {
-            "description": "成功；200：当前用户最近20次成员应用运行",
+            "description": "成功；200：本人最近 20 次运行，指定会话时最多 100 次",
             "content": {
               "application/json": {
                 "schema": {
@@ -1402,6 +1432,12 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "conversationId": {
+                            "type": "string",
+                            "nullable": true,
+                            "title": "会话标识",
+                            "description": "同一用户、应用、版本下复用的 UUID"
+                          },
                           "id": {
                             "type": "string",
                             "title": "资源标识",
@@ -1464,6 +1500,7 @@
                           }
                         },
                         "required": [
+                          "conversationId",
                           "id",
                           "releaseId",
                           "source",
@@ -1615,6 +1652,12 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "nullable": true,
+                          "title": "会话标识",
+                          "description": "同一用户、应用、版本下复用的 UUID"
+                        },
                         "id": {
                           "type": "string",
                           "title": "资源标识",
@@ -1677,6 +1720,7 @@
                         }
                       },
                       "required": [
+                        "conversationId",
                         "id",
                         "releaseId",
                         "source",
@@ -2767,6 +2811,12 @@
       "PublishedRun": {
         "type": "object",
         "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "同一发布版本的会话编号，首次由客户端生成",
+            "title": "同一发布版本的会"
+          },
           "releaseId": {
             "type": "string",
             "minLength": 1,
@@ -3141,6 +3191,16 @@
             "description": "应用描述，最多 500 字符，省略时为空字符串",
             "title": "应用描述"
           },
+          "template": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "knowledge",
+              "tool"
+            ],
+            "description": "选择对话、知识问答或工具示例",
+            "title": "应用模板"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -3356,6 +3416,14 @@
                         "config": {
                           "type": "object",
                           "properties": {
+                            "tool": {
+                              "type": "string",
+                              "enum": [
+                                "catalog"
+                              ],
+                              "description": "启用图书馆只读查询工具",
+                              "title": "启用图书馆只读查"
+                            },
                             "connectionId": {
                               "type": "string",
                               "format": "uuid",
@@ -4119,6 +4187,14 @@
                     "config": {
                       "type": "object",
                       "properties": {
+                        "tool": {
+                          "type": "string",
+                          "enum": [
+                            "catalog"
+                          ],
+                          "description": "启用图书馆只读查询工具",
+                          "title": "启用图书馆只读查"
+                        },
                         "connectionId": {
                           "type": "string",
                           "format": "uuid",
@@ -5119,6 +5195,12 @@
       "Run": {
         "type": "object",
         "properties": {
+          "conversationId": {
+            "type": "string",
+            "nullable": true,
+            "title": "会话标识",
+            "description": "同一用户、应用、版本下复用的 UUID"
+          },
           "id": {
             "type": "string",
             "title": "运行标识",
@@ -5251,6 +5333,7 @@
           }
         },
         "required": [
+          "conversationId",
           "id",
           "releaseId",
           "apiKeyId",

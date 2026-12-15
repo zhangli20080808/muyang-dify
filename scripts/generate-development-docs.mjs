@@ -11,6 +11,8 @@ const controller = controllerFiles
   .map((path) => readFileSync('apps/api/src/' + path, 'utf8'))
   .join('\n')
 const descriptions = {
+  LearningProgress: ['学习进度', '每个用户的章节状态。'],
+  LearningNote: ['学习笔记', '按用户和章节隔离的学习笔记。'],
   KnowledgeBase: ['知识库', '空间隔离的嵌入配置，模型与维度创建后不可变。'],
   KnowledgeDocument: ['知识文档', '保存原文、校验和、入库状态和索引代次，原文默认不选择。'],
   KnowledgeChunk: ['文档分段', '保存带行号的正文，按有效代次参与召回。'],
@@ -194,6 +196,31 @@ const tablePhases = phases
     altered: [...new Set(changes.filter((c) => c.phase === phase.number).map((c) => c.table))],
   }))
 const endpoints = {
+  'learning/progress': ['学习进度', 'Bearer JWT', '无', '按更新时间倒序'],
+  'learning/progress/:chapter': [
+    '设置学习进度',
+    'Bearer JWT',
+    '{status: new | learning | review | mastered}',
+    '返回更新后的章节状态',
+  ],
+  'learning/notes': [
+    '搜索我的笔记',
+    'Bearer JWT',
+    'search 可选，最多 160 字符',
+    '按标题或正文匹配，最近 100 条',
+  ],
+  'learning/chapters/:chapter/notes': [
+    '章节笔记',
+    'Bearer JWT；仅本人',
+    'GET 列表或 POST {title,content}',
+    '返回本人章节笔记',
+  ],
+  'learning/chapters/:chapter/notes/:id': [
+    '修改或删除笔记',
+    'Bearer JWT；仅本人',
+    'PUT {title,content} 或 DELETE',
+    '返回本人笔记或删除结果',
+  ],
   'health/live': ['存活探测', '无需登录', '无', '200：服务存活'],
   'health/ready': [
     '依赖就绪检查',
@@ -390,6 +417,8 @@ const knowledgeSnippets = learningSnippets([
   ['KnowledgeStore.context', 'packages/knowledge/src/index.ts'],
 ])
 const featureSnippets = learningSnippets([
+  ['StudyService.mark', 'apps/api/src/learning-notes/study.service.ts'],
+  ['StudyService.all', 'apps/api/src/learning-notes/study.service.ts'],
   ['AppsService.access', 'apps/api/src/apps/apps.service.ts'],
   ['AppsService.create', 'apps/api/src/apps/apps.service.ts'],
   ['WorkflowsService.get', 'apps/api/src/workflows/workflows.service.ts'],
@@ -442,10 +471,16 @@ const apiErrors = readdirSync('apps/api/src', { recursive: true })
 const data = {
   apiErrors,
   featureLearning: Object.fromEntries(
-    ['apps', 'workflows', 'runs', 'models', 'publications', 'workspaces', 'health'].map((name) => [
-      name,
-      readFileSync('apps/api/src/' + name + '/README.md', 'utf8'),
-    ]),
+    [
+      'apps',
+      'workflows',
+      'runs',
+      'models',
+      'publications',
+      'workspaces',
+      'health',
+      'learning-notes',
+    ].map((name) => [name, readFileSync('apps/api/src/' + name + '/README.md', 'utf8')]),
   ),
   authSnippets,
   knowledgeSnippets,
@@ -488,3 +523,54 @@ for (const phase of apiPhases) {
     '\n\n由控制器和 scripts/api-catalog.mjs 生成，请勿手动修改。请求结构来自 API Zod 校验定义；特殊业务校验以服务端为准。\n'
   writeFileSync('docs/api/' + phase.id + '.md', md)
 }
+
+// 仅从指定源码片段生成学习页示例，找不到锚点时让文档构建失败。
+const excerpts = {
+  split: ['packages/knowledge/src/index.ts', 'function splitText('],
+  ingest: ['packages/knowledge/src/index.ts', 'async runOnce('],
+  retrieve: ['packages/knowledge/src/index.ts', 'async search('],
+  generate: ['packages/workflow-engine/src/index.ts', 'const request: ModelRequest'],
+  connect: ['apps/api/src/models/models.service.ts', 'async create('],
+  question: ['apps/web/src/components/published-app/chat.tsx', 'async function send('],
+  citations: ['apps/web/src/components/published-app/chat.tsx', 'function sources('],
+  listTurns: ['apps/api/src/publications/publications.service.ts', 'async history('],
+  ready: ['apps/api/src/health/health.service.ts', 'async ready('],
+  evaluate: ['scripts/evaluate.mjs', 'const cases ='],
+  score: ['scripts/evaluate.mjs', 'const cited ='],
+  timing: ['scripts/evaluate.mjs', 'const start = Date.now()'],
+  version: ['apps/api/src/publications/publications.service.ts', 'async publish('],
+  config: ['packages/workflow-schema/src/index.ts', 'function appTemplate('],
+  limit: ['apps/worker/src/workflow-runner.ts', 'const previous ='],
+  listRuns: ['apps/api/src/runs/runs.service.ts', 'async list('],
+  guard: ['apps/api/src/runs/runs.service.ts', 'async find('],
+  progress: ['apps/api/src/learning-notes/study.service.ts', 'progress(userId:'],
+  lookup: ['packages/workflow-engine/src/tool.ts', "if ('lookup' in call)"],
+  home: ['apps/web/src/app/page.tsx', 'export default function Page'],
+  layout: ['apps/web/src/app/layout.tsx', 'export default function Layout'],
+  form: ['apps/web/src/components/auth/use-sign-in.ts', 'async function login'],
+  card: ['apps/web/src/components/workbench/list/app-card.tsx', '<h2>'],
+  poll: ['apps/web/src/components/published-app/use-published-app.ts', 'const poll ='],
+  request: ['apps/web/src/lib/api.ts', 'const token ='],
+  stream: ['apps/web/src/lib/api.ts', 'const { done, value }'],
+  controller: ['apps/api/src/auth/auth.controller.ts', "@Post('auth/login')"],
+  login: ['apps/api/src/auth/auth.service.ts', 'async login('],
+  mark: ['apps/api/src/learning-notes/learning-notes.controller.ts', "@Put('learning/progress"],
+  study: ['apps/api/src/learning-notes/study.service.ts', 'class StudyService'],
+  upsert: ['apps/api/src/learning-notes/study.service.ts', 'INSERT INTO'],
+  entity: ['packages/database/src/run-entities.ts', 'class WorkflowRun'],
+  migration: ['packages/database/src/migrations/Study1797300000000.ts', 'async up('],
+  history: ['apps/worker/src/workflow-runner.ts', 'const history ='],
+  model: ['packages/workflow-schema/src/index.ts', 'function initialDefinition'],
+  knowledge: ['packages/knowledge/src/index.ts', 'async context('],
+  engine: ['packages/workflow-engine/src/index.ts', 'function executeWorkflow'],
+  tool: ['packages/workflow-engine/src/tool.ts', 'function withCatalog'],
+  publish: ['apps/api/src/publications/publications.service.ts', 'async createPublishedRun'],
+}
+const snippets = {}
+for (const [id, [file, anchor]] of Object.entries(excerpts)) {
+  const lines = readFileSync(file, 'utf8').split('\n')
+  const index = lines.findIndex((line) => line.includes(anchor))
+  if (index < 0) throw Error(file + ' 缺少 ' + anchor)
+  snippets[id] = { file, line: index + 1, code: lines.slice(index, index + 12).join('\n') }
+}
+writeFileSync('apps/web/src/generated/snippets.json', JSON.stringify(snippets, null, 2) + '\n')

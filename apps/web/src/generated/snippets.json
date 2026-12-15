@@ -1,0 +1,197 @@
+{
+  "split": {
+    "file": "packages/knowledge/src/index.ts",
+    "line": 21,
+    "code": "export function splitText(source: string) {\n  const lines = source.replace(/\\r\\n?/g, '\\n').split('\\n'),\n    result: { content: string; startLine: number; endLine: number }[] = []\n  let content = '',\n    startLine = 1\n  for (let i = 0; i < lines.length; i++) {\n    // Long lines are split too, keeping original line citations.\n    for (let offset = 0; offset < Math.max(1, lines[i].length); offset += 800) {\n      const part = lines[i].slice(offset, offset + 800)\n      if (content && content.length + part.length + 1 > 1000) {\n        result.push({ content, startLine, endLine: i + 1 })\n        content = ''"
+  },
+  "ingest": {
+    "file": "packages/knowledge/src/index.ts",
+    "line": 86,
+    "code": "  async runOnce() {\n    // Expired tasks are requeued. Generation fencing prevents late workers activating stale data.\n    await this.db.query(\n      `UPDATE \"KnowledgeDocument\" SET status='queued',\"processingGeneration\"=NULL WHERE status='processing' AND \"leaseExpiresAt\" < NOW()`,\n    )\n    const generation = randomUUID()\n    const raw = await this.db.query(\n      `UPDATE \"KnowledgeDocument\" SET status='processing',\"processingGeneration\"=$1,\"leaseExpiresAt\"=NOW()+INTERVAL '10 minutes',\"errorCode\"=NULL WHERE id=(SELECT id FROM \"KnowledgeDocument\" WHERE status='queued' AND \"deletedAt\" IS NULL ORDER BY \"createdAt\" FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`,\n      [generation],\n    )\n    const id = raw[0]?.[0]?.id ?? raw[0]?.id\n    if (!id) {"
+  },
+  "retrieve": {
+    "file": "packages/knowledge/src/index.ts",
+    "line": 190,
+    "code": "  async search(\n    workspaceId: string,\n    id: string,\n    query: string,\n    topK = 5,\n    signal?: AbortSignal,\n  ): Promise<Hit[]> {\n    const kb = await this.db.getRepository(KnowledgeBase).findOneBy({ id, workspaceId })\n    if (!kb) throw new Error('KNOWLEDGE_BASE_UNAVAILABLE')\n    const [vector] = await this.embed(kb, [query], signal)\n    const path = '/collections/' + this.collection(kb) + '/points/query'\n    const hits: Hit[] = []"
+  },
+  "generate": {
+    "file": "packages/workflow-engine/src/index.ts",
+    "line": 131,
+    "code": "          const request: ModelRequest = {\n            model: node.config.model,\n            connectionId: node.config.connectionId,\n            systemPrompt: template(node.config.systemPrompt),\n            userPrompt: template(node.config.userPrompt),\n            temperature: node.config.temperature,\n            signal,\n            onDelta: async (content) => {\n              await onEvent({ nodeId: node.id, status: 'streaming', output: { content } })\n            },\n          }\n          const result ="
+  },
+  "connect": {
+    "file": "apps/api/src/models/models.service.ts",
+    "line": 84,
+    "code": "  async create(user: string, w: string, input: z.infer<typeof createConnectionSchema>) {\n    await this.access(user, w, true)\n    this.endpoint(input.baseUrl)\n    if (!this.settings.MODEL_ENCRYPTION_KEY)\n      fail(503, 'MODEL_ENCRYPTION_NOT_CONFIGURED', '请先运行 setup:env 并重启 API 与 Worker')\n    const id = randomUUID()\n    const { apiKey, ...data } = input\n    const encryptedKey = encryptKey(apiKey, this.settings.MODEL_ENCRYPTION_KEY, w + ':' + id)\n    return this.public(\n      await this.db\n        .getRepository(ModelConnection)\n        .save("
+  },
+  "question": {
+    "file": "apps/web/src/components/published-app/chat.tsx",
+    "line": 106,
+    "code": "  async function send(e: FormEvent) {\n    e.preventDefault()\n    if (locked || !text.trim() || !app) return\n    setPending('提交中…')\n    setError('')\n    try {\n      const conversationId = id || crypto.randomUUID()\n      const run = await request<Run>(url, {\n        method: 'POST',\n        body: JSON.stringify({\n          releaseId: app.releaseId,\n          inputs: { query: text.trim() },"
+  },
+  "citations": {
+    "file": "apps/web/src/components/published-app/chat.tsx",
+    "line": 8,
+    "code": "function sources(value: unknown): string[] {\n  if (typeof value !== 'string') return []\n  try {\n    const rows = JSON.parse(value)\n    if (!Array.isArray(rows)) return []\n    return rows\n      .map((row, i) =>\n        row &&\n        typeof row.documentName === 'string' &&\n        Number.isInteger(row.startLine) &&\n        Number.isInteger(row.endLine)\n          ? '[' +"
+  },
+  "listTurns": {
+    "file": "apps/api/src/publications/publications.service.ts",
+    "line": 202,
+    "code": "  async history(user: string, w: string, a: string, conversationId?: string) {\n    await this.apps.findOne(user, w, a)\n    return (\n      await this.db.getRepository(WorkflowRun).find({\n        where: {\n          workspaceId: w,\n          appId: a,\n          createdById: user,\n          source: 'published',\n          ...(conversationId ? { conversationId } : {}),\n        },\n        order: { createdAt: 'DESC', id: 'DESC' },"
+  },
+  "ready": {
+    "file": "apps/api/src/health/health.service.ts",
+    "line": 15,
+    "code": "  async ready() {\n    const results = await Promise.allSettled([\n      this.db.query('SELECT 1'),\n      fetch(`${this.env.QDRANT_URL}/collections`, {\n        headers: { 'api-key': this.env.QDRANT_API_KEY },\n        signal: AbortSignal.timeout(3000),\n      }).then((r) => {\n        if (!r.ok) throw new Error('Qdrant unavailable')\n      }),\n      this.db\n        .getRepository(WorkerHeartbeat)\n        .count({ where: { updatedAt: MoreThanOrEqual(new Date(Date.now() - 20000)) } })"
+  },
+  "evaluate": {
+    "file": "scripts/evaluate.mjs",
+    "line": 2,
+    "code": "const cases = [\n  ['读书室在哪栋楼？', '青松楼'],\n  ['在几层？', '三层|3层'],\n  ['咨询分机是多少？', '8026'],\n  ['每周哪天不开放？', '周一|星期一'],\n  ['周二几点开门？', '9点|九点|09:00'],\n  ['周三晚上几点关门？', '8点|八点|20:00|20点'],\n  ['一次最多借几本？', '4本|四本'],\n  ['借期多长？', '21天|二十一天'],\n  ['允许续借几次？', '1次|一次'],\n  ['续借增加多少天？', '7天|七天'],\n  ['去哪还书？', '一楼还书箱'],"
+  },
+  "score": {
+    "file": "scripts/evaluate.mjs",
+    "line": 69,
+    "code": "  const cited = [...answer.matchAll(/\\[(\\d+)\\]/g)].some(\n    (m) => sources?.[Number(m[1]) - 1]?.documentName === 'evaluation-guide.md',\n  )\n  const ok =\n    run.status === 'succeeded' &&\n    (expected\n      ? new RegExp(expected).test(answer) && cited\n      : /^资料不足，无法回答[。.]?$/.test(answer))\n  if (ok) passed++\n  console.log(\n    JSON.stringify({\n      query,"
+  },
+  "timing": {
+    "file": "scripts/evaluate.mjs",
+    "line": 57,
+    "code": "  const start = Date.now()\n  let run = await call('', query)\n  while (['queued', 'running'].includes(run.status)) {\n    if (Date.now() - start > 180000) throw Error('等待超时，请先检查 Worker')\n    await delay(750)\n    run = await call('/' + encodeURIComponent(run.id))\n  }\n  const answer = String(run.output?.answer ?? '').replace(/\\s/g, '')\n  let sources = []\n  try {\n    sources = JSON.parse(run.output?.sources)\n  } catch {}"
+  },
+  "version": {
+    "file": "apps/api/src/publications/publications.service.ts",
+    "line": 69,
+    "code": "  async publish(user: string, w: string, a: string, revision: number) {\n    await this.admin(user, w, a)\n    return this.db.transaction(async (tx) => {\n      const app = await this.lock(tx, w, a)\n      const draft = await tx.findOneOrFail(WorkflowDraft, {\n        where: { appId: a },\n        lock: { mode: 'pessimistic_read' },\n      })\n      if (draft.revision !== revision)\n        fail(412, 'REVISION_CONFLICT', '草稿已改变，请刷新并确认最新版本后发布')\n      await this.runs.checkDefinition(draft.definition as Definition, w)\n      const current = app.publishedReleaseId"
+  },
+  "config": {
+    "file": "packages/workflow-schema/src/index.ts",
+    "line": 289,
+    "code": "export function appTemplate(template: 'knowledge' | 'chat' | 'tool'): Definition {\n  const d = initialDefinition()\n  const [, llm, end] = d.nodes\n  if (llm.kind !== 'llm' || end.kind !== 'end') throw Error('invalid template')\n  if (template === 'tool') {\n    llm.config.tool = 'catalog'\n    llm.config.systemPrompt = '你是图书管理员。库存只依据目录结果回答，未查询到时请用户提供书号。'\n  } else if (template === 'knowledge') {\n    const kb = createNode('knowledge', 'kb', 350, 180)\n    if (kb.kind !== 'knowledge') throw Error('invalid knowledge node')\n    kb.config.query = '{{start.query}}'\n    llm.position.x = 630"
+  },
+  "limit": {
+    "file": "apps/worker/src/workflow-runner.ts",
+    "line": 74,
+    "code": "      const previous = history\n        .reverse()\n        .map((h) => ({\n          question: String(h.inputs.query).slice(0, 600),\n          answer: String(h.output?.answer ?? '').slice(0, 1200),\n        }))\n      const output = await executeWorkflow(\n        run.definition as Definition,\n        run.inputs,\n        previous.length\n          ? {\n              generate: (request) =>"
+  },
+  "listRuns": {
+    "file": "apps/api/src/runs/runs.service.ts",
+    "line": 168,
+    "code": "  async list(userId: string, w: string, appId: string) {\n    await this.apps.findOne(userId, w, appId)\n    const space = await this.apps.access(userId, w)\n    return this.db.getRepository(WorkflowRun).find({\n      where:\n        space.role === 'viewer'\n          ? [\n              { workspaceId: w, appId, source: 'draft' },\n              { workspaceId: w, appId, createdById: userId },\n            ]\n          : [\n              { workspaceId: w, appId, conversationId: IsNull() },"
+  },
+  "guard": {
+    "file": "apps/api/src/runs/runs.service.ts",
+    "line": 157,
+    "code": "  async find(userId: string, w: string, appId: string, id: string) {\n    await this.apps.findOne(userId, w, appId)\n    const run = await this.db.getRepository(WorkflowRun).findOneBy({ id, workspaceId: w, appId })\n    if (!run) fail(404, 'NOT_FOUND', '运行记录不存在')\n    if (run.conversationId && run.createdById !== userId) fail(404, 'NOT_FOUND', '运行记录不存在')\n    if (run.source !== 'draft' && run.createdById !== userId) {\n      const space = await this.apps.access(userId, w)\n      if (space.role === 'viewer') fail(404, 'NOT_FOUND', '运行记录不存在')\n    }\n    return run\n  }\n  async list(userId: string, w: string, appId: string) {"
+  },
+  "progress": {
+    "file": "apps/api/src/learning-notes/study.service.ts",
+    "line": 20,
+    "code": "  progress(userId: string) {\n    return this.db\n      .getRepository(LearningProgress)\n      .find({\n        select: { chapter: true, status: true, updatedAt: true },\n        where: { userId },\n        order: { updatedAt: 'DESC' },\n      })\n  }\n  async mark(userId: string, chapter: string, status: string) {\n    // 用复合主键原子更新，避免多个标签页首次打开时创建重复记录。\n    const [row] = await this.db.query("
+  },
+  "lookup": {
+    "file": "packages/workflow-engine/src/tool.ts",
+    "line": 22,
+    "code": "  if ('lookup' in call) {\n    if (typeof call.lookup !== 'string' || !/^B\\d{3}$/.test(call.lookup))\n      throw Error('invalid book')\n    result = '\\n只读目录返回：' + call.lookup + ' ' + (books.get(call.lookup) ?? '未找到此书号')\n  }\n  request.signal.throwIfAborted()\n  const answer = await gateway.generate({ ...request, userPrompt: request.userPrompt + result })\n  return {\n    ...answer,\n    usage: {\n      inputTokens: (choice.usage?.inputTokens ?? 0) + (answer.usage?.inputTokens ?? 0),\n      outputTokens: (choice.usage?.outputTokens ?? 0) + (answer.usage?.outputTokens ?? 0),"
+  },
+  "home": {
+    "file": "apps/web/src/app/page.tsx",
+    "line": 8,
+    "code": "export default function Page() {\n  const auth = useSignIn()\n  const { loading, leaving, me, spaces, logout } = auth\n  if (loading || leaving) return <main className=\"loading\">正在连接工作空间…</main>\n  if (!me)\n    return (\n      <main className=\"login\">\n        <SignInIntro />\n        <SignInForm auth={auth} />\n      </main>\n    )\n  return <Workbench spaces={spaces} name={me.user.name} email={me.user.email} logout={logout} />"
+  },
+  "layout": {
+    "file": "apps/web/src/app/layout.tsx",
+    "line": 5,
+    "code": "export default function Layout({ children }: { children: React.ReactNode }) {\n  return (\n    <html lang=\"zh-CN\" suppressHydrationWarning>\n      <body>\n        <ThemeProvider>\n          {children}\n          <Toaster />\n        </ThemeProvider>\n      </body>\n    </html>\n  )\n}"
+  },
+  "form": {
+    "file": "apps/web/src/components/auth/use-sign-in.ts",
+    "line": 49,
+    "code": "  async function login(e: FormEvent) {\n    e.preventDefault()\n    setError('')\n    if (mode === 'register' && password !== confirmation) {\n      setError('两次输入的密码不一致')\n      toast.error('两次输入的密码不一致')\n      return\n    }\n    setBusy(true)\n    try {\n      const result = await request<AuthResult>(\n        mode === 'register' ? '/auth/register' : '/auth/login',"
+  },
+  "card": {
+    "file": "apps/web/src/components/workbench/list/app-card.tsx",
+    "line": 65,
+    "code": "        <h2>\n          <a href={`/w/${w}/apps/${item.id}/workflow`}>\n            {item.name}\n            <ArrowUpRight size={15} />\n          </a>\n        </h2>\n        <p>{item.description || '连接节点与模型，开始构建你的工作流。'}</p>\n        {!item.archivedAt && (\n          <nav className=\"my-3 flex gap-4 text-xs\">\n            <a href={`/w/${w}/apps/${item.id}/publish`}>发布与 API</a>\n            {item.publishedReleaseId && (\n              <a className=\"font-semibold text-primary\" href={`/w/${w}/apps/${item.id}/use`}>"
+  },
+  "poll": {
+    "file": "apps/web/src/components/published-app/use-published-app.ts",
+    "line": 78,
+    "code": "    const poll = async () => {\n      try {\n        const r = await request<Run>(root + '/runs/' + selected.id, { signal: controller.signal })\n        if (!active) return\n        setSelected(r)\n        setHistory((rows) =>\n          [r, ...rows.filter((x) => x.id !== r.id)]\n            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))\n            .slice(0, 20),\n        )\n        if (['queued', 'running'].includes(r.status)) timer = setTimeout(poll, 1000)\n        else if (r.status === 'succeeded') toast.success('应用运行完成，请查看结果')"
+  },
+  "request": {
+    "file": "apps/web/src/lib/api.ts",
+    "line": 20,
+    "code": "  const token = sessionStorage.getItem(TOKEN_KEY)\n  const headers = new Headers(init?.headers)\n  if (!(init?.body instanceof FormData)) headers.set('Content-Type', 'application/json')\n  if (token) headers.set('Authorization', `Bearer ${token}`)\n  const res = await fetch('/api/v1' + path, { ...init, headers, credentials: 'omit' })\n  if (res.status === 204) return { data: undefined as T, headers: res.headers }\n  const json = await res.json()\n  if (!res.ok) {\n    if (res.status === 401) clearAccessToken()\n    throw new ApiError(res.status, json.error?.message ?? '请求失败')\n  }\n  return { data: json.data, headers: res.headers, page: json.page }"
+  },
+  "stream": {
+    "file": "apps/web/src/lib/api.ts",
+    "line": 79,
+    "code": "      const { done, value } = await reader.read()\n      if (done) break\n      buffer += decoder.decode(value, { stream: true })\n      if (buffer.length > 1048576) throw new Error('运行事件过大')\n      let boundary: number\n      while ((boundary = buffer.indexOf('\\n\\n')) >= 0) {\n        const block = buffer.slice(0, boundary)\n        buffer = buffer.slice(boundary + 2)\n        const lines = block.split('\\n'),\n          event = lines\n            .find((l) => l.startsWith('event:'))\n            ?.slice(6)"
+  },
+  "controller": {
+    "file": "apps/api/src/auth/auth.controller.ts",
+    "line": 16,
+    "code": "  @Post('auth/login')\n  @HttpCode(200)\n  @UseGuards(AuthRateLimitGuard, LocalAuthGuard)\n  async login(@Req() req: LocalAuthenticatedRequest) {\n    const data = await this.auth.login(req.user, this.tokens.readToken(req), req.attemptKey)\n    return envelope(req, data)\n  }\n  @Post('auth/register')\n  @UseGuards(AuthRateLimitGuard)\n  async register(\n    @Req() req: LoginRequest,\n    @Body(new ZodValidationPipe(registerSchema, '昵称需 2–40 字，邮箱需有效，密码需 12–128 个字符'))"
+  },
+  "login": {
+    "file": "apps/api/src/auth/auth.service.ts",
+    "line": 27,
+    "code": "  async login(user: CurrentUser, previousToken: string, attemptKey: string) {\n    // await 等待签发完成；issued 包含 JWT 原文和它对应的过期时间。\n    const issued = await this.tokens.issue(user.id)\n\n    // 事务把下面的数据库操作组成一组：全部成功才提交，任一步失败则回滚。\n    // tx 是本次事务专用的 EntityManager；事务里的数据库操作都通过它执行。\n    await this.db.transaction(async (tx) => {\n      const old = previousToken\n      // getRepository(Session) 取得会话表的操作入口。\n      // 旧令牌可能为空；非空时按摘要删除对应会话，使该旧令牌不能继续通过会话校验。\n      if (old) await tx.getRepository(Session).delete({ tokenHash: tokenHash(old) })\n"
+  },
+  "mark": {
+    "file": "apps/api/src/learning-notes/learning-notes.controller.ts",
+    "line": 48,
+    "code": "  @Put('learning/progress/:chapter') async mark(\n    @Req() req: AuthenticatedRequest,\n    @Param('chapter') chapter: string,\n    @Body(\n      new ZodValidationPipe(\n        z.object({ status: z.enum(['new', 'learning', 'mastered', 'review']) }).strict(),\n        '进度无效',\n      ),\n    )\n    body: { status: string },\n  ) {\n    return envelope("
+  },
+  "study": {
+    "file": "apps/api/src/learning-notes/study.service.ts",
+    "line": 5,
+    "code": "export class StudyService {\n  constructor(@Inject(DATABASE) private db: Database) {}\n  all(userId: string, search: string) {\n    const notes = this.db\n      .getRepository(LearningNote)\n      .createQueryBuilder('n')\n      .where('n.userId = :userId', { userId })\n    // 按纯文本查找，关键词里的 % 和 _ 也只代表它们自己。\n    if (search)\n      notes.andWhere(\n        '(strpos(lower(n.title), lower(:word)) > 0 OR strpos(lower(n.content), lower(:word)) > 0)',\n        { word: search },"
+  },
+  "upsert": {
+    "file": "apps/api/src/learning-notes/study.service.ts",
+    "line": 32,
+    "code": "      `INSERT INTO \"LearningProgress\" (\"userId\",chapter,status) VALUES ($1,$2,$3)\nON CONFLICT (\"userId\",chapter) DO UPDATE SET status=EXCLUDED.status,\"updatedAt\"=now() RETURNING chapter,status,\"updatedAt\"`,\n      [userId, chapter, status],\n    )\n    return row\n  }\n}\n"
+  },
+  "entity": {
+    "file": "packages/database/src/run-entities.ts",
+    "line": 6,
+    "code": "export class WorkflowRun {\n  @Column({ type: 'text', nullable: true }) conversationId!: string | null\n  @PrimaryColumn({ type: 'text' }) id!: string\n  @Column({ type: 'text' }) workspaceId!: string\n  @Column({ type: 'text' }) appId!: string\n  @Column({ type: 'text' }) createdById!: string\n  @Column({ type: 'text', nullable: true }) releaseId!: string | null\n  @Column({ type: 'text', nullable: true }) apiKeyId!: string | null\n  @Column({ type: 'text', default: 'draft' }) source!: 'draft' | 'published' | 'api'\n  @Column({ type: 'integer' }) revision!: number\n  @Column({ type: 'jsonb' }) definition!: Record<string, unknown>\n  @Column({ type: 'jsonb' }) inputs!: Record<string, unknown>"
+  },
+  "migration": {
+    "file": "packages/database/src/migrations/Study1797300000000.ts",
+    "line": 3,
+    "code": "  async up(q: QueryRunner) {\n    await q.query(\n      `CREATE TABLE \"LearningProgress\" (\"userId\" text NOT NULL REFERENCES \"User\"(id) ON DELETE CASCADE, chapter text NOT NULL, status text NOT NULL CHECK(status IN ('new','learning','mastered','review')), \"updatedAt\" timestamp(3) NOT NULL DEFAULT now(), PRIMARY KEY (\"userId\",chapter))`,\n    )\n    await q.query('ALTER TABLE \"WorkflowRun\" ADD COLUMN \"conversationId\" text')\n    await q.query(\n      'CREATE INDEX \"WorkflowRun_conversation_idx\" ON \"WorkflowRun\" (\"conversationId\",\"createdAt\")',\n    )\n  }\n  async down(q: QueryRunner) {\n    await q.query('ALTER TABLE \"WorkflowRun\" DROP COLUMN \"conversationId\"')\n    await q.query('DROP TABLE \"LearningProgress\"')"
+  },
+  "history": {
+    "file": "apps/worker/src/workflow-runner.ts",
+    "line": 58,
+    "code": "      const history = run.conversationId\n        ? await this.db.getRepository(WorkflowRun).find({\n            where: {\n              workspaceId: run.workspaceId,\n              appId: run.appId,\n              createdById: run.createdById,\n              source: 'published',\n              conversationId: run.conversationId,\n              releaseId: run.releaseId!,\n              status: 'succeeded',\n            },\n            order: { createdAt: 'DESC' },"
+  },
+  "model": {
+    "file": "packages/workflow-schema/src/index.ts",
+    "line": 273,
+    "code": "export function initialDefinition(): Definition {\n  const llm = createNode('llm', 'llm', 420, 180)\n  if (llm.kind === 'llm') llm.config.userPrompt = '{{start.query}}'\n  const end = createNode('end', 'end', 760, 180)\n  if (end.kind === 'end')\n    end.config.outputs = [\n      { name: 'answer', type: 'text', ref: { nodeId: 'llm', field: 'content' } },\n    ]\n  return {\n    nodes: [createNode('start', 'start', 80, 180), llm, end],\n    edges: [\n      { id: 'e1', source: 'start', target: 'llm', sourceHandle: 'out', targetHandle: 'in' },"
+  },
+  "knowledge": {
+    "file": "packages/knowledge/src/index.ts",
+    "line": 239,
+    "code": "  async context(w: string, id: string, query: string, topK: number, signal?: AbortSignal) {\n    const hits = await this.search(w, id, query, topK, signal)\n    return {\n      content: hits\n        .map(\n          (h, i) =>\n            `[${i + 1}] ${h.documentName}（第 ${h.startLine}-${h.endLine} 行）\\n${h.content}`,\n        )\n        .join('\\n\\n'),\n      sources: JSON.stringify(hits.map(({ content, ...h }) => h)),\n      count: hits.length,\n    }"
+  },
+  "engine": {
+    "file": "packages/workflow-engine/src/index.ts",
+    "line": 78,
+    "code": "export async function executeWorkflow(\n  definition: Definition,\n  inputs: unknown,\n  model: ModelGateway,\n  signal: AbortSignal,\n  onEvent: (event: ExecutionEvent) => Promise<void> = async () => {},\n  knowledge?: (id: string, query: string, topK: number, signal: AbortSignal) => Promise<Values>,\n): Promise<Values> {\n  // No caller can change an in-flight run by mutating its draft object.\n  const d = structuredClone(definition)\n  assertExecutable(d)\n  const start = d.nodes.find((n) => n.kind === 'start') as Extract<WorkflowNode, { kind: 'start' }>"
+  },
+  "tool": {
+    "file": "packages/workflow-engine/src/tool.ts",
+    "line": 7,
+    "code": "export async function withCatalog(gateway: ModelGateway, request: ModelRequest) {\n  const choice = await gateway.generate({\n    ...request,\n    onDelta: undefined,\n    systemPrompt:\n      '只返回 JSON。查询书号库存时返回 {\"lookup\":\"B101\"}（换成用户提供的书号），其他问题返回 {}。',\n  })\n  let call: unknown\n  try {\n    call = JSON.parse(choice.content.trim().replace(/^\\x60{3}(json)?|\\x60{3}$/g, ''))\n  } catch {\n    throw Error('invalid tool request')"
+  },
+  "publish": {
+    "file": "apps/api/src/publications/publications.service.ts",
+    "line": 132,
+    "code": "  async createPublishedRun(\n    user: string,\n    w: string,\n    a: string,\n    releaseId: string,\n    inputs: Record<string, unknown>,\n    conversationId?: string,\n  ) {\n    await this.apps.findOne(user, w, a)\n    return this.db.transaction(async (tx) => {\n      const app = await this.lock(tx, w, a)\n      if (!app.publishedReleaseId) fail(409, 'NOT_PUBLISHED', '应用尚未发布')"
+  }
+}

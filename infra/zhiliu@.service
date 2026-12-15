@@ -1,0 +1,19 @@
+[Unit]
+Description=Zhiliu %i
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zhiliu
+WorkingDirectory=/srv/zhiliu
+EnvironmentFile=/srv/zhiliu/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/pnpm --filter @zhiliu/%i start
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -20,7 +20,7 @@ Worker 本期只运行独立心跳，尚无工作流任务和持久化任务队�
 
 ## 本期新增库表
 
-本期建立 5 张表，是全部 16 张业务表的基础；此后每期只做增量。迁移文件是 `packages/database/src/migrations/Foundation1796500000000.ts`。`pnpm db:migrate` 只执行还没执行过的迁移，执行过的名字记在系统表 `typeorm_migrations` 里，它不算业务表。
+本期建立 5 张表，是当前 18 张业务表的基础；此后每期只做增量。迁移文件是 `packages/database/src/migrations/Foundation1796500000000.ts`。`pnpm db:migrate` 只执行还没执行过的迁移，执行过的名字记在系统表 `typeorm_migrations` 里，它不算业务表。
 
 | 表                | 用途                                     |
 | ----------------- | ---------------------------------------- |
@@ -29,6 +29,31 @@ Worker 本期只运行独立心跳，尚无工作流任务和持久化任务队�
 | `Workspace`       | 工作空间：隔离不同团队的全部资源         |
 | `WorkspaceMember` | 成员关系与角色：谁能进哪个空间、能做什么 |
 | `WorkerHeartbeat` | 后台 Worker 的心跳，用来判断它是否存活   |
+
+### `LearningNote`
+
+2026-12-13 后续新增，非第一期原始表。
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| id | text | 笔记标识 | 主键 |
+| userId | text | 笔记所属用户 | 外键 → User.id，删除时 CASCADE |
+| chapter | text | 课程章节编号 | 非空 |
+| title | text | 笔记名称 | 非空 |
+| content | text | 笔记内容 | 非空 |
+| createdAt | timestamp | 创建时间 | 非空 |
+| updatedAt | timestamp | 更新时间 | 非空 |
+
+### `LearningProgress`
+
+2026-12-15 追加。与笔记分开，删除笔记不重置学习状态。
+
+| 列 | 类型 | 说明 | 约束 |
+| --- | --- | --- | --- |
+| userId | text | 所属用户 | 联合主键，外键 → User.id，删除时 CASCADE |
+| chapter | text | 稳定的章节编号 | 联合主键 |
+| status | text | 手动学习状态 | new、learning、mastered、review |
+| updatedAt | timestamp | 最近一次标记时间 | 非空 |
 
 ### 入门概念：读表结构前先认识的几个词
 
@@ -245,3 +270,18 @@ pnpm dev
 用户登录样板保留五个章节锚点，增加认证时序、源码步骤、生成表关系、接口示例和终端练习。全站 `⌘K` / `Ctrl+K` 搜索覆盖章节、表字段、API 和错误码，正文提供章节目录及 OpenAPI 下载。源码摘录和错误索引由生成器产生；认证接口继续以控制器及生成目录为准。
 
 本轮检查通过文档生成（16 张表、49 个接口）、全仓及 Web 类型检查、隔离生产构建、5 项 OpenAPI 测试、2 项 JWT 测试、9 条文档路由 HTTP 检查，以及四种代码语言的双主题高亮检查。修改范围的格式检查通过。全仓格式命令仍报告 40 个文件，包含其他文档和生成物。浏览器控制连接超时，页面视觉、键盘、剪贴板和主题切换未完成实机验收。
+
+系统架构图见 [架构设计](http://localhost:4300/development#architecture)，数据与调用关系见仓库架构说明。
+
+
+## AI 学习交互练习（2026-12-13）
+
+历史版本提供本地模拟实验。当前页面直接在织流练习，调用模型时可能产生费用。提示词与对话历史各有一组编程练习，分别编辑 `exercises/01-model-basics/prompt-exercise.mjs` 和 `exercises/02-chat-basics/messages-exercise.mjs`，运行对应目录 README 中的 `node --test` 命令。练习初始实现故意不完整，测试初次失败属于预期；完成后应通过。
+
+## 2026-12-15 · 项目练习与应用交付
+
+先执行 `pnpm db:migrate`，再重启 Web、API、Worker。Study1797300000000 增加 LearningProgress 与 WorkflowRun.conversationId。学习页通过 GET /api/v1/learning/progress、PUT /api/v1/learning/progress/:chapter 和 GET /api/v1/learning/notes?search= 保存状态与查询本人笔记，详情见 apps/api/src/learning-notes/README.md。
+
+创建应用时可选 template 为 chat、knowledge 或 tool。配置模型并测试，知识问答需另选知识库，图书工具使用固定示例目录并额外调用一次模型。发布后单一文本 query 输入、含文本 answer 输出的应用默认打开对话，也可切回表单。成员 POST published/runs 可附 UUID conversationId，GET 同路径可按此字段查询最近 100 轮，默认最近 20 次运行。Worker 只读取同用户、空间、应用、版本、会话内最近六轮成功问答。使用新版本需开启新会话。来源列表为检索命中，需核对回答中的编号。
+
+执行 `pnpm test:publications` 和 `pnpm test:knowledge` 可使用本地测试服务验证链路。单机部署与评测见仓库 docs/deployment.md。DISABLE_REGISTRATION=true 让 API 拒绝注册并返回 403，NEXT_PUBLIC_DISABLE_REGISTRATION=true 在构建时隐藏注册入口，默认均关闭限制。应用模型评测需显式提供 EVAL_URL、EVAL_APP_ID 和 EVAL_APP_KEY，`node scripts/evaluate.mjs --list` 仅列题。

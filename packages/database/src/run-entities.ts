@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { Entity, PrimaryColumn, Column, CreateDateColumn, Index, BeforeInsert } from 'typeorm'
 @Entity({ name: 'WorkflowRun' })
 @Index('WorkflowRun_app_created_idx', ['appId', 'createdAt'])
+@Index('WorkflowRun_conversation_idx', ['conversationId', 'createdAt'])
 export class WorkflowRun {
+  @Column({ type: 'text', nullable: true }) conversationId!: string | null
   @PrimaryColumn({ type: 'text' }) id!: string
   @Column({ type: 'text' }) workspaceId!: string
   @Column({ type: 'text' }) appId!: string

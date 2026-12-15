@@ -1,6 +1,6 @@
 import { App, WorkflowDraft, IsNull } from '@zhiliu/database'
 import { Inject, Injectable } from '@nestjs/common'
-import { initialDefinition } from '@zhiliu/workflow-schema'
+import { initialDefinition, appTemplate } from '@zhiliu/workflow-schema'
 import { DATABASE, type Database } from '../infrastructure/infrastructure.module'
 import { WorkspacesService } from '../workspaces/workspaces.service'
 import { fail } from '../common/http/api-error'
@@ -26,12 +26,16 @@ export class AppsService {
   async create(userId: string, workspaceId: string, data: CreateAppDto) {
     await this.access(userId, workspaceId, true)
     return this.db.transaction(async (tx) => {
-      const app = await tx.save(App, tx.create(App, { ...data, workspaceId, createdById: userId }))
+      const { template, ...fields } = data
+      const app = await tx.save(
+        App,
+        tx.create(App, { ...fields, workspaceId, createdById: userId }),
+      )
       await tx.save(
         WorkflowDraft,
         tx.create(WorkflowDraft, {
           appId: app.id,
-          definition: initialDefinition(),
+          definition: template ? appTemplate(template) : initialDefinition(),
           updatedById: userId,
         }),
       )

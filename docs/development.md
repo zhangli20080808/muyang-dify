@@ -276,6 +276,29 @@ Ollama 标准安装迁移：安装并启动官方 macOS App 后，pnpm embedding
 
 模块学习页的源码步骤由生成器从 Service 提取，API 请求模板与响应结构依据 OpenAPI 生成，示意值需要替换，不能作为实际调用结果。
 
-## AI 学习 Demo（2026-12-13）
+系统架构图见 [架构设计](http://localhost:4300/development#architecture)，数据与调用关系见仓库架构说明。
 
-工作台侧栏进入「AI 学习 Demo」，或访问 `/learn`。总览列出六个学习阶段；全部章节可查看学习说明与实践任务；第一课提供终端示例，其余章节以练习任务和现有项目实践为主。第一课的可修改终端练习位于 `exercises/01-model-basics/`，运行方法见该目录 README；示例不会调用模型。
+
+## 项目实战学习（2026-12-15）
+
+从工作台「全栈学习」进入 /learn，按 9 个专题学习 71 节。/learn#11-01 从首页开始，/learn#review 回顾待复习章节，/learn#notes 搜索本人笔记。源码节选来自 scripts/generate-development-docs.mjs，调整源码后运行 `pnpm docs:generate`。
+
+本地开发登录页支持从 `apps/web/.env.local` 的 `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` 预填密码，修改后需重启 Web 开发服务；该值会暴露给浏览器，仅用于本机开发，生产环境不读取。该文件不提交版本库。
+
+
+## 章节学习笔记（2026-12-13）
+
+学习页每章可按登录用户保存多条笔记，包含名称和正文；支持查看、编辑和删除。执行 `pnpm db:migrate` 后重启 API 和 Web。笔记仅本人可访问，迁移和接口细节见 `apps/api/src/learning-notes/README.md`。前两个学习阶段已补充章节解释、示例和实践任务。
+
+
+## AI 学习交互练习（2026-12-13）
+
+历史版本提供本地模拟实验。当前页面直接在织流练习，调用模型时可能产生费用。提示词与对话历史各有一组编程练习，分别编辑 `exercises/01-model-basics/prompt-exercise.mjs` 和 `exercises/02-chat-basics/messages-exercise.mjs`，运行对应目录 README 中的 `node --test` 命令。练习初始实现故意不完整，测试初次失败属于预期；完成后应通过。
+
+## 2026-12-15 · 项目练习与应用交付
+
+先执行 `pnpm db:migrate`，再重启 Web、API、Worker。Study1797300000000 增加 LearningProgress 与 WorkflowRun.conversationId。学习页通过 GET /api/v1/learning/progress、PUT /api/v1/learning/progress/:chapter 和 GET /api/v1/learning/notes?search= 保存状态与查询本人笔记，详情见 apps/api/src/learning-notes/README.md。
+
+创建应用时可选 template 为 chat、knowledge 或 tool。配置模型并测试，知识问答需另选知识库，图书工具使用固定示例目录并额外调用一次模型。发布后单一文本 query 输入、含文本 answer 输出的应用默认打开对话，也可切回表单。成员 POST published/runs 可附 UUID conversationId，GET 同路径可按此字段查询最近 100 轮，默认最近 20 次运行。Worker 只读取同用户、空间、应用、版本、会话内最近六轮成功问答。使用新版本需开启新会话。来源列表为检索命中，需核对回答中的编号。
+
+执行 `pnpm test:publications` 和 `pnpm test:knowledge` 可使用本地测试服务验证链路。单机部署与评测见仓库 docs/deployment.md。DISABLE_REGISTRATION=true 让 API 拒绝注册并返回 403，NEXT_PUBLIC_DISABLE_REGISTRATION=true 在构建时隐藏注册入口，默认均关闭限制。应用模型评测需显式提供 EVAL_URL、EVAL_APP_ID 和 EVAL_APP_KEY，`node scripts/evaluate.mjs --list` 仅列题。

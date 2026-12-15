@@ -116,24 +116,26 @@ export function SignInForm({ auth }: { auth: ReturnType<typeof useSignIn> }) {
               ? '创建账号并登录'
               : '登录'}
         </Button>
-        <div className="auth-footer">
-          {mode === 'login' ? '还没有账号？' : '已有账号？'}
-          <Button
-            variant="link"
-            className="h-auto p-1 text-xs"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setMode(mode === 'login' ? 'register' : 'login')
-              setShowPassword(false)
-              setPassword('')
-              setConfirmation('')
-              setError('')
-            }}
-          >
-            {mode === 'login' ? '创建账号' : '返回登录'}
-          </Button>
-        </div>
+        {process.env.NEXT_PUBLIC_DISABLE_REGISTRATION !== 'true' && (
+          <div className="auth-footer">
+            {mode === 'login' ? '还没有账号？' : '已有账号？'}
+            <Button
+              variant="link"
+              className="h-auto p-1 text-xs"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login')
+                setShowPassword(false)
+                setPassword('')
+                setConfirmation('')
+                setError('')
+              }}
+            >
+              {mode === 'login' ? '创建账号' : '返回登录'}
+            </Button>
+          </div>
+        )}
       </form>
     </section>
   )

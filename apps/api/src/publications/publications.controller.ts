@@ -1,4 +1,5 @@
 import {
+  Query,
   Body,
   Controller,
   Delete,
@@ -11,7 +12,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/guards/jwt-auth.guard'
 import { envelope } from '../common/http/envelope'
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe'
@@ -72,17 +73,26 @@ export class PublicationsController {
   ) {
     return envelope(
       r,
-      await this.service.createPublishedRun(r.user.row.userId, w, a, b.releaseId, b.inputs),
+      await this.service.createPublishedRun(
+        r.user.row.userId,
+        w,
+        a,
+        b.releaseId,
+        b.inputs,
+        b.conversationId,
+      ),
     )
   }
   @Get('workspaces/:workspaceId/apps/:appId/published/runs')
   @Header('Cache-Control', 'no-store')
   async history(
+    @Query('conversationId', new ZodValidationPipe(z.string().uuid().optional(), '无效会话'))
+    conversationId: string | undefined,
     @Req() r: AuthenticatedRequest,
     @Param('workspaceId') w: string,
     @Param('appId') a: string,
   ) {
-    return envelope(r, await this.service.history(r.user.row.userId, w, a))
+    return envelope(r, await this.service.history(r.user.row.userId, w, a, conversationId))
   }
   @Get('workspaces/:workspaceId/apps/:appId/published/runs/:runId')
   @Header('Cache-Control', 'no-store')

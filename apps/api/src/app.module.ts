@@ -1,3 +1,4 @@
+import { LearningNotesModule } from './learning-notes/learning-notes.module'
 import { KnowledgeModule } from './knowledge/knowledge.module'
 import { PublicationsModule } from './publications/publications.module'
 import { ModelsModule } from './models/models.module'
@@ -14,6 +15,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter'
 @Module({
   imports: [
     InfrastructureModule,
+    LearningNotesModule,
     KnowledgeModule,
     AuthModule,
     HealthModule,

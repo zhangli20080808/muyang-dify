@@ -20,6 +20,8 @@ JWT 的签名和有效期用于判断令牌本身是否有效。数据库会话�
 
 ## NestJS 实现
 
+DISABLE_REGISTRATION=true 时注册返回 403，已有账号仍可登录。生产构建可用 NEXT_PUBLIC_DISABLE_REGISTRATION=true 隐藏注册入口。
+
 ### 从请求入口读代码
 
 | 步骤       | 对照文件                                                                                    | 职责                                                          |

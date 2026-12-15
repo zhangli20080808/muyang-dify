@@ -1070,6 +1070,12 @@
       "PublishedRun": {
         "type": "object",
         "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "同一发布版本的会话编号，首次由客户端生成",
+            "title": "同一发布版本的会"
+          },
           "releaseId": {
             "type": "string",
             "minLength": 1,
@@ -1444,6 +1450,16 @@
             "description": "应用描述，最多 500 字符，省略时为空字符串",
             "title": "应用描述"
           },
+          "template": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "knowledge",
+              "tool"
+            ],
+            "description": "选择对话、知识问答或工具示例",
+            "title": "应用模板"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -1659,6 +1675,14 @@
                         "config": {
                           "type": "object",
                           "properties": {
+                            "tool": {
+                              "type": "string",
+                              "enum": [
+                                "catalog"
+                              ],
+                              "description": "启用图书馆只读查询工具",
+                              "title": "启用图书馆只读查"
+                            },
                             "connectionId": {
                               "type": "string",
                               "format": "uuid",
@@ -2422,6 +2446,14 @@
                     "config": {
                       "type": "object",
                       "properties": {
+                        "tool": {
+                          "type": "string",
+                          "enum": [
+                            "catalog"
+                          ],
+                          "description": "启用图书馆只读查询工具",
+                          "title": "启用图书馆只读查"
+                        },
                         "connectionId": {
                           "type": "string",
                           "format": "uuid",
@@ -3422,6 +3454,12 @@
       "Run": {
         "type": "object",
         "properties": {
+          "conversationId": {
+            "type": "string",
+            "nullable": true,
+            "title": "会话标识",
+            "description": "同一用户、应用、版本下复用的 UUID"
+          },
           "id": {
             "type": "string",
             "title": "运行标识",
@@ -3554,6 +3592,7 @@
           }
         },
         "required": [
+          "conversationId",
           "id",
           "releaseId",
           "apiKeyId",

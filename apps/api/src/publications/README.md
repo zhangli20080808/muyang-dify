@@ -10,6 +10,8 @@ PublicationsController / InvocationsController → PublicationsService → 发�
 
 ## NestJS 实现
 
+成员运行可传 conversationId（UUID）启用多轮对话。同一会话未结束或已换版时返回 409。按会话查询最近 100 条，默认 20 条。应用密钥调用不接收会话标识。
+
 入口位于本目录 Controller 和 Service。沿调用链查看 Guard、参数校验与依赖注入，跨模块依赖以对应 Module 的 imports / exports 为准。
 
 ## 数据库设计

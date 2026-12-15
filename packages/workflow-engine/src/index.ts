@@ -34,6 +34,7 @@ export class ExecutionError extends Error {
     super(code)
   }
 }
+import { withCatalog } from './tool'
 const supported = new Set(['start', 'llm', 'condition', 'end', 'knowledge'])
 export function assertExecutable(definition: Definition) {
   const parsed = definitionSchema.safeParse(definition)
@@ -127,7 +128,7 @@ export async function executeWorkflow(
           output = validated
           break
         case 'llm': {
-          const result = await model.generate({
+          const request: ModelRequest = {
             model: node.config.model,
             connectionId: node.config.connectionId,
             systemPrompt: template(node.config.systemPrompt),
@@ -137,7 +138,11 @@ export async function executeWorkflow(
             onDelta: async (content) => {
               await onEvent({ nodeId: node.id, status: 'streaming', output: { content } })
             },
-          })
+          }
+          const result =
+            node.config.tool === 'catalog'
+              ? await withCatalog(model, request)
+              : await model.generate(request)
           if (typeof result.content !== 'string' || result.content.length > 200000)
             throw new ExecutionError('INVALID_MODEL_OUTPUT')
           output = { content: result.content }

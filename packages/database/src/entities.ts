@@ -1,3 +1,4 @@
+import { LearningNote } from './learning-note'
 import { KnowledgeBase, KnowledgeDocument, KnowledgeChunk } from './knowledge-entities'
 import { WorkflowRelease, AppApiKey } from './publication-entities'
 import { ModelConnection } from './model-connection'
@@ -19,6 +20,7 @@ import {
   type Relation,
 } from 'typeorm'
 
+// https://typeorm.bootcss.com/connection-options#postgres/cockroachdb%E8%BF%9E%E6%8E%A5%E9%80%89%E9%A1%B9
 @Entity({ name: 'User' })
 export class User {
   @PrimaryColumn({ type: 'text', primaryKeyConstraintName: 'User_pkey' }) id!: string
@@ -141,7 +143,19 @@ export class WorkflowDraft {
   updatedBy!: Relation<User>
 }
 
+@Entity({ name: 'LearningProgress' })
+export class LearningProgress {
+  @PrimaryColumn({ type: 'text' }) userId!: string
+  @PrimaryColumn({ type: 'text' }) chapter!: string
+  @Column({ type: 'text' }) status!: string
+  @UpdateDateColumn({ type: 'timestamp', precision: 3 }) updatedAt!: Date
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'userId' })
+  user!: Relation<User>
+}
 export const entities = [
+  LearningProgress,
+  LearningNote,
   KnowledgeBase,
   KnowledgeDocument,
   KnowledgeChunk,
@@ -167,3 +181,5 @@ export { ModelConnection } from './model-connection'
 export { WorkflowRelease, AppApiKey } from './publication-entities'
 
 export { KnowledgeBase, KnowledgeDocument, KnowledgeChunk } from './knowledge-entities'
+
+export { LearningNote } from './learning-note'
