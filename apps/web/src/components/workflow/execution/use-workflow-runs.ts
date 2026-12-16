@@ -1,3 +1,5 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { queries } from '@/lib/queries'
 import { toast } from 'sonner'
 import { useEffect, useRef, useState } from 'react'
 import type { Definition } from '@zhiliu/workflow-schema'
@@ -19,63 +21,75 @@ export function useWorkflowRuns({
   canEdit: boolean
 }) {
   const runsUrl = `/workspaces/${workspaceId}/apps/${appId}/runs`
-  const [models, setModels] = useState<{
-    configured: boolean
-    models: string[]
-    connections?: { connectionName: string; model: string }[]
-  } | null>(null)
+  const queryClient = useQueryClient()
+  const historyQuery = useQuery({ ...queries.runs(runsUrl), staleTime: 0 })
+  const modelsQuery = useQuery(queries.models(workspaceId))
+  const models = modelsQuery.data
+  const runs = historyQuery.data ?? []
   const [inputs, setInputs] = useState<Record<string, string | number | boolean>>({})
-  const [runs, setRuns] = useState<Run[]>([])
+
   const [selectedRunId, setSelectedRunId] = useState('')
-  const [run, setRun] = useState<Run | null>(null)
+  // 先读快照再订阅 SSE。避免窗口重新聚焦时并发读取旧快照，覆盖已到达的节点事件。
+  const detailQuery = useQuery({ ...queries.run(runsUrl, selectedRunId), enabled: false })
+  const run = detailQuery.data ?? null
+  const startMutation = useMutation({
+    mutationFn: (body: string) => request<Run>(runsUrl, { method: 'POST', body }),
+    onSuccess: (createdRun) => {
+      queryClient.setQueryData(queries.run(runsUrl, createdRun.id).queryKey, createdRun)
+      void queryClient.invalidateQueries({ queryKey: queries.runs(runsUrl).queryKey })
+    },
+  })
+  const cancelMutation = useMutation({
+    mutationFn: (runId: string) =>
+      request<Run>(runsUrl + '/' + runId + '/cancel', { method: 'POST' }),
+    onSuccess: async (cancelledRun) => {
+      queryClient.setQueryData(queries.run(runsUrl, cancelledRun.id).queryKey, cancelledRun)
+      await queryClient.invalidateQueries({ queryKey: queries.runs(runsUrl).queryKey })
+    },
+  })
   const [error, setError] = useState('')
-  const [isStartingRun, setIsStartingRun] = useState(false)
+
   const [reconnectCount, setReconnectCount] = useState(0)
   const eventSequenceRef = useRef(0)
   const hasTerminalEventRef = useRef(false)
   const fields = definition.nodes.find((n) => n.kind === 'start')?.config.inputs ?? []
   async function refreshRuns(shouldNotify = false) {
     try {
-      const [history, configured] = await Promise.all([
-        request<Run[]>(runsUrl),
-        request<{
-          configured: boolean
-          models: string[]
-          connections?: { connectionName: string; model: string }[]
-        }>(`/workspaces/${workspaceId}/models`),
+      await Promise.all([
+        historyQuery.refetch({ throwOnError: true }),
+        shouldNotify && modelsQuery.refetch({ throwOnError: true }),
       ])
       setError('')
-      setRuns(history)
-      setModels(configured)
       if (shouldNotify) toast.success('运行记录已刷新')
     } catch (requestError) {
       setError((requestError as Error).message)
       toast.error((requestError as Error).message)
     }
   }
-  useEffect(() => {
-    void refreshRuns()
-  }, [runsUrl, workspaceId])
+
   useEffect(() => {
     if (!selectedRunId) return
     const controller = new AbortController()
+    const runOptions = queries.run(runsUrl, selectedRunId)
+    const fetchSnapshot = () => queryClient.fetchQuery({ ...runOptions, staleTime: 0 })
     hasTerminalEventRef.current = false
     setError('')
     async function listenForRunEvents() {
       try {
-        const detail = await request<Run>(runsUrl + '/' + selectedRunId)
+        const detail = await fetchSnapshot()
         if (controller.signal.aborted) return
-        setRun(detail)
+
         if (!['queued', 'running'].includes(detail.status)) return
         await readEventStream(
           runsUrl + '/' + selectedRunId + '/events?after=' + eventSequenceRef.current,
           controller.signal,
           (eventType, eventPayload, eventId) => {
+            if (controller.signal.aborted) return
             if (eventId) eventSequenceRef.current = eventId
             if (eventType === 'auth_error') throw new Error('登录失效，请重新登录后刷新运行记录')
             if (eventType === 'error') throw new Error('事件连接中断，可重新连接查看结果')
             if (eventType === 'node') {
-              setRun((previousRun) =>
+              queryClient.setQueryData(runOptions.queryKey, (previousRun) =>
                 previousRun
                   ? {
                       ...previousRun,
@@ -92,10 +106,10 @@ export function useWorkflowRuns({
             }
             if (eventType === 'complete') {
               hasTerminalEventRef.current = true
-              void request<Run>(runsUrl + '/' + selectedRunId)
+              void fetchSnapshot()
                 .then((result) => {
                   if (controller.signal.aborted) return
-                  setRun(result)
+
                   if (result.status === 'succeeded')
                     toast.success('工作流运行成功', { id: 'run-' + result.id })
                   else if (result.status === 'failed')
@@ -125,35 +139,34 @@ export function useWorkflowRuns({
       }
     }
     void listenForRunEvents()
-    return () => controller.abort()
-  }, [runsUrl, selectedRunId, reconnectCount])
+    return () => {
+      controller.abort()
+      void queryClient.cancelQueries({ queryKey: runOptions.queryKey })
+    }
+  }, [queryClient, runsUrl, selectedRunId, reconnectCount])
   const isSubmittingRef = useRef(false)
   async function startRun() {
     if (!isDraftSaved || !canEdit || isSubmittingRef.current) return
     isSubmittingRef.current = true
-    setIsStartingRun(true)
+
     setError('')
     try {
-      const result = await request<Run>(runsUrl, {
-        method: 'POST',
-        body: JSON.stringify({
+      const result = await startMutation.mutateAsync(
+        JSON.stringify({
           revision,
           inputs: Object.fromEntries(
             Object.entries(inputs).filter(([key]) => fields.some((f) => f.name === key)),
           ),
         }),
-      })
+      )
       toast.success('运行任务已创建，正在等待执行')
       eventSequenceRef.current = 0
-      setRun(result)
       setSelectedRunId(result.id)
-      await refreshRuns()
     } catch (requestError) {
       setError((requestError as Error).message)
       toast.error((requestError as Error).message)
     } finally {
       isSubmittingRef.current = false
-      setIsStartingRun(false)
     }
   }
 
@@ -162,7 +175,6 @@ export function useWorkflowRuns({
     setSelectedRunId(runId)
   }
   return {
-    runsUrl,
     models,
     inputs,
     setInputs,
@@ -170,10 +182,11 @@ export function useWorkflowRuns({
     selectedRunId,
     selectRun,
     run,
-    setRun,
-    error,
+    cancelRun: cancelMutation.mutateAsync,
+    isCancelling: cancelMutation.isPending,
+    error: error || historyQuery.error?.message || modelsQuery.error?.message || '',
     setError,
-    isStartingRun,
+    isStartingRun: startMutation.isPending,
     setReconnectCount,
     fields,
     refreshRuns,

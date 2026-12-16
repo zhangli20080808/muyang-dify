@@ -1,3 +1,5 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { queries } from '@/lib/queries'
 import { useEffect, useState, useRef, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { goToLogin, isUnauthorized, request } from '../../lib/api'
@@ -15,13 +17,31 @@ export type Connection = {
 
 export function useModelSettings(workspaceId: string) {
   const root = `/workspaces/${workspaceId}/model-connections`
-  const [rows, setRows] = useState<Connection[]>([])
-  const [role, setRole] = useState('viewer')
+  const queryClient = useQueryClient()
+  const connectionsQuery = useQuery(queries.connections(workspaceId))
+  const workspaceQuery = useQuery(queries.workspace(workspaceId))
+  const catalogQuery = useQuery(queries.models(workspaceId))
+  const rows = connectionsQuery.data ?? []
+  const role = workspaceQuery.data?.role ?? 'viewer'
+  const localModels = catalogQuery.data?.localModels ?? []
+  const loading = connectionsQuery.isLoading || workspaceQuery.isLoading || catalogQuery.isLoading
+  const loadError = connectionsQuery.error ?? workspaceQuery.error ?? catalogQuery.error
+  const changeConnection = useMutation({
+    mutationFn: async (executeChange: () => Promise<unknown>) => {
+      await executeChange()
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queries.connections(workspaceId).queryKey }),
+        queryClient.invalidateQueries({ queryKey: queries.models(workspaceId).queryKey }),
+      ])
+    },
+  })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState('')
   const [results, setResults] = useState<Record<string, { ok: boolean; text: string }>>({})
-  const [loading, setLoading] = useState(true)
+
   const [editing, setEditing] = useState<Connection | null>(null)
   const [name, setName] = useState('DeepSeek')
   const [url, setUrl] = useState('https://api.deepseek.com')
@@ -32,12 +52,12 @@ export function useModelSettings(workspaceId: string) {
   const [thinking, setThinking] = useState(true)
   const [notice, setNotice] = useState('')
   const [testModels, setTestModels] = useState<Record<string, string>>({})
-  const [localModels, setLocalModels] = useState<string[]>([])
+
   const [localMessage, setLocalMessage] = useState('')
-  const inFlight = useRef(false)
+  const isProcessingRef = useRef(false)
   function begin(operation: string, message: string) {
-    if (inFlight.current) return null
-    inFlight.current = true
+    if (isProcessingRef.current) return null
+    isProcessingRef.current = true
     setBusy(true)
     setPending(operation)
     setError('')
@@ -45,32 +65,16 @@ export function useModelSettings(workspaceId: string) {
     return toast.loading(message)
   }
   function finish() {
-    inFlight.current = false
+    changeConnection.reset()
+    isProcessingRef.current = false
     setBusy(false)
     setPending('')
   }
   const canEdit = ['owner', 'admin'].includes(role)
-  async function load() {
-    try {
-      const [list, space, catalog] = await Promise.all([
-        request<Connection[]>(root),
-        request<{ role: string }>(`/workspaces/${workspaceId}`),
-        request<{ localModels?: string[] }>(`/workspaces/${workspaceId}/models`),
-      ])
-      setLocalModels(catalog.localModels ?? [])
-      setRows(list)
-      setRole(space.role)
-    } catch (e) {
-      if (isUnauthorized(e)) return goToLogin()
-      setError((e as Error).message)
-      toast.error('模型列表加载失败：' + (e as Error).message)
-    } finally {
-      setLoading(false)
-    }
-  }
   useEffect(() => {
-    void load()
-  }, [root])
+    if (isUnauthorized(loadError)) return goToLogin()
+    if (loadError) toast.error('模型列表加载失败：' + loadError.message)
+  }, [loadError])
   function edit(row: Connection | null) {
     setEditing(row)
     setKey('')
@@ -86,25 +90,26 @@ export function useModelSettings(workspaceId: string) {
     const notification = begin('save', '正在保存模型连接…')
     if (notification === null) return
     try {
-      await request(root + (editing ? '/' + editing.id : ''), {
-        method: editing ? 'PATCH' : 'POST',
-        body: JSON.stringify({
-          name,
-          baseUrl: url,
-          models: models
-            .split(/[\n,]/)
-            .map((x) => x.trim())
-            .filter(Boolean),
-          apiProtocol: protocol,
-          tokenParameter: token,
-          disableThinking: thinking,
-          ...(key ? { apiKey: key } : {}),
+      await changeConnection.mutateAsync(() =>
+        request(root + (editing ? '/' + editing.id : ''), {
+          method: editing ? 'PATCH' : 'POST',
+          body: JSON.stringify({
+            name,
+            baseUrl: url,
+            models: models
+              .split(/[\n,]/)
+              .map((x) => x.trim())
+              .filter(Boolean),
+            apiProtocol: protocol,
+            tokenParameter: token,
+            disableThinking: thinking,
+            ...(key ? { apiKey: key } : {}),
+          }),
         }),
-      })
+      )
       edit(null)
       setNotice('连接已保存')
       toast.success('连接已保存', { id: notification })
-      await load()
     } catch (e) {
       setError((e as Error).message)
       toast.error((e as Error).message, { id: notification })
@@ -119,14 +124,15 @@ export function useModelSettings(workspaceId: string) {
     )
     if (notification === null) return
     try {
-      await request(root + '/' + row.id, {
-        method: 'PATCH',
-        body: JSON.stringify({ enabled: !row.enabled }),
-      })
+      await changeConnection.mutateAsync(() =>
+        request(root + '/' + row.id, {
+          method: 'PATCH',
+          body: JSON.stringify({ enabled: !row.enabled }),
+        }),
+      )
       const message = `「${row.name}」已${row.enabled ? '停用' : '启用'}`
       setNotice(message)
       toast.success(message, { id: notification })
-      await load()
     } catch (e) {
       setError((e as Error).message)
       toast.error((e as Error).message, { id: notification })
@@ -170,9 +176,8 @@ export function useModelSettings(workspaceId: string) {
     const id = begin('local-refresh', '正在检查本地模型…')
     if (id === null) return
     try {
-      const c = await request<{ localModels?: string[] }>(`/workspaces/${workspaceId}/models`)
-      const models = c.localModels ?? []
-      setLocalModels(models)
+      const catalogResult = await catalogQuery.refetch({ throwOnError: true })
+      const models = catalogResult.data?.localModels ?? []
       const message = models.length
         ? '本地模型目录已刷新'
         : '未发现本地生成模型，请检查 Ollama 服务及 OLLAMA_CHAT_MODELS 配置'
@@ -190,7 +195,7 @@ export function useModelSettings(workspaceId: string) {
 
   return {
     rows,
-    error,
+    error: error || loadError?.message || '',
     busy,
     pending,
     results,

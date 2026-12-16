@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Card, CardContent } from '../ui/card'
-import { NativeSelect } from '../ui/native-select'
+import { FormSelect, SelectItem } from '../ui/form-select'
 import { Badge } from '../ui/badge'
 import type { Connection, useModelSettings } from './use-model-settings'
 
@@ -30,16 +30,18 @@ export function ConnectionCard({
         </p>
         {canEdit && (
           <>
-            <NativeSelect
+            <FormSelect
               aria-label={`${row.name} 测试模型`}
               disabled={busy}
               value={testModels[row.id] ?? row.models[0]}
-              onChange={(e) => setTestModels({ ...testModels, [row.id]: e.target.value })}
+              onValueChange={(nextValue) => setTestModels({ ...testModels, [row.id]: nextValue })}
             >
               {row.models.map((m) => (
-                <option key={m}>{m}</option>
+                <SelectItem key={m} value={m}>
+                  {m}
+                </SelectItem>
               ))}
-            </NativeSelect>
+            </FormSelect>
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"

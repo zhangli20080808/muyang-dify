@@ -1,7 +1,7 @@
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
-import { NativeSelect } from '../../ui/native-select'
+import { FormSelect, SelectItem } from '../../ui/form-select'
 import { TabsContent } from '../../ui/tabs'
 
 import type { useKnowledgeDetail } from './use-knowledge-detail'
@@ -34,18 +34,18 @@ export function RetrievalTab({
         </label>
         <label className="text-sm">
           召回数量
-          <NativeSelect
+          <FormSelect
             aria-label="召回数量"
             className="mt-2 w-full"
             value={topK}
-            onChange={(e) => setTopK(Number(e.target.value))}
+            onValueChange={(nextValue) => setTopK(Number(nextValue))}
           >
             {[1, 3, 5, 10].map((n) => (
-              <option key={n} value={n}>
+              <SelectItem key={n} value={String(n)}>
                 Top {n}
-              </option>
+              </SelectItem>
             ))}
-          </NativeSelect>
+          </FormSelect>
         </label>
         <Button type="submit" disabled={busy || !query.trim()} className="self-end">
           {pending === 'search' && <LoaderCircle className="animate-spin" />}

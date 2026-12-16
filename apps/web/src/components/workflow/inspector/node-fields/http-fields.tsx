@@ -1,6 +1,6 @@
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
-import { NativeSelect } from '../../../ui/native-select'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { type WorkflowNode } from '@zhiliu/workflow-schema'
 import { field } from './fields'
 
@@ -18,19 +18,21 @@ export function HttpFields({
       )}
       <label>
         方法
-        <NativeSelect
+        <FormSelect
           value={node.config.method}
-          onChange={(e) =>
+          onValueChange={(nextValue) =>
             change({
               ...node,
-              config: { ...node.config, method: e.target.value as typeof node.config.method },
+              config: { ...node.config, method: nextValue as typeof node.config.method },
             })
           }
         >
           {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((v) => (
-            <option key={v}>{v}</option>
+            <SelectItem key={v} value={v}>
+              {v}
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       <h3>请求头</h3>
       {Object.entries(node.config.headers).map(([key, value], i) => (

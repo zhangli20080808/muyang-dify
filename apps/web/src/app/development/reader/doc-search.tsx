@@ -1,4 +1,5 @@
 'use client'
+import { Button } from '@/components/ui/button'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Search } from 'lucide-react'
@@ -110,7 +111,8 @@ export function DocSearch({
       }}
     >
       <DialogTrigger asChild>
-        <button
+        <Button
+          variant="outline"
           type="button"
           className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium text-foreground hover:bg-accent"
           aria-label="搜索开发文档"
@@ -120,7 +122,7 @@ export function DocSearch({
           <kbd className="hidden rounded bg-muted px-1.5 text-xs text-muted-foreground md:inline">
             ⌘K
           </kbd>
-        </button>
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] w-[min(94vw,620px)] max-w-none overflow-hidden rounded-xl">
         <DialogTitle>搜索开发文档</DialogTitle>

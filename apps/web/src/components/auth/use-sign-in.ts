@@ -1,7 +1,9 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { queries } from '../../lib/queries'
 import { toast } from 'sonner'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import type { CurrentUser, WorkspaceSummary, AuthResult } from '@zhiliu/contracts'
+import type { CurrentUser, AuthResult } from '@zhiliu/contracts'
 import { request, saveAccessToken, clearAccessToken, returnPath } from '../../lib/api'
 
 type Me = { user: CurrentUser }
@@ -28,7 +30,9 @@ export function useSignIn() {
 
   // ── 会话态：登录成功后页面切到工作台，这里只持有当前账号与空间列表 ──
   const [me, setMe] = useState<Me | null>(null)
-  const [spaces, setSpaces] = useState<WorkspaceSummary[]>([])
+  const queryClient = useQueryClient()
+  const spacesQuery = useQuery({ ...queries.spaces, enabled: !!me })
+  const spaces = spacesQuery.data ?? []
   const [loading, setLoading] = useState(true)
   const [leaving, setLeaving] = useState(false)
   const [returning, setReturning] = useState(false)
@@ -70,6 +74,7 @@ export function useSignIn() {
           router.replace(next)
           return
         }
+        queryClient.setQueryData(queries.account.queryKey, current)
         setMe(current)
       })
       .catch((e) => {
@@ -81,19 +86,11 @@ export function useSignIn() {
       })
 
     return () => controller.abort()
-  }, [router])
+  }, [router, queryClient])
 
-  // 拿到账号后再取空间列表；卸载时取消请求，避免 setState after unmount
   useEffect(() => {
-    if (!me) return
-    const controller = new AbortController()
-    request<WorkspaceSummary[]>('/workspaces', { signal: controller.signal })
-      .then(setSpaces)
-      .catch((e) => {
-        if (!isAbort(e)) reportError(e)
-      })
-    return () => controller.abort()
-  }, [me, reportError])
+    if (spacesQuery.error) reportError(spacesQuery.error)
+  }, [spacesQuery.error, reportError])
 
   async function login(e: FormEvent) {
     e.preventDefault()
@@ -120,7 +117,9 @@ export function useSignIn() {
         },
       )
 
+      queryClient.clear()
       saveAccessToken(result.accessToken)
+      queryClient.setQueryData(queries.account.queryKey, { user: result.user })
       setPassword('')
       setConfirmation('')
 
@@ -156,7 +155,7 @@ export function useSignIn() {
       // "token 已经没了、界面还显示已登录"的僵尸态
       clearAccessToken()
       setMe(null)
-      setSpaces([])
+      queryClient.clear()
       setPassword('')
       setConfirmation('')
       signingOut.current = false

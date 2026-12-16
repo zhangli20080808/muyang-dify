@@ -1,3 +1,4 @@
+import { bailianEmbeddings, isBailian } from '@zhiliu/contracts'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '../../ui/button'
 import {
@@ -9,11 +10,10 @@ import {
   DialogTitle,
 } from '../../ui/dialog'
 import { Input } from '../../ui/input'
-import { NativeSelect } from '../../ui/native-select'
+import { FormSelect, SelectItem } from '../../ui/form-select'
 import { type KnowledgeBaseInfo as Base } from '../shared'
 
 type Provider = Base['provider']
-type Connection = { id: string; name: string; enabled: boolean }
 
 import type { useKnowledgeList } from './use-knowledge-list'
 
@@ -40,6 +40,17 @@ export function CreateKnowledgeDialog({
     setDimensions,
     createKnowledgeBase,
   } = knowledgeList
+  function getEmbeddingPresets(connectionId: string) {
+    const selectedConnection = connections.find(
+      (modelConnection) => modelConnection.id === connectionId,
+    )
+    return selectedConnection && isBailian(selectedConnection.baseUrl)
+      ? bailianEmbeddings.filter((embeddingPreset) =>
+          selectedConnection.models.includes(embeddingPreset.model),
+        )
+      : undefined
+  }
+  const presets = provider === 'openai' ? getEmbeddingPresets(connection) : undefined
   return (
     <Dialog
       open={dialog}
@@ -69,20 +80,21 @@ export function CreateKnowledgeDialog({
           </label>
           <label className="block text-sm">
             嵌入来源
-            <NativeSelect
+            <FormSelect
               aria-label="嵌入来源"
               className="mt-2 w-full"
               value={provider}
-              onChange={(inputEvent) => {
-                const nextProvider = inputEvent.target.value as Provider
+              onValueChange={(nextValue) => {
+                const nextProvider = nextValue as Provider
                 setProvider(nextProvider)
+                setConnection('')
                 setModel(nextProvider === 'ollama' ? 'embeddinggemma' : 'text-embedding-3-small')
                 setDimensions(nextProvider === 'ollama' ? 768 : 1536)
               }}
             >
-              <option value="ollama">本地 Ollama（无需 Key）</option>
-              <option value="openai">云端兼容接口</option>
-            </NativeSelect>
+              <SelectItem value="ollama">本地 Ollama（无需 Key）</SelectItem>
+              <SelectItem value="openai">云端兼容接口</SelectItem>
+            </FormSelect>
           </label>
           {provider === 'ollama' ? (
             <p className="text-xs text-muted-foreground">
@@ -91,31 +103,62 @@ export function CreateKnowledgeDialog({
           ) : (
             <label className="block text-sm">
               嵌入连接
-              <NativeSelect
+              <FormSelect
+                placeholder="请选择"
                 aria-label="嵌入连接"
                 required
                 className="mt-2 w-full"
                 value={connection}
-                onChange={(inputEvent) => setConnection(inputEvent.target.value)}
+                onValueChange={(nextValue) => {
+                  const id = nextValue
+                  const options = getEmbeddingPresets(id)
+                  setConnection(id)
+                  setModel(options ? (options[0]?.model ?? '') : 'text-embedding-3-small')
+                  setDimensions(options?.[0]?.dimensions ?? 1536)
+                }}
               >
-                <option value="">请选择</option>
                 {connections.map((modelConnection) => (
-                  <option key={modelConnection.id} value={modelConnection.id}>
+                  <SelectItem key={modelConnection.id} value={modelConnection.id}>
                     {modelConnection.name}
-                  </option>
+                  </SelectItem>
                 ))}
-              </NativeSelect>
+              </FormSelect>
             </label>
           )}
           <label className="block text-sm">
             嵌入模型
-            <Input
-              required
-              maxLength={100}
-              value={model}
-              className="mt-2"
-              onChange={(inputEvent) => setModel(inputEvent.target.value)}
-            />
+            {presets ? (
+              <FormSelect
+                disabled={!presets.length}
+                placeholder="请先在模型连接中添加百炼向量模型"
+                required
+                className="mt-2 w-full"
+                value={model}
+                onValueChange={(nextValue) => {
+                  const embeddingPreset = presets.find(
+                    (embeddingPreset) => embeddingPreset.model === nextValue,
+                  )
+                  if (embeddingPreset) {
+                    setModel(embeddingPreset.model)
+                    setDimensions(embeddingPreset.dimensions)
+                  }
+                }}
+              >
+                {presets.map((embeddingPreset) => (
+                  <SelectItem key={embeddingPreset.model} value={embeddingPreset.model}>
+                    {embeddingPreset.model}
+                  </SelectItem>
+                ))}
+              </FormSelect>
+            ) : (
+              <Input
+                required
+                maxLength={100}
+                value={model}
+                className="mt-2"
+                onChange={(inputEvent) => setModel(inputEvent.target.value)}
+              />
+            )}
           </label>
           <label className="block text-sm">
             向量维度
@@ -124,6 +167,7 @@ export function CreateKnowledgeDialog({
               min={1}
               max={8192}
               required
+              readOnly={!!presets}
               value={dimensions}
               className="mt-2"
               onChange={(inputEvent) => setDimensions(Number(inputEvent.target.value))}
@@ -146,7 +190,11 @@ export function CreateKnowledgeDialog({
             >
               取消
             </Button>
-            <Button disabled={busy || !name.trim() || (provider === 'openai' && !connection)}>
+            <Button
+              disabled={
+                busy || !model.trim() || !name.trim() || (provider === 'openai' && !connection)
+              }
+            >
               {busy && <LoaderCircle className="animate-spin" />}
               {busy ? '创建中…' : '创建并上传文档'}
             </Button>

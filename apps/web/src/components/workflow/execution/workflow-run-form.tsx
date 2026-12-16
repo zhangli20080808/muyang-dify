@@ -1,6 +1,6 @@
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
-import { NativeSelect } from '../../ui/native-select'
+import { FormSelect, SelectItem } from '../../ui/form-select'
 import { Play } from 'lucide-react'
 import type { useWorkflowRuns } from './use-workflow-runs'
 
@@ -26,17 +26,21 @@ export function WorkflowRunForm({
           {field.name}
           {field.required ? ' *' : ''}
           {field.type === 'boolean' ? (
-            <NativeSelect
+            <FormSelect
+              placeholder="请选择"
+              clearable
               value={String(inputs[field.name] ?? '')}
               required={field.required}
-              onChange={(inputEvent) =>
-                setInputs({ ...inputs, [field.name]: inputEvent.target.value === 'true' })
-              }
+              onValueChange={(nextValue) => {
+                const updatedInputs = { ...inputs }
+                if (nextValue === '') delete updatedInputs[field.name]
+                else updatedInputs[field.name] = nextValue === 'true'
+                setInputs(updatedInputs)
+              }}
             >
-              <option value="">请选择</option>
-              <option value="true">true</option>
-              <option value="false">false</option>
-            </NativeSelect>
+              <SelectItem value="true">true</SelectItem>
+              <SelectItem value="false">false</SelectItem>
+            </FormSelect>
           ) : (
             <Input
               required={field.required}

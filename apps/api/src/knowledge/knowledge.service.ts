@@ -1,3 +1,4 @@
+import { bailianEmbeddings, isBailian } from '@zhiliu/contracts'
 import { Inject, Injectable } from '@nestjs/common'
 import { randomUUID, createHash } from 'node:crypto'
 import {
@@ -54,13 +55,23 @@ export class KnowledgeService {
     },
   ) {
     await this.access(user, w, true)
-    if (
-      input.provider === 'openai' &&
-      !(await this.db
-        .getRepository(ModelConnection)
-        .findOneBy({ id: input.connectionId!, workspaceId: w, enabled: true }))
-    )
-      fail(400, 'INVALID_CONNECTION', '请选择当前空间已启用的嵌入模型连接')
+    if (input.provider === 'openai') {
+      const connection =
+        input.connectionId &&
+        (await this.db
+          .getRepository(ModelConnection)
+          .findOneBy({ id: input.connectionId, workspaceId: w, enabled: true }))
+      if (!connection) fail(400, 'INVALID_CONNECTION', '请选择当前空间已启用的嵌入模型连接')
+      if (isBailian(connection.baseUrl)) {
+        const preset = bailianEmbeddings.find((item) => item.model === input.model)
+        if (
+          !preset ||
+          preset.dimensions !== input.dimensions ||
+          !connection.models.includes(input.model)
+        )
+          fail(400, 'INVALID_EMBEDDING_MODEL', '请选择连接中已配置的百炼向量模型及对应维度')
+      }
+    }
     return this.db.getRepository(KnowledgeBase).save({
       id: randomUUID(),
       workspaceId: w,

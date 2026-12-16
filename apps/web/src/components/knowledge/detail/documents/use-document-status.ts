@@ -1,37 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { request } from '../../../../lib/api'
-import type { KnowledgeDocumentInfo as Doc } from '../../shared'
+import { queries, isIndexing, documentPollingInterval } from '../../../../lib/queries'
 
-export function useDocumentStatus(path: string, onError: (error: unknown) => void) {
-  const [docs, setDocs] = useState<Doc[]>([])
-  const documentStatuses = useRef<Record<string, string>>({})
-  const documentRequest = useRef(0)
-  async function documents() {
-    const sequence = ++documentRequest.current
-    const next = await request<Doc[]>(path)
-    if (sequence !== documentRequest.current) return
-    for (const doc of next) {
-      const previous = documentStatuses.current[doc.id]
-      if (previous && ['queued', 'processing'].includes(previous)) {
-        if (doc.status === 'ready') toast.success(doc.name + ' 入库完成')
-        else if (doc.status === 'failed') toast.error(doc.name + ' 入库失败，请查看文档错误代码')
+export function useDocumentStatus(documentPath: string) {
+  const previousStatusesRef = useRef(new Map<string, string>())
+  const documents = useQuery({
+    ...queries.documents(documentPath),
+    staleTime: 0,
+    refetchInterval: (query) => documentPollingInterval(query.state.data, !!query.state.error),
+  })
+  useEffect(() => {
+    const previous = previousStatusesRef.current
+    const next = new Map<string, string>()
+    for (const document of documents.data ?? []) {
+      if (isIndexing(previous.get(document.id) ?? '')) {
+        if (document.status === 'ready') toast.success(document.name + ' 入库完成')
+        if (document.status === 'failed')
+          toast.error(document.name + ' 入库失败，请查看文档错误代码')
       }
-      documentStatuses.current[doc.id] = doc.status
+      next.set(document.id, document.status)
     }
-    setDocs(next)
-  }
-  useEffect(() => {
-    void documents().catch(onError)
-    return () => {
-      documentRequest.current++
-    }
-  }, [path])
-  useEffect(() => {
-    if (!docs.some((d) => ['queued', 'processing'].includes(d.status))) return
-    const timer = setTimeout(() => void documents().catch(onError), 3000)
-    return () => clearTimeout(timer)
-  }, [docs, path])
-
-  return { docs, documents }
+    previousStatusesRef.current = next
+  }, [documents.data, documentPath])
+  return documents
 }

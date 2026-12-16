@@ -1,6 +1,6 @@
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
-import { NativeSelect } from '../../ui/native-select'
+import { FormSelect, SelectItem } from '../../ui/form-select'
 import { Card, CardContent } from '../../ui/card'
 import type { usePublication } from '../use-publication-manager'
 
@@ -41,14 +41,18 @@ export function IssueKeyForm({ publication }: { publication: ReturnType<typeof u
           </label>
           <label>
             固定发布版本
-            <NativeSelect required value={releaseId} onChange={(e) => setReleaseId(e.target.value)}>
-              <option value="">选择版本</option>
+            <FormSelect
+              placeholder="选择版本"
+              required
+              value={releaseId}
+              onValueChange={(nextValue) => setReleaseId(nextValue)}
+            >
               {releases.map((r) => (
-                <option key={r.id} value={r.id}>
+                <SelectItem key={r.id} value={r.id}>
                   v{r.version} · r{r.sourceRevision}
-                </option>
+                </SelectItem>
               ))}
-            </NativeSelect>
+            </FormSelect>
           </label>
           <label>
             有效天数

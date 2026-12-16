@@ -16,7 +16,9 @@ export function config() {
           '模型代理只支持 HTTP/HTTPS',
         )
         .optional(),
-      MODEL_ALLOWED_HOSTS: z.string().default('api.deepseek.com,api.openai.com,open.bigmodel.cn'),
+      MODEL_ALLOWED_HOSTS: z
+        .string()
+        .default('api.deepseek.com,api.openai.com,open.bigmodel.cn,dashscope.aliyuncs.com'),
       MODEL_BASE_URL: z.string().url().default('https://api.deepseek.com'),
       MODEL_API_KEY: z.string().optional(),
       MODEL_IDS: z.string().default('deepseek-flash'),

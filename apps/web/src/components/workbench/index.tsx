@@ -30,7 +30,7 @@ export default function Workbench({
   const canEdit = ['owner', 'admin', 'editor'].includes(role ?? '')
   const list = useAppList(workspaceId)
   const { search, setSearch, archived, setArchived, rows, cursor, loading, load } = list
-  const appActions = useAppActions(workspaceId ?? '', load)
+  const appActions = useAppActions(workspaceId ?? '')
   const { busy, createButton, openEditor } = appActions
   const error = appActions.error || list.error
   return (
@@ -60,17 +60,24 @@ export default function Workbench({
             { key: 'chat', name: 'AI 对话', desc: '多轮追问 · 流式回答', icon: MessagesSquare },
             { key: 'knowledge', name: '知识库问答', desc: '检索文档 · 核对引用', icon: BookMarked },
             { key: 'tool', name: '图书查询工具', desc: '书号识别 · 只读库存', icon: Wrench },
-          ].map((t) => (
-            <button key={t.key} disabled={busy} onClick={() => openEditor('new', t)}>
+          ].map((template) => (
+            <Button
+              variant="ghost"
+              size="auto"
+              className="justify-start [&>span>svg]:size-5"
+              key={template.key}
+              disabled={busy}
+              onClick={() => openEditor('new', template)}
+            >
               <span>
-                <t.icon size={21} />
+                <template.icon size={21} />
               </span>
               <div>
-                <strong>{t.name}</strong>
-                <p>{t.desc}</p>
+                <strong>{template.name}</strong>
+                <p>{template.desc}</p>
               </div>
               <ArrowUpRight size={16} />
-            </button>
+            </Button>
           ))}
         </section>
       )}

@@ -1,14 +1,14 @@
 'use client'
 import { toast } from 'sonner'
 import { Button } from '../../ui/button'
-import { NativeSelect } from '../../ui/native-select'
+import { FormSelect, SelectItem } from '../../ui/form-select'
 import { Play, RefreshCw, Radio, Square } from 'lucide-react'
 import type { Definition } from '@zhiliu/workflow-schema'
-import { request } from '../../../lib/api'
+
 import { WorkflowRunForm } from './workflow-run-form'
 import { WorkflowRunResult } from './workflow-run-result'
 import { useWorkflowRuns } from './use-workflow-runs'
-import { runStatusLabels, type Run } from './run-types'
+import { runStatusLabels } from './run-types'
 export default function RunPanel({
   workspaceId,
   appId,
@@ -33,13 +33,13 @@ export default function RunPanel({
     canEdit,
   })
   const {
-    runsUrl,
     models,
     runs,
     selectedRunId,
     selectRun,
     run,
-    setRun,
+    cancelRun,
+    isCancelling,
     error,
     setError,
     setReconnectCount,
@@ -102,9 +102,10 @@ export default function RunPanel({
             variant="outline"
             size="sm"
             className="quiet"
+            disabled={isCancelling}
             onClick={async () => {
               try {
-                setRun(await request<Run>(runsUrl + '/' + run.id + '/cancel', { method: 'POST' }))
+                await cancelRun(run.id)
                 toast.success('取消请求已处理，请以运行状态为准')
               } catch (requestError) {
                 setError((requestError as Error).message)
@@ -119,10 +120,14 @@ export default function RunPanel({
       </div>
       <label>
         最近 20 次运行（每次执行一条，不是 API Key）
-        <NativeSelect value={selectedRunId} onChange={(e) => selectRun(e.target.value)}>
-          <option value="">选择记录</option>
+        <FormSelect
+          placeholder="选择记录"
+          clearable
+          value={selectedRunId}
+          onValueChange={(nextValue) => selectRun(nextValue)}
+        >
           {runs.map((workflowRun) => (
-            <option key={workflowRun.id} value={workflowRun.id}>
+            <SelectItem key={workflowRun.id} value={workflowRun.id}>
               {runStatusLabels[workflowRun.status] ?? workflowRun.status} ·{' '}
               {workflowRun.source === 'api'
                 ? 'API 调用'
@@ -130,9 +135,9 @@ export default function RunPanel({
                   ? '成员使用'
                   : '草稿调试'}{' '}
               · r{workflowRun.revision} · {workflowRun.id.slice(0, 8)}
-            </option>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       <WorkflowRunResult run={run} definition={definition} />
     </section>

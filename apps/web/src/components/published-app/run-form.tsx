@@ -1,7 +1,7 @@
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Textarea } from '../ui/textarea'
-import { NativeSelect } from '../ui/native-select'
+import { FormSelect, SelectItem } from '../ui/form-select'
 import { Card, CardContent } from '../ui/card'
 import { type usePublishedApp } from './use-published-app'
 
@@ -18,16 +18,17 @@ export function RunForm({ execution }: { execution: ReturnType<typeof usePublish
                 {f.name}
                 {f.required ? ' *' : '（选填）'}
                 {f.type === 'boolean' ? (
-                  <NativeSelect
+                  <FormSelect
+                    placeholder="请选择"
+                    clearable
                     aria-label={f.name}
                     required={f.required}
                     value={values[f.name] ?? ''}
-                    onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+                    onValueChange={(nextValue) => setValues({ ...values, [f.name]: nextValue })}
                   >
-                    <option value="">请选择</option>
-                    <option value="true">是 / true</option>
-                    <option value="false">否 / false</option>
-                  </NativeSelect>
+                    <SelectItem value="true">是 / true</SelectItem>
+                    <SelectItem value="false">否 / false</SelectItem>
+                  </FormSelect>
                 ) : f.type === 'number' ? (
                   <Input
                     aria-label={f.name}

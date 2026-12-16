@@ -1,3 +1,4 @@
+import { Textarea } from '@/components/ui/textarea'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, MessagesSquare, Plus, Square } from 'lucide-react'
 import { toast } from 'sonner'
@@ -167,10 +168,12 @@ export function Chat({
                 recent.findIndex((other) => other.conversationId === r.conversationId) === i,
             )
             .map((r) => (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 key={r.id}
                 disabled={locked}
-                className="shrink-0 truncate rounded-lg px-3 py-2 text-left text-sm aria-current:bg-accent aria-current:text-accent-foreground"
+                className="block w-full shrink-0 truncate rounded-lg px-3 py-2 text-left text-sm aria-current:bg-accent aria-current:text-accent-foreground"
                 aria-current={id === r.conversationId ? 'true' : undefined}
                 onClick={() => {
                   choose(r.conversationId!)
@@ -178,7 +181,7 @@ export function Chat({
                 }}
               >
                 {String(r.inputs.query).slice(0, 40)}
-              </button>
+              </Button>
             ))}
         </div>
       </aside>
@@ -188,9 +191,9 @@ export function Chat({
           <strong className="mr-auto">
             {app?.name} · v{app?.version}
           </strong>
-          <button disabled={locked} onClick={form}>
+          <Button type="button" variant="outline" size="sm" disabled={locked} onClick={form}>
             表单与记录
-          </button>
+          </Button>
         </header>
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="mx-auto max-w-3xl p-6">
@@ -238,7 +241,9 @@ export function Chat({
           {error && (
             <p role="alert" className="mb-3 text-sm text-destructive">
               {error}{' '}
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 disabled={!!pending}
                 onClick={async () => {
                   setPending('刷新中…')
@@ -251,17 +256,17 @@ export function Chat({
                 }}
               >
                 刷新
-              </button>
+              </Button>
             </p>
           )}
           {pending && <small role="status">{pending}</small>}
           <form
             onSubmit={send}
-            className="flex items-end gap-2 rounded-2xl border bg-card p-3 shadow-sm focus-within:border-primary"
+            className="flex items-end gap-2 rounded-2xl border bg-card p-3 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10"
           >
-            <textarea
+            <Textarea
               rows={2}
-              className="min-w-0 flex-1 resize-none bg-transparent p-2 outline-none"
+              className="min-h-0 min-w-0 flex-1 resize-none border-0 bg-transparent p-2 shadow-none outline-none focus-visible:ring-0"
               maxLength={20000}
               aria-label="问题"
               placeholder="输入问题，Enter 发送"

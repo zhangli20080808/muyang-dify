@@ -1,4 +1,8 @@
 'use client'
+import { Button } from '@/components/ui/button'
+import { Checkbox, RadioCardInput } from '@/components/ui/choice'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 import { useState } from 'react'
 import { labs } from './data'
 import styles from './playground.module.css'
@@ -77,8 +81,7 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
           </div>
           {stage === 1 && lesson === 0 && (
             <label className={styles.check}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={includeHistory}
                 onChange={(e) => setIncludeHistory(e.target.checked)}
               />{' '}
@@ -92,15 +95,15 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
                 ? '第一轮用户消息'
                 : '你的任务要求'}
           </label>
-          <textarea
+          <Textarea
             id="lab-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             rows={4}
           />
-          <button type="button" onClick={run}>
+          <Button size="auto" type="button" onClick={run}>
             运行实验 →
-          </button>
+          </Button>
           {output && <pre aria-live="polite">{output}</pre>}
           {stage === 1 && lesson === 5 && (
             <small>试试补上 summary 字段，再次运行；也可以故意输入无效 JSON。</small>
@@ -140,7 +143,7 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
           </div>
           <p>系统指令 1,000 + 历史消息 + 当前问题 1,000 + 预留输出 2,000。</p>
           <label htmlFor="budget">窗口容量</label>
-          <input
+          <Input
             id="budget"
             type="number"
             min="1"
@@ -148,14 +151,15 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
             onChange={(e) => setBudget(Number(e.target.value))}
           />
           <label htmlFor="history-size">历史消息 Token</label>
-          <input
+          <Input
             id="history-size"
             type="number"
             min="0"
             value={historySize}
             onChange={(e) => setHistorySize(Number(e.target.value))}
           />
-          <button
+          <Button
+            size="auto"
             type="button"
             onClick={() => {
               const used = 4000 + historySize
@@ -167,7 +171,7 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
             }}
           >
             计算预算 →
-          </button>
+          </Button>
           {output && <pre aria-live="polite">{output}</pre>}
           <small>将历史从 4,000 改为 6,000，对比是否超限；输出空间也要计入。</small>
         </div>
@@ -182,30 +186,33 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
             当前状态：<strong aria-live="polite">{streamState}</strong>
           </p>
           <div>
-            <button
+            <Button
+              size="auto"
               type="button"
               disabled={streamState !== '等待开始'}
               onClick={() => setStreamState('已接受，排队中')}
             >
               提交任务
-            </button>{' '}
-            <button
+            </Button>{' '}
+            <Button
+              size="auto"
               type="button"
               disabled={streamState !== '已接受，排队中'}
               onClick={() => setStreamState('生成中（已收到部分文字）')}
             >
               收到片段
-            </button>{' '}
-            <button
+            </Button>{' '}
+            <Button
+              size="auto"
               type="button"
               disabled={streamState !== '生成中（已收到部分文字）'}
               onClick={() => setStreamState('失败：连接中断，部分文字已保留')}
             >
               模拟中断
-            </button>{' '}
-            <button type="button" onClick={() => setStreamState('等待开始')}>
+            </Button>{' '}
+            <Button size="auto" type="button" onClick={() => setStreamState('等待开始')}>
               重置
-            </button>
+            </Button>
           </div>
           <small>依次操作，观察“已接受”和“收到片段”为什么都不能算最终成功。</small>
         </div>
@@ -222,8 +229,7 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
               key={option}
               className={`${styles.option} ${choice === index ? styles.chosen : ''}`}
             >
-              <input
-                type="radio"
+              <RadioCardInput
                 name={`lab-${stage}-${lesson}`}
                 checked={choice === index}
                 onChange={() => {
@@ -236,14 +242,15 @@ export function Playground({ stage, lesson }: { stage: number; lesson: number })
             </label>
           ))}
       </div>
-      <button
+      <Button
+        size="auto"
         className={styles.submit}
         type="button"
         disabled={choice === null}
         onClick={() => setChecked(true)}
       >
         检查答案
-      </button>
+      </Button>
       {checked && (
         <div className={choice === lab.correct ? styles.correct : styles.incorrect} role="status">
           <strong>{choice === lab.correct ? '回答正确' : '再想一想'}</strong>

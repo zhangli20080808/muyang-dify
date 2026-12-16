@@ -1,4 +1,5 @@
 'use client'
+import { Button } from '@/components/ui/button'
 import { BookOpen, Database, Layers3, Rocket } from 'lucide-react'
 import {
   FeatureLearning,
@@ -229,9 +230,9 @@ export default function Development() {
           <DocSearch entries={searchEntries} navigate={navigate} />
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogTrigger asChild>
-              <button type="button" className={styles.menuButton}>
+              <Button variant="ghost" size="auto" type="button" className={styles.menuButton}>
                 文档导航
-              </button>
+              </Button>
             </DialogTrigger>
             <DialogContent className="!left-0 !top-0 !h-dvh !w-[min(85vw,320px)] !max-w-none !translate-x-0 !translate-y-0 content-start overflow-y-auto !rounded-none">
               <DialogTitle>文档导航</DialogTitle>

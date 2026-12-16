@@ -1,7 +1,7 @@
 import records from '../../../generated/development.json'
 import styles from '../records.module.css'
 import { Input } from '../../../components/ui/input'
-import { NativeSelect } from '../../../components/ui/native-select'
+import { FormSelect, SelectItem } from '../../../components/ui/form-select'
 
 import { Code } from '../reader/code-block'
 
@@ -52,14 +52,14 @@ export function ApiSection({
       />
       <label>
         按新增阶段查看{' '}
-        <NativeSelect value={apiPhase} onChange={(e) => setApiPhase(e.target.value)}>
-          <option value="all">全部阶段</option>
+        <FormSelect value={apiPhase} onValueChange={(nextValue) => setApiPhase(nextValue)}>
+          <SelectItem value="all">全部阶段</SelectItem>
           {records.apiPhases.map((phase) => (
-            <option key={phase.id} value={phase.number}>
+            <SelectItem key={phase.id} value={String(phase.number)}>
               {phase.label}（新增 {phase.count} 个）
-            </option>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       <p>
         各期文件只含本期新增接口，不重复以前的接口；请求 Body、路径/查询参数、Bearer

@@ -1,5 +1,5 @@
 import { Input } from '../../../ui/input'
-import { NativeSelect } from '../../../ui/native-select'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { type WorkflowNode } from '@zhiliu/workflow-schema'
 import { refSelect, type VariableOptions } from './fields'
 
@@ -30,35 +30,37 @@ export function ConditionFields({
       </label>
       <label>
         比较运算
-        <NativeSelect
+        <FormSelect
           value={node.config.operator}
-          onChange={(e) =>
+          onValueChange={(nextValue) =>
             change({
               ...node,
               config: {
                 ...node.config,
-                operator: e.target.value as typeof node.config.operator,
+                operator: nextValue as typeof node.config.operator,
               },
             })
           }
         >
           {['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains'].map((o) => (
-            <option key={o}>{o}</option>
+            <SelectItem key={o} value={o}>
+              {o}
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       <label>
         比较值
         {typeof node.config.value === 'boolean' ? (
-          <NativeSelect
+          <FormSelect
             value={String(node.config.value)}
-            onChange={(e) =>
-              change({ ...node, config: { ...node.config, value: e.target.value === 'true' } })
+            onValueChange={(nextValue) =>
+              change({ ...node, config: { ...node.config, value: nextValue === 'true' } })
             }
           >
-            <option>true</option>
-            <option>false</option>
-          </NativeSelect>
+            <SelectItem value="true">true</SelectItem>
+            <SelectItem value="false">false</SelectItem>
+          </FormSelect>
         ) : (
           <Input
             type={typeof node.config.value === 'number' ? 'number' : 'text'}

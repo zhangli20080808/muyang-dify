@@ -1,3 +1,4 @@
+import { Disclosure } from '@/components/ui/disclosure'
 import { Database } from 'lucide-react'
 import records from '../../../generated/development.json'
 import { LearningRelation, LearningTable } from './learning-database'
@@ -23,11 +24,13 @@ export function AuthDatabase() {
       {relation && <LearningRelation relation={relation} />}
       <LearningTable useByField={useByField} name="User" />
       <LearningTable useByField={useByField} name="Session" />
-      <details className="mt-4 rounded-xl border border-border bg-card p-4">
-        <summary className="cursor-pointer font-medium">查看注册涉及的工作空间与成员关系</summary>
+      <Disclosure
+        className="mt-4 rounded-xl border border-border bg-card p-4"
+        title="查看注册涉及的工作空间与成员关系"
+      >
         <LearningTable useByField={useByField} name="Workspace" />
         <LearningTable useByField={useByField} name="WorkspaceMember" />
-      </details>
+      </Disclosure>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <LearningCallout icon={<Database size={18} />} title="注册事务">
           一起创建 User、Workspace、WorkspaceMember 和 Session。邮箱重复时，唯一约束触发回滚，返回

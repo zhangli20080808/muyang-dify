@@ -25,7 +25,7 @@ export async function response<T>(
   if (res.status === 204) return { data: undefined as T, headers: res.headers }
   const json = await res.json()
   if (!res.ok) {
-    if (res.status === 401) clearAccessToken()
+    if (res.status === 401 && sessionStorage.getItem(TOKEN_KEY) === token) clearAccessToken()
     throw new ApiError(res.status, json.error?.message ?? '请求失败')
   }
   return { data: json.data, headers: res.headers, page: json.page }
@@ -90,7 +90,7 @@ export async function readEventStream(
     credentials: 'omit',
   })
   if (!result.ok) {
-    if (result.status === 401) clearAccessToken()
+    if (result.status === 401 && sessionStorage.getItem(TOKEN_KEY) === token) clearAccessToken()
     throw new ApiError(result.status, '无法读取运行事件')
   }
   if (!result.body) throw new Error('浏览器不支持流式响应')

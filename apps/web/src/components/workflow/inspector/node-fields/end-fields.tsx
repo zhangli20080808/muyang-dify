@@ -1,6 +1,6 @@
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
-import { NativeSelect } from '../../../ui/native-select'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { type WorkflowNode } from '@zhiliu/workflow-schema'
 import { refSelect, type VariableOptions } from './fields'
 
@@ -32,24 +32,26 @@ export function EndFields({
               })
             }
           />
-          <NativeSelect
+          <FormSelect
             aria-label="输出类型"
             value={output.type}
-            onChange={(e) =>
+            onValueChange={(nextValue) =>
               change({
                 ...node,
                 config: {
                   outputs: node.config.outputs.map((v, j) =>
-                    j === i ? { ...v, type: e.target.value as typeof v.type } : v,
+                    j === i ? { ...v, type: nextValue as typeof v.type } : v,
                   ),
                 },
               })
             }
           >
             {['text', 'number', 'boolean'].map((t) => (
-              <option key={t}>{t}</option>
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
             ))}
-          </NativeSelect>
+          </FormSelect>
           {refSelect(options, output.ref, (ref) =>
             change({
               ...node,

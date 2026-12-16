@@ -1,6 +1,6 @@
 import { Input } from '../../../ui/input'
 import { Textarea } from '../../../ui/textarea'
-import { NativeSelect } from '../../../ui/native-select'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { declaredOutputs, upstream, type Definition, type Reference } from '@zhiliu/workflow-schema'
 
 export function upstreamOptions(definition: Definition, nodeId: string) {
@@ -22,18 +22,19 @@ export function refSelect(
   set: (ref: Reference | null) => void,
 ) {
   return (
-    <NativeSelect
+    <FormSelect
+      placeholder="请选择上游变量"
+      clearable
       aria-label="上游变量"
       value={ref ? JSON.stringify({ nodeId: ref.nodeId, field: ref.field }) : ''}
-      onChange={(e) => set(e.target.value ? JSON.parse(e.target.value) : null)}
+      onValueChange={(nextValue) => set(nextValue ? JSON.parse(nextValue) : null)}
     >
-      <option value="">请选择上游变量</option>
       {options.map((o) => (
-        <option key={JSON.stringify(o.ref)} value={JSON.stringify(o.ref)}>
+        <SelectItem key={JSON.stringify(o.ref)} value={JSON.stringify(o.ref)}>
           {o.label}
-        </option>
+        </SelectItem>
       ))}
-    </NativeSelect>
+    </FormSelect>
   )
 }
 export function field(label: string, value: string, update: (value: string) => void, area = false) {

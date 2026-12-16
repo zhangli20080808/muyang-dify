@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { ModelConnection } from '@zhiliu/database'
-import { encryptKey, assertEndpoint, connectionGateway } from '@zhiliu/model-providers'
+import { bailianEmbeddings, isBailian } from '@zhiliu/contracts'
+import { embedTexts, encryptKey, assertEndpoint, connectionGateway } from '@zhiliu/model-providers'
 import { ExecutionError } from '@zhiliu/workflow-engine'
 import {
   DATABASE,
@@ -56,12 +57,17 @@ export class ModelsService {
       .getRepository(ModelConnection)
       .findBy({ workspaceId: w, enabled: true })
     return rows.flatMap((c) =>
-      c.models.map((model) => ({
-        connectionId: c.id,
-        connectionName: c.name,
-        apiProtocol: c.apiProtocol,
-        model,
-      })),
+      c.models
+        .filter(
+          (model) =>
+            !isBailian(c.baseUrl) || !bailianEmbeddings.some((item) => item.model === model),
+        )
+        .map((model) => ({
+          connectionId: c.id,
+          connectionName: c.name,
+          apiProtocol: c.apiProtocol,
+          model,
+        })),
     )
   }
   async find(user: string, w: string, id: string) {
@@ -123,6 +129,21 @@ export class ModelsService {
     if (!row.models.includes(model)) fail(400, 'MODEL_NOT_ALLOWED', '模型不在连接目录中')
     const started = Date.now()
     try {
+      const preset =
+        isBailian(row.baseUrl) && bailianEmbeddings.find((item) => item.model === model)
+      if (preset) {
+        await embedTexts(
+          this.db,
+          w,
+          id,
+          model,
+          ['连接测试'],
+          preset.dimensions,
+          this.settings,
+          AbortSignal.timeout(15000),
+        )
+        return { ok: true, model, durationMs: Date.now() - started }
+      }
       const gateway = await connectionGateway(this.db, w, id, this.settings)
       await gateway.generate({
         model,

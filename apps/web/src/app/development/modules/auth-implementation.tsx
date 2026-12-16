@@ -1,3 +1,4 @@
+import { Disclosure } from '@/components/ui/disclosure'
 import { ArrowRight, FileCode2 } from 'lucide-react'
 import records from '../../../generated/development.json'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs'
@@ -113,16 +114,16 @@ export function AuthImplementation() {
           </li>
         ))}
       </ol>
-      <details className="rounded-xl border border-border bg-card p-4">
-        <summary className="cursor-pointer font-medium">
-          自检：为什么登录时要在 Guard 中校验请求体？
-        </summary>
+      <Disclosure
+        className="rounded-xl border border-border bg-card p-4"
+        title="自检：为什么登录时要在 Guard 中校验请求体？"
+      >
         <div className="mt-3 flex gap-2 text-sm">
           <ArrowRight className="shrink-0" size={17} />
           Local 策略需要先读取邮箱和密码。Controller 参数上的 Pipe 在 Guard 之后执行，所以本项目在
           LocalAuthGuard 中先调用验证逻辑。
         </div>
-      </details>
+      </Disclosure>
     </>
   )
 }

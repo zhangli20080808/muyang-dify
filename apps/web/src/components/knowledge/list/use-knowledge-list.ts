@@ -1,3 +1,5 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { queries } from '@/lib/queries'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -6,17 +8,22 @@ import { goToLogin, isUnauthorized, request } from '../../../lib/api'
 import { type KnowledgeBaseInfo as Base } from '../shared'
 
 type Provider = Base['provider']
-type Connection = { id: string; name: string; enabled: boolean }
-
 export function useKnowledgeList(workspaceId: string) {
   const router = useRouter()
   const { data, error: shellError } = useShellData()
-  const [bases, setBases] = useState<Base[]>([])
-  const [connections, setConnections] = useState<Connection[]>([])
-  const [role, setRole] = useState('viewer')
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const queryClient = useQueryClient()
+  const basesQuery = useQuery(queries.knowledge(workspaceId))
+  const connectionsQuery = useQuery(queries.connections(workspaceId))
+  const workspaceQuery = useQuery(queries.workspace(workspaceId))
+  const bases = basesQuery.data ?? []
+  const connections = connectionsQuery.data?.filter((connection) => connection.enabled) ?? []
+  const role = workspaceQuery.data?.role ?? 'viewer'
+  const loading = basesQuery.isLoading || connectionsQuery.isLoading || workspaceQuery.isLoading
+  const loadError = basesQuery.error ?? connectionsQuery.error ?? workspaceQuery.error
+  useEffect(() => {
+    if (isUnauthorized(loadError)) return goToLogin()
+    if (loadError) toast.error(loadError.message)
+  }, [loadError])
   const [formError, setFormError] = useState('')
   const [dialog, setDialog] = useState(false)
   const [name, setName] = useState('')
@@ -28,29 +35,29 @@ export function useKnowledgeList(workspaceId: string) {
   const canEdit = ['owner', 'admin', 'editor'].includes(role)
 
   async function loadKnowledgeBases(shouldNotify = false) {
-    try {
-      const [knowledgeBases, modelConnections, workspace] = await Promise.all([
-        request<Base[]>(`/workspaces/${workspaceId}/knowledge-bases`),
-        request<Connection[]>(`/workspaces/${workspaceId}/model-connections`),
-        request<{ role: string }>(`/workspaces/${workspaceId}`),
-      ])
-      setBases(knowledgeBases)
-      setConnections(modelConnections.filter((connection) => connection.enabled))
-      setRole(workspace.role)
-      setError('')
-      if (shouldNotify) toast.success('知识库列表已刷新')
-    } catch (requestError) {
-      if (isUnauthorized(requestError)) return goToLogin()
-      setError((requestError as Error).message)
-      toast.error((requestError as Error).message)
-    } finally {
-      setLoading(false)
-    }
+    const results = await Promise.all([
+      basesQuery.refetch(),
+      connectionsQuery.refetch(),
+      workspaceQuery.refetch(),
+    ])
+    if (shouldNotify && results.every((result) => result.isSuccess))
+      toast.success('知识库列表已刷新')
   }
-  useEffect(() => {
-    void loadKnowledgeBases()
-  }, [workspaceId])
-
+  const createMutation = useMutation({
+    mutationFn: () =>
+      request<Base>(`/workspaces/${workspaceId}/knowledge-bases`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: name.trim(),
+          provider,
+          connectionId: provider === 'ollama' ? null : connection,
+          model: model.trim(),
+          dimensions,
+        }),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queries.knowledge(workspaceId).queryKey }),
+  })
   function openCreateDialog() {
     setFormError('')
     setDialog(true)
@@ -60,22 +67,10 @@ export function useKnowledgeList(workspaceId: string) {
     if (isCreatingRef.current) return
     isCreatingRef.current = true
     const notification = toast.loading('正在创建知识库…')
-    setBusy(true)
+
     setFormError('')
     try {
-      const createdKnowledgeBase = await request<Base>(
-        `/workspaces/${workspaceId}/knowledge-bases`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            name: name.trim(),
-            provider,
-            connectionId: provider === 'ollama' ? null : connection,
-            model: model.trim(),
-            dimensions,
-          }),
-        },
-      )
+      const createdKnowledgeBase = await createMutation.mutateAsync()
       toast.success('知识库已创建，可以开始上传文档', { id: notification })
       setDialog(false)
       router.push(`/w/${workspaceId}/knowledge/${createdKnowledgeBase.id}`)
@@ -88,7 +83,6 @@ export function useKnowledgeList(workspaceId: string) {
       toast.error((requestError as Error).message, { id: notification })
     } finally {
       isCreatingRef.current = false
-      setBusy(false)
     }
   }
 
@@ -98,8 +92,8 @@ export function useKnowledgeList(workspaceId: string) {
     bases,
     connections,
     loading,
-    busy,
-    error,
+    busy: createMutation.isPending,
+    error: loadError?.message ?? '',
     formError,
     dialog,
     setDialog,

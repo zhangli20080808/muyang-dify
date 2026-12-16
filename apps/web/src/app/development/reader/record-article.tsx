@@ -1,4 +1,5 @@
 'use client'
+import { Button } from '@/components/ui/button'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowRight, Link2, List } from 'lucide-react'
@@ -92,7 +93,9 @@ export function ArticleHeading({ id, children }: { id: string; children: ReactNo
   return (
     <h2 id={id}>
       <span data-heading-title>{children}</span>
-      <button
+      <Button
+        variant="ghost"
+        size="auto"
         type="button"
         className={styles.headingLink}
         aria-label={`复制章节链接：${typeof children === 'string' ? children : '本节'}`}
@@ -109,7 +112,7 @@ export function ArticleHeading({ id, children }: { id: string; children: ReactNo
         }}
       >
         <Link2 size={16} aria-hidden="true" />
-      </button>
+      </Button>
     </h2>
   )
 }

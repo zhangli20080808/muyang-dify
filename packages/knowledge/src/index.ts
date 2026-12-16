@@ -117,8 +117,11 @@ export class KnowledgeStore {
       }))
       if (!chunks.length || chunks.length > 300) throw new Error('DOCUMENT_CHUNK_LIMIT')
       await this.ensure(kb)
-      for (let i = 0; i < chunks.length; i += 16) {
-        const batch = chunks.slice(i, i + 16),
+      // 百炼 v3/v4 每次最多接受 10 条文本，超出会导致整批索引失败。
+      const batchSize =
+        kb.provider === 'openai' && /^text-embedding-v[34]$/.test(kb.model) ? 10 : 16
+      for (let i = 0; i < chunks.length; i += batchSize) {
+        const batch = chunks.slice(i, i + batchSize),
           vectors = await this.embed(
             kb,
             batch.map((c) => c.content),

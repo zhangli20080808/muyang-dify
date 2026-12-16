@@ -1,6 +1,6 @@
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
-import { NativeSelect } from '../../../ui/native-select'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { type WorkflowNode } from '@zhiliu/workflow-schema'
 import { useKnowledgeCatalog } from './use-knowledge-catalog'
 import { field } from './fields'
@@ -14,34 +14,35 @@ export function KnowledgeFields({
   change: (node: WorkflowNode) => void
   workspaceId: string
 }) {
-  const { bases, basesError, setBasesReload } = useKnowledgeCatalog(workspaceId)
+  const { bases, basesError, refreshKnowledgeBases } = useKnowledgeCatalog(workspaceId)
   return (
     <>
       <label>
         知识库
-        <NativeSelect
+        <FormSelect
+          placeholder="请选择知识库"
+          clearable
           aria-label="知识库"
           value={node.config.knowledgeBaseId}
-          onChange={(e) =>
+          onValueChange={(nextValue) =>
             change({
               ...node,
-              config: { ...node.config, knowledgeBaseId: e.target.value },
+              config: { ...node.config, knowledgeBaseId: nextValue },
             })
           }
         >
-          <option value="">请选择知识库</option>
           {node.config.knowledgeBaseId &&
             !bases.some((b) => b.id === node.config.knowledgeBaseId) && (
-              <option value={node.config.knowledgeBaseId}>
+              <SelectItem value={node.config.knowledgeBaseId}>
                 当前配置：{node.config.knowledgeBaseId}（目录中未找到）
-              </option>
+              </SelectItem>
             )}
           {bases.map((b) => (
-            <option key={b.id} value={b.id}>
+            <SelectItem key={b.id} value={b.id}>
               {b.name} · {b.model}
-            </option>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       <div className="flex flex-wrap items-center gap-2">
         {/* 同标签页跳转：登录令牌按标签页保存，新标签页不会带登录态。 */}
@@ -52,7 +53,7 @@ export function KnowledgeFields({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => setBasesReload((v) => v + 1)}
+          onClick={() => void refreshKnowledgeBases()}
         >
           刷新知识库列表
         </Button>

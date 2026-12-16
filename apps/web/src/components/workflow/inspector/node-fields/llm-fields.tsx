@@ -1,6 +1,7 @@
+import { Checkbox } from '@/components/ui/choice'
 import { Button } from '../../../ui/button'
-import { Input } from '../../../ui/input'
-import { NativeSelect } from '../../../ui/native-select'
+import { RangeSlider } from '../../../ui/range-slider'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { type WorkflowNode } from '@zhiliu/workflow-schema'
 import { useModelCatalog } from './use-model-catalog'
 import { field } from './fields'
@@ -14,16 +15,16 @@ export function LlmFields({
   change: (node: WorkflowNode) => void
   workspaceId: string
 }) {
-  const { catalog, catalogError, setCatalogReload } = useModelCatalog(workspaceId)
+  const { catalog, catalogError, refreshModelCatalog } = useModelCatalog(workspaceId)
   return (
     <>
       <label>
         模型选择
-        <NativeSelect
+        <FormSelect
           aria-label="模型选择"
           value={JSON.stringify([node.config.connectionId ?? '', node.config.model])}
-          onChange={(e) => {
-            const [connectionId, model] = JSON.parse(e.target.value)
+          onValueChange={(nextValue) => {
+            const [connectionId, model] = JSON.parse(nextValue)
             const { connectionId: old, ...config } = node.config
             change({
               ...node,
@@ -31,30 +32,32 @@ export function LlmFields({
             })
           }}
         >
-          <option value={JSON.stringify(['', ''])}>请选择模型</option>
+          <SelectItem value={JSON.stringify(['', ''])}>请选择模型</SelectItem>
           {node.config.model &&
             !catalog?.connections?.some(
               (c) => c.connectionId === node.config.connectionId && c.model === node.config.model,
             ) &&
             (node.config.connectionId || !catalog?.models.includes(node.config.model)) && (
-              <option value={JSON.stringify([node.config.connectionId ?? '', node.config.model])}>
+              <SelectItem
+                value={JSON.stringify([node.config.connectionId ?? '', node.config.model])}
+              >
                 当前配置：{node.config.model}（目录不可用）
-              </option>
+              </SelectItem>
             )}
           {(catalog?.legacyConfigured === false ? [] : catalog?.models)?.map((model) => (
-            <option key={'legacy:' + model} value={JSON.stringify(['', model])}>
+            <SelectItem key={'legacy:' + model} value={JSON.stringify(['', model])}>
               {catalog?.localModels?.includes(model) ? '本地 Ollama' : '服务端配置'} · {model}
-            </option>
+            </SelectItem>
           ))}
           {catalog?.connections?.map((c) => (
-            <option
+            <SelectItem
               key={c.connectionId + ':' + c.model}
               value={JSON.stringify([c.connectionId, c.model])}
             >
               {c.connectionName} · {c.model}
-            </option>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       {catalogError && (
         <p role="alert" className="error">
@@ -66,12 +69,7 @@ export function LlmFields({
         管理模型服务
       </a>
       <small>密钥由服务端管理，节点只保存连接 ID 和模型标识。</small>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => setCatalogReload((v) => v + 1)}
-      >
+      <Button type="button" variant="ghost" size="sm" onClick={() => void refreshModelCatalog()}>
         刷新模型目录
       </Button>
       {field(
@@ -87,8 +85,7 @@ export function LlmFields({
         true,
       )}
       <label className="flex gap-2 items-center">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={node.config.tool === 'catalog'}
           onChange={(e) =>
             change({
@@ -104,11 +101,15 @@ export function LlmFields({
         <small>Responses 连接使用模型默认采样设置，不发送 Temperature。</small>
       ) : (
         <label>
-          Temperature：{node.config.temperature}
-          <Input
-            type="range"
-            min="0"
-            max="2"
+          <span className="flex items-center justify-between gap-2">
+            采样温度{' '}
+            <span className="rounded-md bg-muted px-2 py-0.5 text-xs tabular-nums">
+              {node.config.temperature}
+            </span>
+          </span>
+          <RangeSlider
+            min={0}
+            max={2}
             step="0.1"
             value={node.config.temperature}
             onChange={(e) =>

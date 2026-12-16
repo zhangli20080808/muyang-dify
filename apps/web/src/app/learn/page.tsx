@@ -1,4 +1,6 @@
 'use client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -113,9 +115,14 @@ export default function LearnPage() {
   const snippet = current && snippets[current.source]
   const login =
     auth === 'guest' ? (
-      <button className={s.cta} onClick={() => goToLogin('/learn#' + page)}>
+      <Button
+        variant="ghost"
+        size="auto"
+        className={s.cta}
+        onClick={() => goToLogin('/learn#' + page)}
+      >
         登录后同步笔记与进度
-      </button>
+      </Button>
     ) : auth === 'error' ? (
       <p role="alert">进度加载失败，请刷新重试。</p>
     ) : null
@@ -186,14 +193,16 @@ export default function LearnPage() {
             {member && (
               <div className={s.controls}>
                 {Object.entries(stateNames).map(([key, label]) => (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="auto"
                     key={key}
                     aria-pressed={status(page) === key}
                     disabled={busy}
                     onClick={() => mark(key as Progress['status'])}
                   >
                     {label}
-                  </button>
+                  </Button>
                 ))}
                 {busy && '保存中…'}
               </div>
@@ -256,8 +265,9 @@ export default function LearnPage() {
             {error && <p role="alert">{error}</p>}
             <label className={s.search}>
               <Search size={17} />
-              <input
+              <Input
                 type="search"
+                className="h-auto min-w-0 border-0 p-0 shadow-none focus-visible:ring-0"
                 maxLength={160}
                 placeholder={notebook ? '搜索标题或正文' : '查找章节、知识点或任务'}
                 value={query}

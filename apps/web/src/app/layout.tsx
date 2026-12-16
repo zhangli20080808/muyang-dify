@@ -1,3 +1,4 @@
+import { QueryProvider } from '../components/query-provider'
 import './globals.css'
 import { Toaster } from '../components/ui/toaster'
 import { ThemeProvider } from '../components/theme-provider'
@@ -7,7 +8,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="zh-CN" suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          {children}
+          <QueryProvider>{children}</QueryProvider>
           <Toaster />
         </ThemeProvider>
       </body>

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { useState } from 'react'
@@ -10,6 +11,7 @@ export function EditorSaveError({
   reloadButton: React.RefObject<HTMLButtonElement | null>
   confirmReload: () => void
 }) {
+  const queryClient = useQueryClient()
   const error = useEditor((state) => state.error)
   const status = useEditor((state) => state.status)
   const isSigningIn = useEditor((state) => state.isSigningIn)
@@ -35,7 +37,11 @@ export function EditorSaveError({
           <form
             onSubmit={async (e) => {
               e.preventDefault()
-              if (await signInAgain(loginEmail, loginPassword)) setLoginPassword('')
+              if (await signInAgain(loginEmail, loginPassword)) {
+                setLoginPassword('')
+                // 只重置服务端数据，保留编辑器里的未保存草稿和历史记录。
+                await queryClient.resetQueries()
+              }
             }}
           >
             <Input

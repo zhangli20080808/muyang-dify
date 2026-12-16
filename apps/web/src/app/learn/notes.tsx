@@ -1,4 +1,8 @@
 'use client'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
+import { Disclosure } from '@/components/ui/disclosure'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { request } from '../../lib/api'
@@ -111,12 +115,15 @@ export function Notes({ chapter }: { chapter: string }) {
           <div className={styles.noteList}>
             {notes.map((note) => (
               <div key={note.id}>
-                <details className="min-w-0 flex-1">
-                  <summary className="cursor-pointer font-semibold">{note.title}</summary>
-                  <p className="whitespace-pre-wrap">{note.content}</p>
-                </details>
+                <Disclosure className="min-w-0 flex-1" title={note.title}>
+                  <p className="mt-2 pl-6 text-sm leading-6 whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+                    {note.content}
+                  </p>
+                </Disclosure>
                 <div>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -126,17 +133,24 @@ export function Notes({ chapter }: { chapter: string }) {
                     }}
                   >
                     编辑
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => setPendingDelete(note)}>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPendingDelete(note)}
+                  >
                     删除
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
           </div>
           <form onSubmit={save}>
             <label htmlFor="note-title">笔记名称</label>
-            <input
+            <Input
               id="note-title"
               value={title}
               maxLength={120}
@@ -145,7 +159,7 @@ export function Notes({ chapter }: { chapter: string }) {
               placeholder="为笔记起个名字"
             />
             <label htmlFor="note-content">笔记内容</label>
-            <textarea
+            <Textarea
               id="note-content"
               value={content}
               maxLength={50000}
@@ -153,11 +167,13 @@ export function Notes({ chapter }: { chapter: string }) {
               onChange={(e) => setContent(e.target.value)}
               placeholder="写下你的理解、问题或实践结果…"
             />
-            <button type="submit" disabled={busy}>
+            <Button className="mt-3 mr-2" type="submit" disabled={busy}>
               {busy ? '处理中…' : id ? '保存修改' : '保存笔记'}
-            </button>
+            </Button>
             {id && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -167,7 +183,7 @@ export function Notes({ chapter }: { chapter: string }) {
                 }}
               >
                 取消编辑
-              </button>
+              </Button>
             )}
           </form>
         </>

@@ -2,7 +2,7 @@ import { LoaderCircle, RefreshCw } from 'lucide-react'
 import { DocumentReader } from './document-reader'
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
-import { Input } from '../../../ui/input'
+import { DocumentUpload } from './document-upload'
 import { TabsContent } from '../../../ui/tabs'
 import { documentStatusNames, errorHint } from '../../shared'
 
@@ -21,7 +21,6 @@ export function DocumentsTab({
     setToDelete,
     reader,
     setReader,
-    fileInputRef,
     canEdit,
     uploadDocument,
     retryDocument,
@@ -30,35 +29,14 @@ export function DocumentsTab({
   return (
     <TabsContent value="documents" className="space-y-5 pt-4">
       {canEdit && (
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={async (formEvent) => {
-            formEvent.preventDefault()
-            const upload = fileInputRef.current?.files?.[0]
-            if (!upload) return
-            if (await uploadDocument(upload)) {
-              if (fileInputRef.current) fileInputRef.current.value = ''
-            }
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="mb-2 block text-sm">文档文件</span>
-            <Input
-              ref={fileInputRef}
-              type="file"
-              accept=".txt,.md,.markdown"
-              required
-              disabled={busy}
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            {pending === 'upload' && <LoaderCircle className="animate-spin" />}
-            {pending === 'upload' ? '上传中…' : '上传文档'}
-          </Button>
-        </form>
+        <DocumentUpload
+          isBusy={busy}
+          isUploading={pending === 'upload'}
+          onUpload={uploadDocument}
+        />
       )}
       <p className="text-xs text-muted-foreground">
-        支持 UTF-8 TXT、Markdown，单文件不超过 256 KiB。入库在后台进行，排队和处理中会自动刷新状态。
+        请使用 UTF-8 编码。入库在后台进行，排队和处理中会自动刷新状态。
       </p>
       {!docs.length ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">

@@ -1,35 +1,23 @@
 'use client'
-import { useEffect, useState } from 'react'
-import type { WorkspaceSummary } from '@zhiliu/contracts'
+import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { queries } from '../../lib/queries'
 import { clearAccessToken, goToLogin, isUnauthorized, request } from '../../lib/api'
 import './workspace.css'
 
 export type ShellSection = 'apps' | 'knowledge' | 'models'
-type ShellUser = { name: string; email: string }
 
-// 独立页面没有工作台传入的账号与空间信息，在这里读取一次。
 export function useShellData() {
-  const [data, setData] = useState<{ spaces: WorkspaceSummary[]; user: ShellUser } | null>(null)
-  const [error, setError] = useState('')
+  const account = useQuery(queries.account)
+  const spaces = useQuery(queries.spaces)
+  const error = account.error ?? spaces.error
   useEffect(() => {
-    let active = true
-    Promise.all([
-      request<{ user: ShellUser }>('/auth/me'),
-      request<WorkspaceSummary[]>('/workspaces'),
-    ])
-      .then(([me, spaces]) => {
-        if (active) setData({ spaces, user: me.user })
-      })
-      .catch((e) => {
-        if (!active) return
-        if (isUnauthorized(e)) goToLogin()
-        else setError((e as Error).message)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-  return { data, error }
+    if (isUnauthorized(error)) goToLogin()
+  }, [error])
+  return {
+    data: account.data && spaces.data ? { user: account.data.user, spaces: spaces.data } : null,
+    error: error?.message ?? '',
+  }
 }
 
 export async function signOut() {

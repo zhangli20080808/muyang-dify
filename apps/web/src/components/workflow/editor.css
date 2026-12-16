@@ -222,8 +222,7 @@
   margin: 17px 0;
 }
 .node-fields input:not([type='checkbox']):not([type='range']),
-.node-fields textarea,
-.node-fields select {
+.node-fields textarea {
   display: block;
   width: 100%;
   margin-top: 8px;
@@ -242,14 +241,7 @@
   overflow-wrap: anywhere;
 }
 .node-fields input[type='range'] {
-  width: 100%;
-  margin-top: 12px;
-  accent-color: var(--primary);
-  padding: 0;
-  height: 15px;
-  box-shadow: none;
-  border: 0;
-  border-radius: 0;
+  margin-top: 6px;
 }
 .field-row,
 .output-row {
@@ -259,14 +251,15 @@
   border-radius: 8px;
   margin: 12px 0;
 }
-.node-fields input[type='checkbox'] {
-  width: 14px;
-  height: 14px;
-  display: inline;
-  margin: 0 7px 0 0;
-  padding: 0;
-  vertical-align: middle;
-  accent-color: var(--primary);
+.node-fields label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.node-fields button[role='combobox'],
+.run-panel button[role='combobox'] {
+  margin-top: 8px;
+  font-size: 12px;
 }
 .variable {
   display: flex;
@@ -466,8 +459,7 @@
   color: var(--text-secondary, #526079);
   margin: 16px 0;
 }
-.run-panel input,
-.run-panel select {
+.run-panel input {
   display: block;
   width: 100%;
   margin-top: 8px;

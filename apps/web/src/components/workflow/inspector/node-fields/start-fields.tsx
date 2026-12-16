@@ -1,6 +1,7 @@
+import { Checkbox } from '@/components/ui/choice'
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
-import { NativeSelect } from '../../../ui/native-select'
+import { FormSelect, SelectItem } from '../../../ui/form-select'
 import { type WorkflowNode } from '@zhiliu/workflow-schema'
 
 export function StartFields({
@@ -29,27 +30,28 @@ export function StartFields({
               })
             }
           />
-          <NativeSelect
+          <FormSelect
             aria-label="输入类型"
             value={input.type}
-            onChange={(e) =>
+            onValueChange={(nextValue) =>
               change({
                 ...node,
                 config: {
                   inputs: node.config.inputs.map((v, j) =>
-                    j === i ? { ...v, type: e.target.value as typeof v.type } : v,
+                    j === i ? { ...v, type: nextValue as typeof v.type } : v,
                   ),
                 },
               })
             }
           >
             {['text', 'number', 'boolean'].map((t) => (
-              <option key={t}>{t}</option>
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
             ))}
-          </NativeSelect>
-          <label>
-            <Input
-              type="checkbox"
+          </FormSelect>
+          <label className="inline-flex items-center gap-2">
+            <Checkbox
               checked={input.required}
               onChange={(e) =>
                 change({

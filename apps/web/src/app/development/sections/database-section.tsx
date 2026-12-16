@@ -2,7 +2,7 @@ import records from '../../../generated/development.json'
 import styles from '../records.module.css'
 import { Button } from '../../../components/ui/button'
 import { Input } from '../../../components/ui/input'
-import { NativeSelect } from '../../../components/ui/native-select'
+import { FormSelect, SelectItem } from '../../../components/ui/form-select'
 
 import { Code } from '../reader/code-block'
 
@@ -127,19 +127,19 @@ export function DatabaseSection({
       />
       <label>
         按新增阶段查看{' '}
-        <NativeSelect
+        <FormSelect
           aria-label="按新增阶段筛选表"
           value={tablePhase}
-          onChange={(e) => setTablePhase(e.target.value)}
+          onValueChange={(nextValue) => setTablePhase(nextValue)}
         >
-          <option value="all">全部阶段</option>
+          <SelectItem value="all">全部阶段</SelectItem>
           {records.tablePhases.map((phase) => (
-            <option key={phase.number} value={phase.number}>
+            <SelectItem key={phase.number} value={String(phase.number)}>
               {phase.label}（新增 {phase.tables.length} 张
               {phase.altered.length ? `，给 ${phase.altered.length} 张加列` : ''}）
-            </option>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </label>
       {selected && alteredTables.length > 0 && (
         <p>
