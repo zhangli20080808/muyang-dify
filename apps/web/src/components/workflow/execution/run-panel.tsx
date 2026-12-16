@@ -8,36 +8,43 @@ import { request } from '../../../lib/api'
 import { WorkflowRunForm } from './workflow-run-form'
 import { WorkflowRunResult } from './workflow-run-result'
 import { useWorkflowRuns } from './use-workflow-runs'
-import { runStatusLabels as names, type Run } from './run-types'
+import { runStatusLabels, type Run } from './run-types'
 export default function RunPanel({
   workspaceId,
   appId,
   definition,
   revision,
-  saved,
-  write,
+  isDraftSaved,
+  canEdit,
 }: {
   workspaceId: string
   appId: string
   definition: Definition
   revision: number
-  saved: boolean
-  write: boolean
+  isDraftSaved: boolean
+  canEdit: boolean
 }) {
-  const execution = useWorkflowRuns({ workspaceId, appId, definition, revision, saved, write })
+  const workflowRuns = useWorkflowRuns({
+    workspaceId,
+    appId,
+    definition,
+    revision,
+    isDraftSaved,
+    canEdit,
+  })
   const {
-    root,
+    runsUrl,
     models,
     runs,
-    selected,
+    selectedRunId,
     selectRun,
     run,
     setRun,
     error,
     setError,
-    setReconnect,
-    refresh,
-  } = execution
+    setReconnectCount,
+    refreshRuns,
+  } = workflowRuns
   return (
     <section className="run-panel" aria-label="测试运行与调试记录">
       <div className="run-heading">
@@ -65,43 +72,43 @@ export default function RunPanel({
           。在大模型节点选择对应模型。
         </small>
       )}
-      <WorkflowRunForm execution={execution} write={write} saved={saved} />
+      <WorkflowRunForm workflowRuns={workflowRuns} canEdit={canEdit} isDraftSaved={isDraftSaved} />
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <div className="run-actions">
-        <Button variant="outline" size="sm" className="quiet" onClick={() => refresh(true)}>
+        <Button variant="outline" size="sm" className="quiet" onClick={() => refreshRuns(true)}>
           <RefreshCw size={13} />
           刷新记录
         </Button>
-        {selected && (
+        {selectedRunId && (
           <Button
             variant="outline"
             size="sm"
             className="quiet"
             onClick={() => {
               toast.info('正在重新连接运行记录…')
-              setReconnect((v) => v + 1)
+              setReconnectCount((v) => v + 1)
             }}
           >
             <Radio size={13} />
             重新连接
           </Button>
         )}
-        {run && ['queued', 'running'].includes(run.status) && write && (
+        {run && ['queued', 'running'].includes(run.status) && canEdit && (
           <Button
             variant="outline"
             size="sm"
             className="quiet"
             onClick={async () => {
               try {
-                setRun(await request<Run>(root + '/' + run.id + '/cancel', { method: 'POST' }))
+                setRun(await request<Run>(runsUrl + '/' + run.id + '/cancel', { method: 'POST' }))
                 toast.success('取消请求已处理，请以运行状态为准')
-              } catch (e) {
-                setError((e as Error).message)
-                toast.error((e as Error).message)
+              } catch (requestError) {
+                setError((requestError as Error).message)
+                toast.error((requestError as Error).message)
               }
             }}
           >
@@ -112,13 +119,17 @@ export default function RunPanel({
       </div>
       <label>
         最近 20 次运行（每次执行一条，不是 API Key）
-        <NativeSelect value={selected} onChange={(e) => selectRun(e.target.value)}>
+        <NativeSelect value={selectedRunId} onChange={(e) => selectRun(e.target.value)}>
           <option value="">选择记录</option>
-          {runs.map((r) => (
-            <option key={r.id} value={r.id}>
-              {names[r.status] ?? r.status} ·{' '}
-              {r.source === 'api' ? 'API 调用' : r.source === 'published' ? '成员使用' : '草稿调试'}{' '}
-              · r{r.revision} · {r.id.slice(0, 8)}
+          {runs.map((workflowRun) => (
+            <option key={workflowRun.id} value={workflowRun.id}>
+              {runStatusLabels[workflowRun.status] ?? workflowRun.status} ·{' '}
+              {workflowRun.source === 'api'
+                ? 'API 调用'
+                : workflowRun.source === 'published'
+                  ? '成员使用'
+                  : '草稿调试'}{' '}
+              · r{workflowRun.revision} · {workflowRun.id.slice(0, 8)}
             </option>
           ))}
         </NativeSelect>

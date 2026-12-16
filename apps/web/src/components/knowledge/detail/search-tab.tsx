@@ -6,8 +6,12 @@ import { TabsContent } from '../../ui/tabs'
 
 import type { useKnowledgeDetail } from './use-knowledge-detail'
 
-export function RetrievalTab({ detail }: { detail: ReturnType<typeof useKnowledgeDetail> }) {
-  const { hits, searched, busy, pending, query, setQuery, topK, setTopK, search } = detail
+export function RetrievalTab({
+  knowledgeDetail,
+}: {
+  knowledgeDetail: ReturnType<typeof useKnowledgeDetail>
+}) {
+  const { hits, searched, busy, pending, query, setQuery, topK, setTopK, search } = knowledgeDetail
   return (
     <TabsContent value="search" className="space-y-5 pt-4">
       <form

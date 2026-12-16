@@ -12,14 +12,24 @@ import { KnowledgeLoading } from '../knowledge-loading'
 import { CreateKnowledgeDialog } from './create-knowledge-dialog'
 import { useKnowledgeList } from './use-knowledge-list'
 
-export default function KnowledgeList({ workspaceId: w }: { workspaceId: string }) {
-  const list = useKnowledgeList(w)
-  const { data, shellError, bases, loading, busy, error, write, load, open } = list
+export default function KnowledgeList({ workspaceId }: { workspaceId: string }) {
+  const knowledgeList = useKnowledgeList(workspaceId)
+  const {
+    data,
+    shellError,
+    bases,
+    loading,
+    busy,
+    error,
+    canEdit,
+    loadKnowledgeBases,
+    openCreateDialog,
+  } = knowledgeList
   if (!data) return <KnowledgeLoading error={shellError} />
   return (
     <WorkspaceShell
       spaces={data.spaces}
-      workspaceId={w}
+      workspaceId={workspaceId}
       user={data.user}
       active="knowledge"
       title="知识库"
@@ -32,7 +42,7 @@ export default function KnowledgeList({ workspaceId: w }: { workspaceId: string 
           <h1>知识库</h1>
           <p>上传资料并向量化，供工作流里的知识检索节点使用。</p>
         </div>
-        <Button disabled={!write || busy} onClick={open}>
+        <Button disabled={!canEdit || busy} onClick={openCreateDialog}>
           <Plus />
           创建知识库
         </Button>
@@ -40,12 +50,12 @@ export default function KnowledgeList({ workspaceId: w }: { workspaceId: string 
       {error && (
         <div role="alert" className="error mb-5 flex items-center justify-between gap-3">
           {error}
-          <Button size="sm" variant="outline" onClick={() => load(true)}>
+          <Button size="sm" variant="outline" onClick={() => loadKnowledgeBases(true)}>
             重试
           </Button>
         </div>
       )}
-      {!write && (
+      {!canEdit && (
         <p className="mb-5 text-xs text-muted-foreground">
           当前空间为只读权限，可以查看知识库和文档。
         </p>
@@ -61,27 +71,27 @@ export default function KnowledgeList({ workspaceId: w }: { workspaceId: string 
                 </CardContent>
               </Card>
             ))
-          : bases.map((b) => (
-              <Card className="app-card group" key={b.id}>
+          : bases.map((knowledgeBase) => (
+              <Card className="app-card group" key={knowledgeBase.id}>
                 <CardContent className="p-5">
                   <span className="app-icon">
                     <Library size={21} />
                   </span>
                   <h2>
-                    <a href={`/w/${w}/knowledge/${b.id}`}>
-                      {b.name}
+                    <a href={`/w/${workspaceId}/knowledge/${knowledgeBase.id}`}>
+                      {knowledgeBase.name}
                       <ArrowUpRight size={15} />
                     </a>
                   </h2>
                   <p>
-                    {b.model} · {b.dimensions} 维
+                    {knowledgeBase.model} · {knowledgeBase.dimensions} 维
                   </p>
                   <div className="app-card-bottom">
                     <Badge variant="secondary" className="font-normal text-[10px]">
-                      {providerNames[b.provider]}
+                      {providerNames[knowledgeBase.provider]}
                     </Badge>
-                    <time dateTime={b.createdAt}>
-                      创建于 {new Date(b.createdAt).toLocaleDateString()}
+                    <time dateTime={knowledgeBase.createdAt}>
+                      创建于 {new Date(knowledgeBase.createdAt).toLocaleDateString()}
                     </time>
                   </div>
                 </CardContent>
@@ -95,15 +105,15 @@ export default function KnowledgeList({ workspaceId: w }: { workspaceId: string 
           </span>
           <h2>创建你的第一个知识库</h2>
           <p>上传一份资料，让工作流能够检索其中的内容。</p>
-          {write && (
-            <Button onClick={open}>
+          {canEdit && (
+            <Button onClick={openCreateDialog}>
               <Plus />
               创建知识库
             </Button>
           )}
         </section>
       )}
-      <CreateKnowledgeDialog list={list} />
+      <CreateKnowledgeDialog knowledgeList={knowledgeList} />
     </WorkspaceShell>
   )
 }

@@ -13,7 +13,8 @@ export function ConnectionCard({
   row: Connection
   settings: ReturnType<typeof useModelSettings>
 }) {
-  const { write, busy, pending, results, testModels, setTestModels, edit, test, toggle } = settings
+  const { canEdit, busy, pending, results, testModels, setTestModels, edit, test, toggle } =
+    settings
   return (
     <Card key={row.id}>
       <CardContent className="space-y-3 p-5">
@@ -27,7 +28,7 @@ export function ConnectionCard({
         <p className="text-xs">
           密钥：{row.keyMask} · 模型：{row.models.join('、')}
         </p>
-        {write && (
+        {canEdit && (
           <>
             <NativeSelect
               aria-label={`${row.name} 测试模型`}

@@ -5,20 +5,20 @@ import { Play } from 'lucide-react'
 import type { useWorkflowRuns } from './use-workflow-runs'
 
 export function WorkflowRunForm({
-  execution,
-  write,
-  saved,
+  workflowRuns,
+  canEdit,
+  isDraftSaved,
 }: {
-  execution: ReturnType<typeof useWorkflowRuns>
-  write: boolean
-  saved: boolean
+  workflowRuns: ReturnType<typeof useWorkflowRuns>
+  canEdit: boolean
+  isDraftSaved: boolean
 }) {
-  const { models, fields, inputs, setInputs, busy, start } = execution
+  const { models, fields, inputs, setInputs, isStartingRun, startRun } = workflowRuns
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        void start()
+      onSubmit={(submitEvent) => {
+        submitEvent.preventDefault()
+        void startRun()
       }}
     >
       {fields.map((field) => (
@@ -29,7 +29,9 @@ export function WorkflowRunForm({
             <NativeSelect
               value={String(inputs[field.name] ?? '')}
               required={field.required}
-              onChange={(e) => setInputs({ ...inputs, [field.name]: e.target.value === 'true' })}
+              onChange={(inputEvent) =>
+                setInputs({ ...inputs, [field.name]: inputEvent.target.value === 'true' })
+              }
             >
               <option value="">请选择</option>
               <option value="true">true</option>
@@ -42,23 +44,25 @@ export function WorkflowRunForm({
               step={field.type === 'number' ? 'any' : undefined}
               maxLength={20000}
               value={String(inputs[field.name] ?? '')}
-              onChange={(e) => {
-                const next = { ...inputs }
-                if (e.target.value === '') delete next[field.name]
+              onChange={(inputEvent) => {
+                const updatedInputs = { ...inputs }
+                if (inputEvent.target.value === '') delete updatedInputs[field.name]
                 else
-                  next[field.name] =
-                    field.type === 'number' ? Number(e.target.value) : e.target.value
-                setInputs(next)
+                  updatedInputs[field.name] =
+                    field.type === 'number'
+                      ? Number(inputEvent.target.value)
+                      : inputEvent.target.value
+                setInputs(updatedInputs)
               }}
             />
           )}
         </label>
       ))}
-      <Button disabled={!write || !saved || busy || models?.configured !== true}>
+      <Button disabled={!canEdit || !isDraftSaved || isStartingRun || models?.configured !== true}>
         <Play size={14} />
-        {busy ? '创建任务…' : '运行已保存流程'}
+        {isStartingRun ? '创建任务…' : '运行已保存流程'}
       </Button>
-      {!saved && <small>请先完成保存，再创建运行快照。</small>}
+      {!isDraftSaved && <small>请先完成保存，再创建运行快照。</small>}
     </form>
   )
 }

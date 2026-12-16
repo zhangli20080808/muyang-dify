@@ -8,17 +8,17 @@ export function useWorkflowRuns({
   appId,
   definition,
   revision,
-  saved,
-  write,
+  isDraftSaved,
+  canEdit,
 }: {
   workspaceId: string
   appId: string
   definition: Definition
   revision: number
-  saved: boolean
-  write: boolean
+  isDraftSaved: boolean
+  canEdit: boolean
 }) {
-  const root = `/workspaces/${workspaceId}/apps/${appId}/runs`
+  const runsUrl = `/workspaces/${workspaceId}/apps/${appId}/runs`
   const [models, setModels] = useState<{
     configured: boolean
     models: string[]
@@ -26,18 +26,18 @@ export function useWorkflowRuns({
   } | null>(null)
   const [inputs, setInputs] = useState<Record<string, string | number | boolean>>({})
   const [runs, setRuns] = useState<Run[]>([])
-  const [selected, setSelected] = useState('')
+  const [selectedRunId, setSelectedRunId] = useState('')
   const [run, setRun] = useState<Run | null>(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [reconnect, setReconnect] = useState(0)
-  const sequence = useRef(0)
-  const terminal = useRef(false)
+  const [isStartingRun, setIsStartingRun] = useState(false)
+  const [reconnectCount, setReconnectCount] = useState(0)
+  const eventSequenceRef = useRef(0)
+  const hasTerminalEventRef = useRef(false)
   const fields = definition.nodes.find((n) => n.kind === 'start')?.config.inputs ?? []
-  async function refresh(notify = false) {
+  async function refreshRuns(shouldNotify = false) {
     try {
       const [history, configured] = await Promise.all([
-        request<Run[]>(root),
+        request<Run[]>(runsUrl),
         request<{
           configured: boolean
           models: string[]
@@ -47,50 +47,52 @@ export function useWorkflowRuns({
       setError('')
       setRuns(history)
       setModels(configured)
-      if (notify) toast.success('运行记录已刷新')
-    } catch (e) {
-      setError((e as Error).message)
-      toast.error((e as Error).message)
+      if (shouldNotify) toast.success('运行记录已刷新')
+    } catch (requestError) {
+      setError((requestError as Error).message)
+      toast.error((requestError as Error).message)
     }
   }
   useEffect(() => {
-    void refresh()
-  }, [root, workspaceId])
+    void refreshRuns()
+  }, [runsUrl, workspaceId])
   useEffect(() => {
-    if (!selected) return
+    if (!selectedRunId) return
     const controller = new AbortController()
-    terminal.current = false
+    hasTerminalEventRef.current = false
     setError('')
-    async function listen() {
+    async function listenForRunEvents() {
       try {
-        const detail = await request<Run>(root + '/' + selected)
+        const detail = await request<Run>(runsUrl + '/' + selectedRunId)
         if (controller.signal.aborted) return
         setRun(detail)
         if (!['queued', 'running'].includes(detail.status)) return
         await readEventStream(
-          root + '/' + selected + '/events?after=' + sequence.current,
+          runsUrl + '/' + selectedRunId + '/events?after=' + eventSequenceRef.current,
           controller.signal,
-          (type, data, id) => {
-            if (id) sequence.current = id
-            if (type === 'auth_error') throw new Error('登录失效，请重新登录后刷新运行记录')
-            if (type === 'error') throw new Error('事件连接中断，可重新连接查看结果')
-            if (type === 'node') {
-              setRun((old) =>
-                old
+          (eventType, eventPayload, eventId) => {
+            if (eventId) eventSequenceRef.current = eventId
+            if (eventType === 'auth_error') throw new Error('登录失效，请重新登录后刷新运行记录')
+            if (eventType === 'error') throw new Error('事件连接中断，可重新连接查看结果')
+            if (eventType === 'node') {
+              setRun((previousRun) =>
+                previousRun
                   ? {
-                      ...old,
+                      ...previousRun,
                       status: 'running',
                       nodes: [
-                        ...(old.nodes ?? []).filter((n) => n.nodeId !== data.nodeId),
-                        data as unknown as NonNullable<Run['nodes']>[number],
+                        ...(previousRun.nodes ?? []).filter(
+                          (n) => n.nodeId !== eventPayload.nodeId,
+                        ),
+                        eventPayload as unknown as NonNullable<Run['nodes']>[number],
                       ],
                     }
-                  : old,
+                  : previousRun,
               )
             }
-            if (type === 'complete') {
-              terminal.current = true
-              void request<Run>(root + '/' + selected)
+            if (eventType === 'complete') {
+              hasTerminalEventRef.current = true
+              void request<Run>(runsUrl + '/' + selectedRunId)
                 .then((result) => {
                   if (controller.signal.aborted) return
                   setRun(result)
@@ -103,36 +105,36 @@ export function useWorkflowRuns({
                   else if (result.status === 'cancelled')
                     toast.info('运行已取消', { id: 'run-' + result.id })
                 })
-                .catch((e) => {
+                .catch((streamError) => {
                   if (!controller.signal.aborted) {
-                    setError(e.message)
-                    toast.error(e.message)
+                    setError(streamError.message)
+                    toast.error(streamError.message)
                   }
                 })
-              void refresh()
+              void refreshRuns()
             }
           },
         )
-        if (!terminal.current && !controller.signal.aborted)
+        if (!hasTerminalEventRef.current && !controller.signal.aborted)
           throw new Error('事件连接已关闭，请重新连接')
-      } catch (e) {
+      } catch (requestError) {
         if (!controller.signal.aborted) {
-          setError((e as Error).message)
-          toast.error((e as Error).message)
+          setError((requestError as Error).message)
+          toast.error((requestError as Error).message)
         }
       }
     }
-    void listen()
+    void listenForRunEvents()
     return () => controller.abort()
-  }, [root, selected, reconnect])
-  const submitting = useRef(false)
-  async function start() {
-    if (!saved || !write || submitting.current) return
-    submitting.current = true
-    setBusy(true)
+  }, [runsUrl, selectedRunId, reconnectCount])
+  const isSubmittingRef = useRef(false)
+  async function startRun() {
+    if (!isDraftSaved || !canEdit || isSubmittingRef.current) return
+    isSubmittingRef.current = true
+    setIsStartingRun(true)
     setError('')
     try {
-      const result = await request<Run>(root, {
+      const result = await request<Run>(runsUrl, {
         method: 'POST',
         body: JSON.stringify({
           revision,
@@ -142,39 +144,39 @@ export function useWorkflowRuns({
         }),
       })
       toast.success('运行任务已创建，正在等待执行')
-      sequence.current = 0
+      eventSequenceRef.current = 0
       setRun(result)
-      setSelected(result.id)
-      await refresh()
-    } catch (e) {
-      setError((e as Error).message)
-      toast.error((e as Error).message)
+      setSelectedRunId(result.id)
+      await refreshRuns()
+    } catch (requestError) {
+      setError((requestError as Error).message)
+      toast.error((requestError as Error).message)
     } finally {
-      submitting.current = false
-      setBusy(false)
+      isSubmittingRef.current = false
+      setIsStartingRun(false)
     }
   }
 
-  function selectRun(id: string) {
-    sequence.current = 0
-    setSelected(id)
+  function selectRun(runId: string) {
+    eventSequenceRef.current = 0
+    setSelectedRunId(runId)
   }
   return {
-    root,
+    runsUrl,
     models,
     inputs,
     setInputs,
     runs,
-    selected,
+    selectedRunId,
     selectRun,
     run,
     setRun,
     error,
     setError,
-    busy,
-    setReconnect,
+    isStartingRun,
+    setReconnectCount,
     fields,
-    refresh,
-    start,
+    refreshRuns,
+    startRun,
   }
 }

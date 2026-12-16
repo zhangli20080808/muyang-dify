@@ -6,13 +6,13 @@ import { providerNames } from '../shared'
 import type { useKnowledgeDetail } from './use-knowledge-detail'
 
 export function KnowledgeSettingsTab({
-  detail,
-  w,
+  knowledgeDetail,
+  workspaceId,
 }: {
-  detail: ReturnType<typeof useKnowledgeDetail>
-  w: string
+  knowledgeDetail: ReturnType<typeof useKnowledgeDetail>
+  workspaceId: string
 }) {
-  const { base, connectionName, copied, setCopied } = detail
+  const { base, connectionName, copied, setCopied } = knowledgeDetail
   if (!base) return null
   return (
     <TabsContent value="settings" className="space-y-5 pt-4">
@@ -62,7 +62,7 @@ export function KnowledgeSettingsTab({
       <p className="text-xs text-muted-foreground">
         在工作流的知识检索节点中选择此知识库即可使用。索引配置创建后不可修改；更换嵌入模型或维度，请新建知识库并重新上传。
       </p>
-      <a href={`/w/${w}/models`} className="block text-xs text-primary">
+      <a href={`/w/${workspaceId}/models`} className="block text-xs text-primary">
         管理模型连接 ↗
       </a>
     </TabsContent>

@@ -17,7 +17,11 @@ type Connection = { id: string; name: string; enabled: boolean }
 
 import type { useKnowledgeList } from './use-knowledge-list'
 
-export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKnowledgeList> }) {
+export function CreateKnowledgeDialog({
+  knowledgeList,
+}: {
+  knowledgeList: ReturnType<typeof useKnowledgeList>
+}) {
   const {
     connections,
     busy,
@@ -34,8 +38,8 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
     setModel,
     dimensions,
     setDimensions,
-    create,
-  } = list
+    createKnowledgeBase,
+  } = knowledgeList
   return (
     <Dialog
       open={dialog}
@@ -50,7 +54,7 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
             选择向量化使用的嵌入模型。索引配置创建后不可修改，更换模型需要新建知识库。
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={create} className="space-y-5">
+        <form onSubmit={createKnowledgeBase} className="space-y-5">
           <label className="block text-sm">
             知识库名称
             <Input
@@ -60,7 +64,7 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
               value={name}
               placeholder="例如：产品资料"
               className="mt-2"
-              onChange={(e) => setName(e.target.value)}
+              onChange={(inputEvent) => setName(inputEvent.target.value)}
             />
           </label>
           <label className="block text-sm">
@@ -69,11 +73,11 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
               aria-label="嵌入来源"
               className="mt-2 w-full"
               value={provider}
-              onChange={(e) => {
-                const next = e.target.value as Provider
-                setProvider(next)
-                setModel(next === 'ollama' ? 'embeddinggemma' : 'text-embedding-3-small')
-                setDimensions(next === 'ollama' ? 768 : 1536)
+              onChange={(inputEvent) => {
+                const nextProvider = inputEvent.target.value as Provider
+                setProvider(nextProvider)
+                setModel(nextProvider === 'ollama' ? 'embeddinggemma' : 'text-embedding-3-small')
+                setDimensions(nextProvider === 'ollama' ? 768 : 1536)
               }}
             >
               <option value="ollama">本地 Ollama（无需 Key）</option>
@@ -92,12 +96,12 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
                 required
                 className="mt-2 w-full"
                 value={connection}
-                onChange={(e) => setConnection(e.target.value)}
+                onChange={(inputEvent) => setConnection(inputEvent.target.value)}
               >
                 <option value="">请选择</option>
-                {connections.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+                {connections.map((modelConnection) => (
+                  <option key={modelConnection.id} value={modelConnection.id}>
+                    {modelConnection.name}
                   </option>
                 ))}
               </NativeSelect>
@@ -110,7 +114,7 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
               maxLength={100}
               value={model}
               className="mt-2"
-              onChange={(e) => setModel(e.target.value)}
+              onChange={(inputEvent) => setModel(inputEvent.target.value)}
             />
           </label>
           <label className="block text-sm">
@@ -122,7 +126,7 @@ export function CreateKnowledgeDialog({ list }: { list: ReturnType<typeof useKno
               required
               value={dimensions}
               className="mt-2"
-              onChange={(e) => setDimensions(Number(e.target.value))}
+              onChange={(inputEvent) => setDimensions(Number(inputEvent.target.value))}
             />
           </label>
           <p className="text-xs text-muted-foreground">

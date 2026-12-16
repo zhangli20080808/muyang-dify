@@ -11,8 +11,8 @@ import {
 
 type Pending = '' | 'upload' | 'retry' | 'delete' | 'search' | 'refresh'
 
-export function useKnowledgeDetail(w: string, id: string) {
-  const root = `/workspaces/${w}/knowledge-bases`
+export function useKnowledgeDetail(workspaceId: string, knowledgeBaseId: string) {
+  const knowledgeBasesUrl = `/workspaces/${workspaceId}/knowledge-bases`
   const { data, error: shellError } = useShellData()
   const [base, setBase] = useState<Base | null>(null)
   const [connectionName, setConnectionName] = useState('')
@@ -29,65 +29,69 @@ export function useKnowledgeDetail(w: string, id: string) {
   const [tab, setTab] = useState('documents')
   const [query, setQuery] = useState('')
   const [topK, setTopK] = useState(5)
-  const lock = useRef(false)
-  const file = useRef<HTMLInputElement>(null)
-  const write = ['owner', 'admin', 'editor'].includes(role)
+  const isActionPendingRef = useRef(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const canEdit = ['owner', 'admin', 'editor'].includes(role)
 
-  function fail(e: unknown) {
-    if (isUnauthorized(e)) return goToLogin()
+  function handleKnowledgeError(requestError: unknown) {
+    if (isUnauthorized(requestError)) return goToLogin()
     // 库不存在或已移除时只显示空状态说明，不再叠加错误横幅和提示。
-    if (isNotFound(e)) return setMissing(true)
-    setError((e as Error).message)
-    toast.error((e as Error).message)
+    if (isNotFound(requestError)) return setMissing(true)
+    setError((requestError as Error).message)
+    toast.error((requestError as Error).message)
   }
   async function loadBase() {
     const [bases, space] = await Promise.all([
-      request<Base[]>(root),
-      request<{ role: string }>(`/workspaces/${w}`),
+      request<Base[]>(knowledgeBasesUrl),
+      request<{ role: string }>(`/workspaces/${workspaceId}`),
     ])
-    const found = bases.find((b) => b.id === id) ?? null
+    const found = bases.find((b) => b.id === knowledgeBaseId) ?? null
     setBase(found)
     setMissing(!found)
     setRole(space.role)
     if (found?.provider === 'openai') {
       const connections = await request<{ id: string; name: string }[]>(
-        `/workspaces/${w}/model-connections`,
+        `/workspaces/${workspaceId}/model-connections`,
       )
       setConnectionName(connections.find((c) => c.id === found.connectionId)?.name ?? '')
     }
   }
-  async function act(label: Pending, task: () => Promise<unknown>, success: string) {
-    if (lock.current) return
-    lock.current = true
+  async function runKnowledgeAction(
+    actionName: Pending,
+    executeAction: () => Promise<unknown>,
+    successMessage: string,
+  ) {
+    if (isActionPendingRef.current) return
+    isActionPendingRef.current = true
     setBusy(true)
-    setPending(label)
+    setPending(actionName)
     setError('')
     const notification = toast.loading('正在处理…')
     try {
-      await task()
-      toast.success(success, { id: notification })
+      await executeAction()
+      toast.success(successMessage, { id: notification })
       return true
-    } catch (e) {
-      if (isUnauthorized(e)) {
+    } catch (requestError) {
+      if (isUnauthorized(requestError)) {
         toast.dismiss(notification)
         goToLogin()
         return
       }
-      setError((e as Error).message)
-      toast.error((e as Error).message, { id: notification })
+      setError((requestError as Error).message)
+      toast.error((requestError as Error).message, { id: notification })
     } finally {
-      lock.current = false
+      isActionPendingRef.current = false
       setBusy(false)
       setPending('')
     }
   }
-  const documentPath = `${root}/${id}/documents`
-  const { docs, documents } = useDocumentStatus(documentPath, fail)
+  const documentPath = `${knowledgeBasesUrl}/${knowledgeBaseId}/documents`
+  const { docs, documents } = useDocumentStatus(documentPath, handleKnowledgeError)
   useEffect(() => {
-    void loadBase().catch(fail)
-  }, [root, id])
+    void loadBase().catch(handleKnowledgeError)
+  }, [knowledgeBasesUrl, knowledgeBaseId])
   function uploadDocument(file: File) {
-    return act(
+    return runKnowledgeAction(
       'upload',
       async () => {
         const body = new FormData()
@@ -99,7 +103,7 @@ export function useKnowledgeDetail(w: string, id: string) {
     )
   }
   function retryDocument(documentId: string) {
-    return act(
+    return runKnowledgeAction(
       'retry',
       async () => {
         await request(documentPath + '/' + documentId + '/retry', { method: 'POST' })
@@ -109,7 +113,7 @@ export function useKnowledgeDetail(w: string, id: string) {
     )
   }
   function removeDocument(documentId: string) {
-    return act(
+    return runKnowledgeAction(
       'delete',
       async () => {
         await request(documentPath + '/' + documentId, { method: 'DELETE' })
@@ -121,13 +125,13 @@ export function useKnowledgeDetail(w: string, id: string) {
     )
   }
   function search() {
-    return act(
+    return runKnowledgeAction(
       'search',
       async () => {
         setHits([])
         setSearched(false)
         setHits(
-          await request<Hit[]>(`${root}/${id}/search`, {
+          await request<Hit[]>(`${knowledgeBasesUrl}/${knowledgeBaseId}/search`, {
             method: 'POST',
             body: JSON.stringify({ query: query.trim(), topK }),
           }),
@@ -138,10 +142,10 @@ export function useKnowledgeDetail(w: string, id: string) {
     )
   }
   function refresh() {
-    return act('refresh', documents, '文档状态已刷新')
+    return runKnowledgeAction('refresh', documents, '文档状态已刷新')
   }
   function retryLoading() {
-    return act(
+    return runKnowledgeAction(
       'refresh',
       async () => {
         await Promise.all([loadBase(), documents()])
@@ -175,8 +179,8 @@ export function useKnowledgeDetail(w: string, id: string) {
     setQuery,
     topK,
     setTopK,
-    file,
-    write,
+    fileInputRef,
+    canEdit,
     uploadDocument,
     retryDocument,
     removeDocument,

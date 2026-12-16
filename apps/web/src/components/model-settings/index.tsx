@@ -6,7 +6,7 @@ import { ConnectionCard } from './connection-card'
 import { ConnectionForm } from './connection-form'
 export default function ModelSettings({ workspaceId }: { workspaceId: string }) {
   const settings = useModelSettings(workspaceId)
-  const { error, notice, loading, write, rows } = settings
+  const { error, notice, loading, canEdit, rows } = settings
   return (
     <main className="doc-page">
       <Brand />
@@ -29,7 +29,7 @@ export default function ModelSettings({ workspaceId }: { workspaceId: string }) 
         ))}
       </div>
       {!loading && !rows.length && <p>尚无网页管理的连接，已有服务端模型配置仍可使用。</p>}
-      {write ? (
+      {canEdit ? (
         <ConnectionForm settings={settings} />
       ) : (
         <p>当前角色只可查看连接，管理需要 owner/admin 权限。</p>

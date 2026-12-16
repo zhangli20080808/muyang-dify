@@ -26,13 +26,13 @@ import { RetrievalTab } from './search-tab'
 import { KnowledgeSettingsTab } from './settings-tab'
 
 export default function KnowledgeDetail({
-  workspaceId: w,
-  knowledgeBaseId: id,
+  workspaceId,
+  knowledgeBaseId,
 }: {
   workspaceId: string
   knowledgeBaseId: string
 }) {
-  const detail = useKnowledgeDetail(w, id)
+  const knowledgeDetail = useKnowledgeDetail(workspaceId, knowledgeBaseId)
   const {
     data,
     shellError,
@@ -45,23 +45,23 @@ export default function KnowledgeDetail({
     setToDelete,
     tab,
     setTab,
-    write,
+    canEdit,
     retryLoading,
     removeDocument,
-  } = detail
+  } = knowledgeDetail
 
   if (!data) return <KnowledgeLoading error={shellError} />
   return (
     <WorkspaceShell
       spaces={data.spaces}
-      workspaceId={w}
+      workspaceId={workspaceId}
       user={data.user}
       active="knowledge"
       title={base?.name ?? '知识库'}
       onWorkspaceChange={(target) => window.location.assign(`/w/${target}/knowledge`)}
       logout={() => void signOut()}
     >
-      <a href={`/w/${w}/knowledge`} className="text-sm text-primary">
+      <a href={`/w/${workspaceId}/knowledge`} className="text-sm text-primary">
         ← 知识库
       </a>
       <header className="workbench-heading">
@@ -79,7 +79,7 @@ export default function KnowledgeDetail({
             </div>
           )}
         </div>
-        {!write && (
+        {!canEdit && (
           <Badge variant="outline" className="font-normal">
             只读
           </Badge>
@@ -101,7 +101,7 @@ export default function KnowledgeDetail({
           <h2>知识库不存在</h2>
           <p>它可能不属于当前工作空间，或已被移除。</p>
           <Button variant="outline" asChild>
-            <a href={`/w/${w}/knowledge`}>返回知识库列表</a>
+            <a href={`/w/${workspaceId}/knowledge`}>返回知识库列表</a>
           </Button>
         </section>
       ) : !base ? (
@@ -122,11 +122,11 @@ export default function KnowledgeDetail({
                 <TabsTrigger value="settings">设置</TabsTrigger>
               </TabsList>
 
-              <DocumentsTab detail={detail} />
+              <DocumentsTab knowledgeDetail={knowledgeDetail} />
 
-              <RetrievalTab detail={detail} />
+              <RetrievalTab knowledgeDetail={knowledgeDetail} />
 
-              <KnowledgeSettingsTab detail={detail} w={w} />
+              <KnowledgeSettingsTab knowledgeDetail={knowledgeDetail} workspaceId={workspaceId} />
             </Tabs>
           </CardContent>
         </Card>

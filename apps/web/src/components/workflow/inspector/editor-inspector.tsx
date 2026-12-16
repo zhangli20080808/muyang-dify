@@ -115,7 +115,7 @@ function EditorRunPanel({ workspaceId, appId }: { workspaceId: string; appId: st
   // 运行表单读取开始节点的输入，运行详情还需要按节点 ID 展示最新名称。
   const definition = useEditor((state) => state.definition!)
   const revision = useEditor((state) => state.revision)
-  const saved = useEditor((state) => state.status === '已保存')
+  const isDraftSaved = useEditor((state) => state.status === '已保存')
   const canEdit = useEditor((state) => state.canEdit)
   return (
     <RunPanel
@@ -123,8 +123,8 @@ function EditorRunPanel({ workspaceId, appId }: { workspaceId: string; appId: st
       appId={appId}
       definition={definition}
       revision={revision}
-      saved={saved}
-      write={canEdit}
+      isDraftSaved={isDraftSaved}
+      canEdit={canEdit}
     />
   )
 }

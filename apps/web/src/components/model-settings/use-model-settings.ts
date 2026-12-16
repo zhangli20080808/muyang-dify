@@ -49,7 +49,7 @@ export function useModelSettings(workspaceId: string) {
     setBusy(false)
     setPending('')
   }
-  const write = ['owner', 'admin'].includes(role)
+  const canEdit = ['owner', 'admin'].includes(role)
   async function load() {
     try {
       const [list, space, catalog] = await Promise.all([
@@ -215,7 +215,7 @@ export function useModelSettings(workspaceId: string) {
     setTestModels,
     localModels,
     localMessage,
-    write,
+    canEdit,
     edit,
     save,
     toggle,
